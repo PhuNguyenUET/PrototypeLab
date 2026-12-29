@@ -1,0 +1,590 @@
+// The flow: title, a run on the table (path, fights, choices), what comes after, and the dev panel.
+import * as W from "./world.js";
+import * as A from "./audio.js";
+import * as M from "./minis.js";
+import * as U from "./ui.js";
+import * as R from "./rules.js";
+import * as D from "./data.js";
+import * as S from "./state.js";
+import * as T from "./table.js";
+import * as C from "./choices.js";
+import * as F from "./field.js";
+import * as St from "./stage.js";
+import * as P from "./cards.js";
+import * as Screens from "./screens.js";
+import * as House from "./house.js";
+import * as Story from "./story.js";
+import * as Unease from "./unease.js";
+
+const { THREE, G, wait, mesh } = W;
+const query = new URLSearchParams(location.search);
+const app = document.getElementById("app");
+const errors = [];
+addEventListener("error", (e) => errors.push(String(e.message || e.error)));
+addEventListener("unhandledrejection", (e) => errors.push(String(e.reason?.stack || e.reason)));
+
+let meta = R.freshMeta(), run = null, parlour = null, ready = false, busy = "title", rollNow = null, menu = false;
+const ctx = { run: () => run, meta: () => meta, commit: () => S.commit(meta, run) };
+const KIND = { fight: "A fight", elite: "Trouble", event: "A door", camp: "Camp", saw: "The blade", mouth: "The mouth", pedlar: "The coat", chair: "A chair" };
+
+const settings = setupSettings();
+const tooSmall = !query.has("capture") && (innerWidth < 900 || matchMedia("(pointer: coarse)").matches);
+let boot;
+if (tooSmall) {
+  app.textContent = "";
+  app.append(U.el("p", "desktop-only", D.TEXT.desktop));
+  document.getElementById("lab-bar").hidden = false;
+} else boot = start();
+
+async function start() {
+  app.textContent = "";
+  U.init(app);
+  const loading = U.el("div", "title");
+  const bar = U.el("p", "title__note", D.UI.loading);
+  loading.append(U.el("h1", "", D.TEXT.title), bar);
+  app.append(loading);
+  try {
+    W.init(app);
+    app.append(U.root); // the paper stays above the picture
+    await Promise.all([
+      W.loadModels((k) => { bar.textContent = `${D.UI.loading} · ${Math.round(k * 100)}%`; }),
+      M.load(undefined),
+      document.fonts.load('18px "IM Fell"'),
+    ]);
+  } catch (e) {
+    errors.push(String(e.stack || e));
+    bar.textContent = D.UI.noLoad;
+    document.getElementById("lab-bar").hidden = false;
+    throw e;
+  }
+  parlour = W.buildParlour();
+  W.scene.add(parlour.group);
+  T.build(parlour, ctx);
+  House.init(parlour);
+  Story.init(parlour, app);
+  Unease.init(parlour, () => run);
+  applySettings();
+  ready = true;
+  loading.remove();
+  listen();
+  if (query.has("dev")) devPanel();
+  if (!query.has("capture")) { title(); W.warmStage([T.T.board, T.T.side]); }
+}
+
+// ---------- leaving a flow ----------
+function stop() {
+  G.gen++;
+  U.clear();
+  app.querySelectorAll(".title, .toasts").forEach((e) => e.remove());
+  F.forget();
+  Story.end();
+  House.discard();
+  Unease.reset();
+  St.reset();
+  T.reset();
+  rollNow = null;
+  menu = false;
+  W.uniforms().black.value = 0;
+  W.rig.manual = false;
+  W.rig.sway = false;
+  W.lights.level = 1;
+  T.lampOn(true);
+}
+
+// ---------- title ----------
+function title() {
+  stop();
+  menu = true;
+  const saved = S.load();
+  meta = saved.meta;
+  run = null;
+  busy = "title";
+  parlour.tall.visible = false;
+  W.camTo([-0.55, 1.16, 0.62], [-0.82, 0.92, -0.2], 0, 46);
+  A.scene({ musicbox: 0.16, rain: 0.1 });
+  const el = U.el("div", "title title--menu");
+  el.append(U.el("h1", "", D.TEXT.title));
+  const list = U.el("div", "title__menu");
+  const go = (fn) => () => { A.start(); el.remove(); menu = false; fn(); };
+  const fresh = () => { S.wipe(); begin({ meta: R.freshMeta(), run: null }); };
+  const add = (label, fn) => list.append(U.button(label, fn, "tagbtn tagbtn--big"));
+  if (saved.saved) add(D.UI.cont, go(() => begin(saved)));
+  add(saved.saved ? D.UI.newGame : D.UI.begin, () => {
+    if (!saved.saved) return go(fresh)();
+    list.textContent = "";
+    list.append(U.el("p", "title__note", D.UI.eraseAsk));
+    add(D.UI.no, () => title());
+    add(D.UI.yes, go(fresh));
+    list.querySelector("button").focus({ preventScroll: true });
+  });
+  add(D.UI.settings, () => document.getElementById("settings-open").click());
+  el.append(list, U.el("p", "title__note", D.TEXT.headphones), U.el("p", "title__note", D.TEXT.note));
+  app.append(el);
+  el.addEventListener("pointerdown", () => { A.start(); A.scene({ musicbox: 0.16, rain: 0.1 }); }, { once: true });
+  list.querySelector("button").focus({ preventScroll: true });
+}
+function begin(saved) {
+  stop();
+  meta = saved.meta;
+  run = saved.run;
+  A.start();
+  play();
+}
+const seed = () => (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+
+// ---------- HUD ----------
+function hud() {
+  const layer = U.layers.hud;
+  layer.textContent = "";
+  if (!run) return;
+  const left = U.el("div", "purse");
+  const buttons = U.stat("button", run.buttons, "Buttons"), knocks = U.stat("knock", run.knocks, "Knocks left");
+  U.tipped(buttons, () => "Buttons"); U.tipped(knocks, () => "Knocks left: throw the die again");
+  left.append(buttons, knocks);
+  const right = U.el("div", "corner");
+  const icon = (name, label, fn) => {
+    const b = U.button("", fn, "cornerbtn");
+    b.append(U.ico(name));
+    b.setAttribute("aria-label", label);
+    U.tipped(b, () => label);
+    right.append(b);
+  };
+  icon("case", D.UI.pieces + " (B)", toggleBox);
+  icon("hinge", D.UI.settings, () => document.getElementById("settings-open").click());
+  layer.append(left, right);
+}
+function toggleBox() {
+  if (!run || menu) return;
+  if (P.boxOpen()) P.closeBox();
+  else P.openBox(() => S.commit(meta, run));
+}
+
+// ---------- the game ----------
+async function play() {
+  const gen = G.gen;
+  const stale = () => gen !== G.gen;
+  for (;;) {
+    if (stale()) return;
+    if (!run && meta.between) { busy = "between"; if ((await between()) === "title") return; if (stale()) return; continue; }
+    if (!run) {
+      if (!meta.runs && !meta.seen.opening) {
+        busy = "opening";
+        W.uniforms().black.value = 1;
+        A.scene({ rain: 0.3 });
+        await Screens.slides(D.SLIDES.opening);
+        if (stale()) return;
+        const lay = () => { run = R.newRun(seed(), meta); meta.seen.opening = true; T.syncBoard(); T.syncSide(); };
+        await House.opening(meta, lay);
+        if (stale()) return;
+        House.discard();
+        W.uniforms().black.value = 0;
+        S.commit(meta, run);
+        continue;
+      }
+      run = R.newRun(seed(), meta);
+      S.commit(meta, run);
+      A.scene({ rain: 0.18 });
+    }
+    if (run.over) { await finish(); if (stale()) return; continue; }
+    parlour.tall.visible = true;
+    A.clock.on = true;
+    A.scene({ rain: 0.18, ["drone" + Math.min(3, run.act + 1)]: 0.07 });
+    const p = run.pending[0];
+    // the set stays while anything that came of it is still open
+    if (St.on() && (run.fight || !p || p.type === "fork" || p.type === "house")) { await St.close(); if (stale()) return; if (!run.fight) { await Unease.look(); if (stale()) return; } }
+    if (run.fight) {
+      busy = "fight";
+      Unease.scene("fight" + run.act + ":" + run.stats.fights);
+      hud();
+      const events = await F.fight({ policy: G.autoPolicy || "careful", hud });
+      if (stale()) return;
+      S.commit(meta, run);
+      hud();
+      await C.announce(events);
+      if (stale()) return;
+      if (!run.over) await T.toPath();
+    } else {
+      if (T.T.view === "fight") await T.toPath();
+      T.syncBoard();
+      T.syncSide();
+      hud();
+      if (p?.type === "fork") { busy = "fork"; await fork(p); }
+      else if (p?.type === "house") { busy = "house"; R.enterHouse(run); }
+      else if (p) { busy = p.type; Unease.scene(p.type + run.pos + ":" + run.act); if (!St.on()) { T.handle(boardHandlers); T.frameBoard(); } await C.resolve(p, () => { S.commit(meta, run); hud(); }); }
+      else if (run.house) {
+        busy = "house";
+        U.layers.hud.textContent = "";
+        await House.visit(run, () => S.commit(meta, run));
+      }
+      else { busy = "board"; await turn(); }
+    }
+    if (stale()) return;
+    S.commit(meta, run);
+    T.T.props.clear();
+  }
+}
+
+/** Over the path: what a square is, once something like it has been landed on. */
+const boardHandlers = {
+  cursor: (hit) => hit.kind === "die" ? !!rollNow : hit.kind === "side",
+  move(hit) {
+    if (hit?.kind === "node") {
+      const kind = R.knownKind(run, hit.id);
+      const name = kind === "boss" ? D.ENEMIES[D.ACTS[run.act].boss].name : KIND[kind];
+      return U.tip("node", name ? U.el("strong", "", name) : null);
+    }
+    if (hit?.kind === "side") {
+      if (hovered !== hit) { unhover(); hovered = hit; hit.fig.position.y += 0.02; }
+      const d = R.describe(run, hit.pid);
+      return U.tip(hit, [U.el("strong", "", d.name), U.el("p", "tip__flavour", d.headName), P.numbers(hit.pid), U.el("p", "", d.skills.map((s) => s.name).join(", "))]);
+    }
+    unhover();
+    U.tip(null);
+  },
+  click(hit) {
+    if (hit?.kind === "die") rollNow?.();
+    else if (hit?.kind === "side") { U.tip(null); toggleBox(); }
+    else U.skipLine();
+  },
+  wheel: (dir) => T.wheel(dir),
+};
+let hovered = null;
+function unhover() { if (hovered) { hovered.fig.position.y = T.TOP; hovered = null; } }
+
+/** One throw of the die and the walk that follows. */
+async function turn() {
+  const gen = G.gen;
+  T.handle(boardHandlers);
+  T.frameBoard(0.8);
+  if (!R.canRoll(run)) return;
+  let roll = run.roll?.kind === "board" ? run.roll : null;
+  if (!roll) {
+    if (!G.auto) {
+      if (R.hint(meta, "roll")) U.hint(D.HINTS.roll);
+      U.pin("roll", () => new THREE.Vector3(T.T.dieAt[0], T.TOP + 0.075, T.T.dieAt[1]), U.button(D.UI.roll, () => rollNow?.()), { fixed: true });
+      await new Promise((resolve) => { rollNow = () => { if (gen === G.gen) { rollNow = null; resolve(); } }; });
+      U.unpin("roll");
+    }
+    roll = R.rollBoard(run);
+    S.commit(meta, run);
+  }
+  U.tip(null);
+  for (;;) {
+    Unease.roll(false);
+    await T.throwDie(roll.die);
+    if (gen !== G.gen) return;
+    Unease.roll(true);
+    const again = await T.knockWindow(roll.value, roll.fixed ? 0.7 : 1.4);
+    if (gen !== G.gen) return;
+    if (!again || roll.fixed) break;
+    const next = R.knock(run);
+    if (!next) break;
+    roll = next;
+    T.knockSound();
+    Unease.knocked();
+    S.commit(meta, run);
+    hud();
+  }
+  const events = R.move(run);
+  S.commit(meta, run);
+  T.dieBack(0.5);
+  await C.announce(events);
+  hud();
+  if (!G.auto) await wait(0.25);
+}
+
+/** Two ways on: a carved arrow lies on each. */
+async function fork(p) {
+  const gen = G.gen;
+  T.frameBoard(0.6);
+  const group = new THREE.Group();
+  T.T.props.add(group);
+  const here = T.nodeWorld(run.pos);
+  const mats = [];
+  let pick;
+  const chosen = new Promise((resolve) => { pick = resolve; });
+  const light = (i) => mats.forEach((m, j) => m.forEach((x) => x.opacity = i === j ? 0.9 : x.userData.base));
+  p.options.forEach((id, i) => {
+    const to = T.nodeWorld(id), dir = to.clone().sub(here).setY(0).normalize();
+    const shape = new THREE.Shape([[0, 0.032], [0.022, 0], [0.008, 0.004], [0.008, -0.028], [-0.008, -0.028], [-0.008, 0.004], [-0.022, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const mat = new THREE.MeshBasicMaterial({ color: 0xd8b878, transparent: true, opacity: 0.55, depthWrite: false });
+    mat.userData.base = 0.55;
+    const arrow = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2), mat);
+    mat.side = THREE.DoubleSide;
+    arrow.position.copy(here).addScaledVector(dir, 0.055).setY(T.BOARD_Y + 0.008);
+    arrow.rotation.y = Math.atan2(dir.x, dir.z);
+    group.add(arrow);
+    // the squares along this way, lit while it is pointed at
+    mats[i] = [mat];
+    let n = run.nodes[id];
+    for (let k = 0; n && k < 5; k++) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.026, 0.033, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0, depthWrite: false }));
+      ring.material.userData.base = 0;
+      ring.position.copy(T.nodeWorld(n.id, 0.009));
+      group.add(ring);
+      mats[i].push(ring.material);
+      n = n.next.length === 1 ? run.nodes[n.next[0]] : null;
+    }
+    const b = U.button("", () => pick(id), "tagbtn way");
+    const kind = R.knownKind(run, id);
+    b.append(U.ico("arrow"), U.el("span", "", `${KIND[kind] || "This way"}`), U.el("kbd", "", i + 1));
+    b.addEventListener("pointerenter", () => light(i));
+    b.addEventListener("focus", () => light(i));
+    b.addEventListener("pointerleave", () => light(-1));
+    U.pin("way" + i, () => to.clone().setY(to.y + 0.05), b);
+  });
+  forkPick = (n) => { if (p.options[n] !== undefined) pick(p.options[n]); };
+  if (G.auto) wait(0.02).then(() => pick(p.options[Math.floor(Math.random() * p.options.length)]));
+  else U.layers.labels.querySelector(".way")?.focus({ preventScroll: true });
+  const id = await chosen;
+  forkPick = null;
+  if (gen !== G.gen) return;
+  U.unpinAll("way");
+  T.T.props.clear();
+  const events = R.chooseFork(run, id);
+  S.commit(meta, run);
+  await C.announce(events);
+}
+let forkPick = null;
+
+/** A run is over: count it once, remember what comes next, and drop the run. */
+async function finish() {
+  busy = "ending";
+  U.unpinAll();
+  U.layers.hud.textContent = "";
+  A.clock.on = false;
+  const done = run;
+  const got = R.endRun(meta, done);
+  if (done.over.won) meta.between = { ending: done.over.ending, got: got.total, heirlooms: got.heirlooms };
+  else {
+    const line = ["fed", "sold", "left", "head"].includes(meta.greet) && D.GREET[meta.greet] ? D.GREET[meta.greet] : D.DEATHS[(meta.deaths - 1) % D.DEATHS.length];
+    meta.between = { line, got: got.total, heirlooms: got.heirlooms };
+  }
+  run = null;
+  S.commit(meta, null);
+  if (done.over.won) await W.tween(1.4, (k) => (W.uniforms().black.value = k));
+  else { await House.sink(); W.uniforms().black.value = 1; }
+}
+/** After an ending, the title. After a loss, the front door. Survives a reload: meta.between says which. */
+async function between() {
+  const gen = G.gen, b = meta.between;
+  A.clock.on = false;
+  W.uniforms().black.value = 1;
+  U.layers.hud.textContent = "";
+  for (const h of b.heirlooms || []) { await C.heirloom(D.HEIRLOOMS[h.id], h.level); if (gen !== G.gen) return; }
+  if (b.heirlooms) { delete b.heirlooms; S.commit(meta, null); }
+  if (b.ending) {
+    await Story.ending(b.ending);
+    if (gen !== G.gen) return;
+    delete meta.between;
+    S.commit(meta, null);
+    if (G.auto) return;
+    title();
+    return "title";
+  }
+  await House.wake(meta, b.line || "", b.got, () => S.commit(meta, null));
+  if (gen !== G.gen) return;
+  delete meta.between;
+  S.commit(meta, null);
+  House.discard();
+  T.reset();
+  W.uniforms().black.value = 0;
+}
+
+// ---------- keys ----------
+function listen() {
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || settings.open || menu) return;
+    const over = U.layers.over.lastElementChild;
+    if (e.key === "Escape" && House.walk.on && !over && !U.layers.screen.querySelector("[data-back]")) {
+      e.preventDefault(); // or the browser closes the dialog with the same key
+      if (document.pointerLockElement) document.exitPointerLock(); else document.getElementById("settings-open").click();
+      return;
+    }
+    if (House.walk.on && !over && !U.layers.screen.firstElementChild) {
+      if ((e.key === " " || e.key === "Enter") && e.target.closest?.("button, a, input, select, summary")) return;
+      if (e.key === " " || e.key.startsWith("Arrow")) e.preventDefault();
+      return void House.key(e);
+    }
+    // B always; Tab only when no button has the focus, so that Tab still walks the buttons
+    const box = e.key === "b" || e.key === "B" || (e.key === "Tab" && !e.shiftKey && (document.activeElement === document.body || over));
+    if (box && run && !run.house && (!over || over.classList.contains("box"))) {
+      e.preventDefault();
+      return toggleBox();
+    }
+    if (e.key === "Escape" && over) { over.querySelector("[data-back]")?.click(); return; }
+    const onControl = e.target.closest?.("button, a, input, select, textarea, summary");
+    if (onControl && (e.key === " " || e.key === "Enter")) return;
+    if (over) return;
+    if (e.key === " " || e.key.startsWith("Arrow")) e.preventDefault();
+    if (e.key === "k" || e.key === "K") return T.T.knockNow?.();
+    if (run?.fight) { if (F.key(e)) e.preventDefault(); return; }
+    if (e.key === " " || e.key === "Enter") {
+      if (U.skipLine()) return;
+      if (rollNow) return rollNow();
+      T.T.settleNow?.();
+    }
+    if (forkPick && /^[1-9]$/.test(e.key)) forkPick(+e.key - 1);
+    if (e.key === "Escape") U.layers.screen.querySelector("[data-back]")?.click();
+  });
+}
+
+// ---------- settings ----------
+function setupSettings() {
+  const dialog = document.getElementById("settings");
+  const deleteBtn = document.getElementById("delete-save");
+  const confirmBox = document.getElementById("delete-confirm");
+  let shownAt = 0;
+  document.getElementById("settings-open").addEventListener("click", () => {
+    confirmBox.hidden = true;
+    deleteBtn.hidden = false;
+    deleteBtn.disabled = S.CAPTURE;
+    dialog.showModal();
+  });
+  deleteBtn.addEventListener("click", () => {
+    deleteBtn.hidden = true;
+    confirmBox.hidden = false;
+    shownAt = performance.now();
+    document.getElementById("delete-no").focus();
+  });
+  document.getElementById("delete-no").addEventListener("click", () => { confirmBox.hidden = true; deleteBtn.hidden = false; deleteBtn.focus(); });
+  document.getElementById("delete-yes").addEventListener("click", () => {
+    if (performance.now() - shownAt < 500) return;
+    S.clearAll();
+    location.reload();
+  });
+  dialog.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); dialog.close(); } });
+  fullScreen(document.getElementById("set-full"));
+  const saved = { volume: 0.8, sensitivity: 1, flicker: false, thinView: false, ...S.flag.get("settings") };
+  const vol = document.getElementById("set-volume"), sens = document.getElementById("set-sens");
+  const flick = document.getElementById("set-flicker"), view = document.getElementById("set-view");
+  vol.value = saved.volume; sens.value = saved.sensitivity; flick.checked = saved.flicker; view.checked = saved.thinView;
+  for (const i of [vol, sens, flick, view]) i.addEventListener("input", () => { applySettings(); S.flag.set("settings", { volume: +vol.value, sensitivity: +sens.value, flicker: flick.checked, thinView: view.checked }); });
+  return dialog;
+}
+/** Full screen, remembered. Browsers only allow it on a click or a key, so on the next visit the first one brings it back. */
+function fullScreen(box) {
+  const page = document.documentElement;
+  if (!document.fullscreenEnabled || S.CAPTURE) { box.disabled = true; return; }
+  const enter = async () => {
+    try {
+      await page.requestFullscreen({ navigationUI: "hide" });
+      await navigator.keyboard?.lock?.(["Escape"]); // Esc stays the game's own key; holding it still leaves
+    } catch { box.checked = !!document.fullscreenElement; }
+  };
+  box.checked = !!S.flag.get("fullscreen");
+  const events = ["click", "keydown"];
+  const first = (e) => {
+    if (e.key === "Escape") return;
+    for (const t of events) removeEventListener(t, first, true);
+    if (box.checked && e.target !== box && !document.fullscreenElement) enter();
+  };
+  for (const t of events) addEventListener(t, first, true);
+  box.addEventListener("change", () => { if (box.checked) enter(); else if (document.fullscreenElement) document.exitFullscreen(); else S.flag.set("fullscreen", false); });
+  document.addEventListener("fullscreenchange", () => {
+    box.checked = !!document.fullscreenElement;
+    setTimeout(() => S.flag.set("fullscreen", !!document.fullscreenElement), 400); // not when it only ends because the page is closing
+  });
+}
+function applySettings() {
+  A.setVolume(+document.getElementById("set-volume").value);
+  G.sensitivity = +document.getElementById("set-sens").value;
+  G.reducedFlicker = document.getElementById("set-flicker").checked;
+  G.thinView = document.getElementById("set-view").checked;
+}
+
+// ---------- developer ----------
+const freshRun = (act = 0, s = 1234) => {
+  const r = R.newRun(s, { ...R.freshMeta(), runs: 1 });
+  if (act) R.layBoard(r, act);
+  return r;
+};
+/** Change the run under the view's feet and carry on from there. */
+function change(fn) {
+  if (!ready) return;
+  stop();
+  run ||= freshRun();
+  fn(run);
+  S.commit(meta, run);
+  play();
+}
+const calm = (r) => Object.assign(r, { pending: [], fight: null, house: null, over: null, roll: null });
+const dev = {
+  new: () => { stop(); meta = R.freshMeta(); run = null; play(); },
+  fight: (types, kind = "fight") => change((r) => { calm(r); R.startFight(r, kind, types); }),
+  act: (i) => change((r) => { calm(r); R.layBoard(r, i); }),
+  square: (kind) => change((r) => {
+    calm(r);
+    let n = r.nodes.find((x) => x.kind === kind);
+    if (!n) { n = r.nodes[3]; n.kind = kind; }
+    r.pos = r.nodes.find((x) => x.next.includes(n.id)).id;
+    r.visited.push(r.pos);
+    R.move(r, 1);
+    if (r.pending[0]?.type === "fork") R.chooseFork(r, n.id);
+  }),
+  event: (id) => change((r) => { calm(r); R.queueEvent(r, [], id); }),
+  found: () => change((r) => { calm(r); r.pending = [{ type: "piece", options: Object.keys(D.ROLES).filter((x) => !r.pieces[x]).slice(0, 2), carved: 0 }]; }),
+  relic: (id) => change((r) => R.gainRelic(r, id, [])),
+  keepsake: (id) => change((r) => { if (!r.keepsakes.includes(id)) r.keepsakes.push(id); }),
+  skill: (id, pid) => change((r) => { const p = r.pieces[pid || r.party[0]]; R.learn(r, p.id, id, p.learnt[0]?.id, []); }),
+  end: (e) => change((r) => { calm(r); r.over = { won: true, ending: e, act: r.act }; }),
+  opening: () => { stop(); meta = R.freshMeta(); run = null; A.start(); play(); },
+  wake(marks = 12) { stop(); meta = { ...meta, marks, deaths: Math.max(1, meta.deaths), runs: Math.max(1, meta.runs), between: { line: D.DEATHS[0], got: 4 } }; run = null; A.start(); S.commit(meta, null); play(); },
+  visit: (n) => change((r) => { calm(r); R.layBoard(r, n); r.pending = [{ type: "house", visit: n }]; }),
+  die: () => change((r) => { calm(r); r.over = { won: false, act: r.act, by: ["hare"] }; }),
+  auto(on, policy = "careful") {
+    G.auto = !!on;
+    G.autoPolicy = policy;
+    const saved = S.restore();
+    stop();
+    meta = saved.meta || meta;
+    run = saved.run;
+    play();
+  },
+};
+function devPanel() {
+  const box = U.el("details", "dev");
+  box.append(U.el("summary", "", "dev"));
+  const row = (...items) => { const d = U.el("div", "dev__row"); d.append(...items); box.append(d); };
+  const b = (t, fn) => U.button(t, fn, "dev__btn");
+  const sel = (label, list) => { const s = U.el("select"); s.setAttribute("aria-label", label); for (const v of list) { const o = U.el("option", "", v); o.value = v; s.append(o); } return s; };
+  const foes = U.el("input");
+  foes.value = "hare,owl,boar";
+  foes.setAttribute("aria-label", "Foes");
+  row(b("new", dev.new), b("auto", () => dev.auto(!G.auto)), b("title", title), b("die", dev.die));
+  row(foes, b("fight", () => dev.fight(foes.value.split(",").map((s) => s.trim()).filter((s) => D.ENEMIES[s]))));
+  const sq = sel("Square", Object.keys(KIND));
+  row(...[0, 1, 2].map((i) => b("act " + (i + 1), () => dev.act(i))), sq, b("go", () => dev.square(sq.value)));
+  const rel = sel("Relic", Object.keys(D.RELICS)), kee = sel("Keepsake", Object.keys(D.KEEPSAKES)), ski = sel("Skill", Object.keys(D.SKILLS));
+  row(rel, b("relic", () => dev.relic(rel.value)), kee, b("keepsake", () => dev.keepsake(kee.value)));
+  row(ski, b("skill", () => dev.skill(ski.value)), ...["A", "B", "C", "D"].map((e) => b("end " + e, () => dev.end(e))));
+  const eve = sel("Event", Object.keys(D.EVENTS));
+  row(eve, b("event", () => dev.event(eve.value)), b("found", dev.found));
+  row(b("opening", dev.opening), b("wake", () => dev.wake()), ...[0, 1, 2].map((n) => b("visit " + (n + 1), () => dev.visit(n))));
+  app.append(box);
+  window.__kow = {
+    ...dev,
+    get state() { return run; },
+    get meta() { return meta; },
+    get busy() { return busy; },
+    errors, title, show: F.show, stage: () => St.S, ready: () => ready, walk: House.walk, use: House.goUse,
+  };
+}
+
+// ---------- thumbnail ----------
+window.labCapture = {
+  async prepare() {
+    await boot;
+    stop();
+    G.reducedFlicker = true;
+    meta = R.freshMeta();
+    meta.seen.hints.fight = true;
+    run = freshRun(0, 7);
+    R.startFight(run, "fight", ["hare", "owl", "boar", "sheep"]);
+    R.setRow(run, run.party[0], "front");
+    play();
+    await new Promise((r) => setTimeout(r, 4500));
+    F.show(run.party[0], "attack");
+    await new Promise((r) => setTimeout(r, 800));
+  },
+};

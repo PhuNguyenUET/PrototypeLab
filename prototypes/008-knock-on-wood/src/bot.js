@@ -1,0 +1,337 @@
+// A decent player, for balance. It only looks at what a player can see. Policies: careful | cruel | noskills.
+import * as D from "./data.js";
+import * as R from "./rules.js";
+
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+/** The bot's own dice: fixed by the run, and it never moves run.rng. */
+function chance(run, salt) {
+  let t = (run.seed ^ Math.imul(salt + run.stats.squares * 31 + run.stats.fights * 977 + run.act * 7919, 2654435761)) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const hpShare = (run) => sum(R.party(run).map((p) => p.hp)) / Math.max(1, sum(R.party(run).map((p) => p.max)));
+const everyone = (run) => [...run.party, ...run.shelf];
+
+// ---------------------------------------------------------------- fights
+const threat = (e) => (e.st.held && !D.ENEMIES[e.type]?.boss ? 0 : sum(e.plan.map((m) => (m.k === "strike" ? m.n * (m.x || 1) : m.k === "all" ? m.n * 2.5 : m.k === "row" ? m.n * 1.5 : m.n ? 4 : 3))));
+/** Expected damage on each piece for a given set of rows. */
+function incoming(run, rows, foes = run.fight.foes) {
+  const f = run.fight, ids = Object.keys(f.pieces).filter((id) => !f.pieces[id].swallowed);
+  const out = Object.fromEntries(ids.map((id) => [id, 0]));
+  const front = ids.some((id) => rows[id] === "front");
+  const cov = (id) => (rows[id] === "back" && front ? D.COVER : 1);
+  const w = (id) => (rows[id] === "front" ? 2 : 1);
+  const total = sum(ids.map(w));
+  for (const e of foes) {
+    if (e.hp <= 0 || (e.st.held && !D.ENEMIES[e.type]?.boss)) continue;
+    if (e.hidden) { for (const id of ids) out[id] += (6 + run.act * 5) * w(id) / total; continue; }
+    for (const m of e.plan) {
+      if (m.k === "strike") for (const id of ids) out[id] += (m.n * (m.x || 1) * cov(id) * w(id)) / total;
+      else if (m.k === "all") for (const id of ids) out[id] += m.n * cov(id);
+      else if (m.k === "row") for (const id of ids) out[id] += rows[id] === m.row ? m.n : 0;
+    }
+  }
+  return out;
+}
+function arrange(run) {
+  const f = run.fight, ids = Object.keys(f.pieces).filter((id) => R.canMove(run, id));
+  if (!ids.length) return false;
+  const now = Object.fromEntries(Object.entries(f.pieces).map(([id, q]) => [id, q.row]));
+  let best = null, bestScore = Infinity;
+  for (let mask = 0; mask < 1 << ids.length; mask++) {
+    const rows = { ...now };
+    ids.forEach((id, i) => { rows[id] = mask & (1 << i) ? "back" : "front"; });
+    const inc = incoming(run, rows);
+    let score = 0;
+    for (const id in inc) {
+      const room = run.pieces[id].hp + f.pieces[id].guard;
+      score += inc[id] / room + (inc[id] >= room ? 1 : 0) + (inc[id] / 100);
+      if (rows[id] !== now[id]) score += 0.001;
+    }
+    if (score < bestScore) { bestScore = score; best = rows; }
+  }
+  const move = ids.find((id) => best[id] !== now[id]);
+  return move ? R.setRow(run, move, best[move]) : false;
+}
+
+function hitValue(run, e, dmg) {
+  let n = dmg * (e.st.cracked ? D.CRACK : 1);
+  n = Math.max(0, n - e.guard);
+  if (n >= e.hp) return e.hp + threat(e) * 1.3 + 8;
+  return n * (1 + threat(e) / 40 + (1 - e.hp / e.max) * 0.3) - (e.st.thorns ? e.st.thorns : 0);
+}
+const skillOf = (run, pid, id) => R.skillDef(id, R.skillsOf(run.pieces[pid]).find((s) => s.id === id).up);
+const alive = (view) => view.foes.filter((e) => e.hp > 0);
+function score(run, view, pid, a, target, inc) {
+  const f = run.fight;
+  const avg = (a.min + a.max) / 2;
+  const foes = alive(view);
+  const foe = foes.find((e) => e.key === target);
+  const row = () => foes.filter((e) => e.row === target);
+  const need = (id) => Math.max(0, inc[id] - view.guard[id]);
+  const guardValue = (id, n) => Math.min(1, 10 / f.turn) * Math.min(n, need(id)) * (inc[id] >= run.pieces[id].hp + view.guard[id] ? 2.2 : 0.95);
+  if (a.id === "attack") return foe ? hitValue(run, foe, avg) : -1;
+  if (a.id === "guard") return guardValue(pid, avg);
+  const def = skillOf(run, pid, a.id);
+  if (def.target === "enemy" && !foe) return -1;
+  const allies = (to) => (to === "all" ? Object.keys(inc) : to === "self" ? [pid] : [target]);
+  let v = 0;
+  for (const op of def.ops) {
+    if (op.dmg) {
+      const list = op.to === "row" ? row() : op.to === "all" ? foes : [foe];
+      for (const e of list) {
+        const n = avg * (op.times || 1) * (op.hits || 1) + (op.missing ? (e.max - e.hp) * op.missing : 0) + (op.ownGuard ? view.guard[pid] : 0);
+        v += hitValue(run, e, n) + (op.drain ? Math.min(n * op.drain, run.pieces[pid].max - view.hp[pid]) : 0);
+      }
+    } else if (op.guard) for (const id of allies(op.to)) v += guardValue(id, op.guard === "roll" ? avg : op.guard);
+    else if (op.heal) for (const id of allies(op.to)) v += Math.min(avg + R.healBonus(run), run.pieces[id].max - view.hp[id]) * 0.85;
+    else if (op.st) {
+      const n = op.n === "roll" ? avg : op.n;
+      const list = op.to === "enemies" ? foes : op.to ? [] : [foe];
+      if (op.st === "thorns") v += n * foes.length * 0.4;
+      else if (op.st === "sharp") v += n * 4;
+      for (const e of list) {
+        if (op.st === "rot") v += Math.min(e.hp, n * (n > 5 ? 3 : 2)) * 0.75;
+        else if (op.st === "cracked") v += Math.min(e.hp / 3, 6);
+        else if (op.st === "dull") v += threat(e) * 0.3 * Math.min(2, n);
+        else if (op.st === "held") v += threat(e) * (D.ENEMIES[e.type]?.boss ? 0.5 : 0.95);
+      }
+    } else if (op.hide) for (const id of allies(op.to)) v += need(id);
+    else if (op.again) v += view.value[target] ?? 6;
+    else if (op.focus) v += 3;
+    else if (op.taunt) v += 1;
+    else if (op.shift) v += foe.row === "front" ? 1 : 2;
+  }
+  return v;
+}
+/** What an order already given is expected to do, so that the next one does not do it over. */
+function suppose(run, view, o) {
+  const a = R.actionsFor(run, o.pid).find((x) => x.id === o.id);
+  if (!a) return;
+  const avg = (a.min + a.max) / 2;
+  const hit = (e, n) => {
+    if (!e || e.hp <= 0) return;
+    n *= e.st.cracked ? D.CRACK : 1;
+    const blocked = Math.min(e.guard, n);
+    e.guard -= blocked;
+    e.hp -= n - blocked;
+  };
+  const foe = view.foes.find((e) => e.key === o.target);
+  if (o.id === "attack") return hit(foe, avg);
+  if (o.id === "guard") { view.guard[o.pid] += avg; return; }
+  const def = skillOf(run, o.pid, o.id);
+  const allies = (to) => (to === "all" ? Object.keys(view.guard) : to === "self" ? [o.pid] : [o.target]);
+  for (const op of def.ops) {
+    const list = op.to === "row" ? alive(view).filter((e) => e.row === o.target) : op.to === "all" || op.to === "enemies" ? alive(view) : foe ? [foe] : [];
+    if (op.dmg) for (const e of list) hit(e, avg * (op.times || 1) * (op.hits || 1));
+    else if (op.guard) for (const id of allies(op.to)) view.guard[id] += op.guard === "roll" ? avg : op.guard;
+    else if (op.heal) for (const id of allies(op.to)) view.hp[id] = Math.min(run.pieces[id].max, view.hp[id] + avg);
+    else if (op.st && (!op.to || op.to === "enemies")) for (const e of list) e.st[op.st] = (e.st[op.st] || 0) + 1;
+    else if (op.hide) for (const id of allies(op.to)) view.guard[id] += 99;
+  }
+}
+
+function fightStep(run, policy) {
+  const f = run.fight;
+  if (f.over) { R.finishFight(run); return { type: "finish" }; }
+  if (f.turn > 40) { if (globalThis.process?.env.DBG) console.log("stall", f.foes.map((e) => `${e.type} ${e.hp} ${e.st.sharp||0}`).join(), Object.keys(f.pieces).map((id) => `${id} ${run.pieces[id].hp} ${run.pieces[id].head}`).join(), run.relics.join()); run.over = { won: false, act: run.act, by: ["stall"], line: "" }; run.fight = null; return { type: "stuck" }; }
+  if (f.ringing) {
+    if (run.roll) { const id = run.roll.id; R.applyAction(run); return { type: "act", id }; }
+    if (R.nextOrder(run)) return { type: "roll" };
+    R.endTurn(run);
+    return { type: "bell" };
+  }
+  const o = decide(run, policy);
+  if (o.type === "moved") return { type: "row" };
+  if (o.type === "order" && R.setOrder(run, o.pid, o.id, o.target)) return { type: "order" };
+  R.ringBell(run);
+  return { type: o.type === "bell" ? "ring" : "stuck" };
+}
+
+/** Plans a turn as orders, best first: {type:"order",pid,id,target}, {type:"moved"} or {type:"bell"}. It may move a piece itself. */
+export function decide(run, policy = "careful") {
+  const f = run.fight;
+  if (!f.queue.length && arrange(run)) return { type: "moved" };
+  const rows = Object.fromEntries(Object.entries(f.pieces).map(([id, q]) => [id, q.row]));
+  const view = { foes: f.foes.map((e) => ({ ...e, st: { ...e.st } })), guard: {}, hp: {}, value: {} };
+  for (const [id, q] of Object.entries(f.pieces)) { view.guard[id] = q.guard; view.hp[id] = run.pieces[id].hp; }
+  for (const o of f.queue) suppose(run, view, o);
+  for (const o of f.queue) view.value[o.pid] = o.id === "attack" || o.id === "guard" ? 7 : 10;
+  let inc = incoming(run, rows, view.foes);
+  if (!alive(view).length) inc = Object.fromEntries(Object.keys(inc).map((id) => [id, 0]));
+  let best = null;
+  for (const pid of Object.keys(f.pieces)) {
+    if (R.orderOf(run, pid)) continue;
+    for (const a of R.actionsFor(run, pid)) {
+      if (!a.ready || (policy === "noskills" && a.id !== "attack" && a.id !== "guard")) continue;
+      for (const target of a.target === "none" ? [null] : R.targetsFor(run, pid, a.id)) {
+        // a skill that would do about nothing is kept for later; the dead are aimed at only if there is nothing else
+        const s = score(run, view, pid, a, target, inc) * (a.id === "attack" || a.id === "guard" ? 1 : 1.1);
+        if (!best || s > best.s) best = { s, pid, id: a.id, target };
+      }
+    }
+  }
+  return best ? { type: "order", pid: best.pid, id: best.id, target: best.target } : { type: "bell" };
+}
+
+// ---------------------------------------------------------------- the board
+function preview(run, value) {
+  let n = run.nodes[run.pos];
+  for (let i = 0; i < value && n.next.length; i++) {
+    n = run.nodes[n.next[0]];
+    if (n.next.length > 1 || n.kind === "boss" || n.kind === "elite" || (n.stop && !run.visited.includes(n.id))) break;
+  }
+  return n.kind;
+}
+const forgetOf = (p) => (R.learnFull(p) ? p.learnt.find((s) => !s.extra).id : undefined);
+/** What to do with the set on the table: acts in the order they are wanted; "leave" if none can be done. */
+function eventStep(run, policy) {
+  const p = run.pending[0], info = R.eventInfo(run), cruel = policy === "cruel", hp = hpShare(run);
+  const strong = R.party(run).slice().sort((a, b) => b.hp - a.hp)[0];
+  const big = R.party(run).slice().sort((a, b) => b.max - a.max)[0];
+  const spare = run.shelf[0];
+  const want = {
+    circle: [cruel && spare && ["give", { a: spare, b: fighter(run).id }], strong.hp > 14 && strong.max > 20 && ["blood", { pid: strong.id }]],
+    tray: [cruel && ["take"], big.max > 24 && ["cut", { pid: big.id }]],
+    grave: [cruel && spare && ["bury", { pid: spare }], (p.digs === 0 || (p.digs === 1 && hp > 0.55) || (p.digs === 2 && hp > 0.8)) && ["dig"]],
+    tree: [(!p.bundles?.some((b) => b.cut) || hp > 0.7) && ["cut"]],
+    dinner: [hp < 0.7 && ["all"], ["lid"]],
+    scales: [big.max > 24 && ["blood", { pid: big.id }], ["head"], run.buttons >= 30 && ["buttons"]],
+    tv: [(p.step === 0 || (p.step === 1 && hp > 0.6)) && ["watch"], hp < 0.9 && ["off"]],
+  }[p.id];
+  for (const w of want) {
+    if (!w) continue;
+    const a = info.acts.find((x) => x.do === w[0] && !x.off);
+    if (a && R.eventAct(run, { do: a.do, i: a.i, ...w[1] }).length) return;
+  }
+  R.eventAct(run, { do: "leave" });
+}
+const learner = (run, id) => everyone(run).map((x) => run.pieces[x]).filter((p) => R.canLearn(p, id))
+  .sort((a, b) => (run.party.includes(b.id) - run.party.includes(a.id)) || a.learnt.length - b.learnt.length)[0];
+const fighter = (run) => R.party(run).slice().sort((a, b) => a.atk - b.atk)[0];
+const frail = (run) => R.party(run).slice().sort((a, b) => a.max - b.max)[0];
+
+function takeReward(run, p) {
+  const skill = p.options.map((o, i) => ({ o, i })).filter((x) => x.o.kind === "skill");
+  const keep = p.options.findIndex((o) => o.kind === "keepsake");
+  if (keep >= 0) return R.chooseReward(run, keep);
+  const open = R.party(run).some((q) => q.learnt.length < D.SKILL_SLOTS - 1);
+  const carve = p.options.findIndex((o) => o.kind === "carve");
+  if (skill.length && (open || carve < 0 || chance(run, 5) < 0.25)) {
+    const s = skill[Math.floor(chance(run, 6) * skill.length)];
+    const who = learner(run, s.o.id);
+    if (who) return R.chooseReward(run, s.i, who.id, forgetOf(who));
+  }
+  if (carve >= 0) {
+    const stat = p.options[carve].stat;
+    return R.chooseReward(run, carve, (stat === "atk" ? fighter(run) : frail(run)).id);
+  }
+  return R.chooseReward(run, -1);
+}
+
+function sawChoice(run, policy) {
+  const cruel = policy === "cruel";
+  for (const pid of run.party) {
+    const now = R.headInfo(run.pieces[pid]);
+    for (const o of R.sawOptions(run, pid)) {
+      if (o.from && (!cruel || !run.shelf.includes(o.from))) continue;
+      const atk = (D.ROLES[o.head === "own" ? pid : o.head] || D.HEADS[o.head]).atk;
+      if (atk >= now.atk + (cruel ? 1 : 2)) return R.sawPiece(run, pid, o.head, o.from);
+    }
+  }
+  return R.sawLeave(run);
+}
+
+function pendingStep(run, policy) {
+  const p = run.pending[0], cruel = policy === "cruel";
+  switch (p.type) {
+    case "fork": {
+      const kinds = p.options.map((id) => {
+        let n = run.nodes[id], v = 0;
+        for (let i = 0; i < 6; i++, n = run.nodes[n.next[0]]) v += n.kind === "elite" ? 3 : n.kind === "fight" ? 1 : 0;
+        return v;
+      });
+      const hard = kinds[0] > kinds[1] ? 0 : 1;
+      R.chooseFork(run, p.options[hpShare(run) > 0.7 ? hard : 1 - hard]);
+      break;
+    }
+    case "event": eventStep(run, policy); break;
+    case "camp": {
+      const hurt = run.shelf.length && R.party(run).slice().sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
+      const fresh = R.shelved(run).slice().sort((a, b) => b.hp - a.hp)[0];
+      if (hurt && fresh && fresh.hp > hurt.hp * 1.6) R.swapPieces(run, hurt.id, fresh.id);
+      const info = R.campInfo(run);
+      const s = info.sharpen && R.sharpenable(run).find((x) => run.party.includes(x.pid));
+      // closer to the fire only while it is safe
+      const sit = info.warm.find((w) => w.chance === 0 && run.party.includes(w.pid));
+      if (info.warmed) { if (sit) R.campWarm(run, sit.pid); else R.campLeave(run); }
+      else if (hpShare(run) > 0.75 && s && policy !== "noskills") R.campSharpen(run, s.pid, s.id);
+      else if (hpShare(run) > 0.85 && sit) R.campWarm(run, sit.pid);
+      else R.campRest(run);
+      break;
+    }
+    case "saw": sawChoice(run, policy); break;
+    case "mouth": {
+      const spare = run.shelf[0];
+      if (cruel && spare) R.mouthGive(run, "piece", spare);
+      else R.mouthGive(run, "nothing");
+      break;
+    }
+    case "pedlar": {
+      if (!p.shut) {
+        if (cruel && run.shelf.length) R.pedlarSell(run, run.shelf[run.shelf.length - 1]);
+        for (const i of [0, 1]) R.pedlarBuy(run, "keepsake", i);
+        const i = p.skills.findIndex(Boolean);
+        if (i >= 0 && policy !== "noskills") { const who = learner(run, p.skills[i]); if (who && !R.learnFull(who)) R.pedlarBuy(run, "skill", i, who.id); }
+        if (hpShare(run) < 0.7) R.pedlarBuy(run, "oil");
+        R.pedlarBuy(run, "knock");
+      }
+      R.pedlarLeave(run);
+      break;
+    }
+    case "reward": takeReward(run, p); break;
+    case "keepsake": R.chooseKeepsake(run, Math.floor(chance(run, 9) * p.options.length)); break;
+    case "carve": R.chooseCarve(run, fighter(run).id, "atk"); break;
+    case "sharpen": { const list = R.sharpenable(run); const s = list.find((x) => run.party.includes(x.pid)) || list[0]; R.chooseSharpen(run, s.pid, s.id); break; }
+    case "piece": R.takePiece(run, Math.floor(chance(run, 11) * p.options.length), run.shelf[0]); break;
+    case "chair": R.chairPlay(run, cruel && run.shelf.length && R.canStake(run, 2) ? 2 : R.canStake(run, 0) && chance(run, 3) < 0.5 ? 0 : 3); break;
+    case "house": R.enterHouse(run); break;
+    case "final": { const o = R.finalOptions(run); R.finalChoice(run, (o.find((x) => x.id === "all") || o[0]).id); break; }
+    default: return { type: "stuck" };
+  }
+  return { type: p.type };
+}
+
+export function step(run, meta, policy = "careful") {
+  if (run.fight) return fightStep(run, policy);
+  if (run.over) return null;
+  if (run.pending.length) {
+    const before = JSON.stringify(run);
+    const s = pendingStep(run, policy);
+    return JSON.stringify(run) === before ? { type: "stuck", at: s.type } : s;
+  }
+  if (run.house) {
+    const h = run.house;
+    const want = D.VISITS[h.visit].filter((id) => !h.taken.includes(id));
+    const order = ["stone", "knife", "keep", "book", "oil", "purse", "hat"];
+    if (h.uses > 0 && want.length) R.takeFind(run, want.sort((a, b) => order.indexOf(a) - order.indexOf(b))[0]);
+    else if (!h.solved && chance(run, 21) < 0.6) R.solvePuzzle(run);
+    else R.leaveHouse(run);
+    return { type: "house" };
+  }
+  const r = R.rollBoard(run);
+  const kind = preview(run, r.value);
+  if (run.knocks > 1 && !r.fixed && (kind === "fight" || kind === "elite") && hpShare(run) < 0.3) R.knock(run);
+  R.move(run);
+  return { type: "roll" };
+}
+
+/** Spends the marks: the cheapest thing first. */
+export function spend(meta) {
+  for (;;) {
+    const list = Object.keys(D.UPGRADES).map((id) => [R.upgradeCost(meta, id), id]).filter(([c]) => c !== null && c <= meta.marks).sort((a, b) => a[0] - b[0]);
+    if (!list.length) return;
+    R.buyUpgrade(meta, list[0][1]);
+  }
+}

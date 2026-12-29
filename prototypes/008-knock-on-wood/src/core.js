@@ -1,0 +1,230 @@
+// What rules.js and fight.js share: seeded random numbers, pieces and their heads, and everything gained or lost.
+// Pure: plain JSON in `run`, no DOM.
+import * as D from "./data.js";
+
+export function rand(run) {
+  run.rng = (run.rng + 0x6d2b79f5) >>> 0;
+  let t = run.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+export const randInt = (run, n) => Math.floor(rand(run) * n);
+export const pick = (run, list) => list[randInt(run, list.length)];
+export function shuffle(run, list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = randInt(run, i + 1);
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+/** Your die. The First Die never shows a one. */
+export const rollDie = (run) => (relic(run, "firstDie") ? 2 + randInt(run, D.DIE - 1) : 1 + randInt(run, D.DIE));
+
+// ---------- what you have ----------
+export const has = (run, k) => run.keepsakes.includes(k);
+export const relic = (run, k) => run.relics.includes(k);
+export const up = (run, k) => run.up[k] || 0;
+export const party = (run) => run.party.map((id) => run.pieces[id]);
+export const shelved = (run) => run.shelf.map((id) => run.pieces[id]);
+export const held = (run) => [...party(run), ...shelved(run)];
+export const isStarter = (pid) => D.STARTERS.includes(pid);
+export const pieceName = (pid) => D.ROLES[pid].name;
+
+/** The head decides the attack number, its reach and the own skill. */
+export function headInfo(p) {
+  if (p.head === "bare") return { name: D.BARE.name, atk: D.BARE.atk, far: false, skill: null };
+  const id = p.head === "own" ? p.id : p.head;
+  const h = D.ROLES[id] || D.HEADS[id];
+  return { name: h.name, atk: h.atk, far: !!h.far, lucky: !!h.lucky, skill: h.skill };
+}
+export const headName = (id) => (D.ROLES[id] || D.HEADS[id]).name;
+
+export function skillDef(id, sharpened) {
+  const s = D.SKILLS[id];
+  if (!sharpened) return s;
+  const u = s.up;
+  return { ...s, ops: u.ops || s.ops, text: u.text || s.text, base: s.base === undefined ? undefined : s.base + (u.base || 0), cd: s.cd - (u.cd || 0) };
+}
+/** [{id, up, own}] the head's skill first. */
+export function skillsOf(p) {
+  const own = headInfo(p).skill;
+  return [...(own ? [{ id: own, up: p.ownUp, own: true }] : []), ...p.learnt.filter((s) => s.id !== own).map((s) => ({ ...s, own: false }))];
+}
+export const canLearn = (p, id) => !skillsOf(p).some((s) => s.id === id);
+export const learnFull = (p) => p.learnt.filter((s) => !s.extra).length >= D.SKILL_SLOTS - 1;
+/** forget: the learnt skill to drop when it already holds two. */
+export function learn(run, pid, id, forget, events) {
+  const p = run.pieces[pid];
+  if (!p || !D.SKILLS[id] || D.SKILLS[id].own || !canLearn(p, id)) return false;
+  if (learnFull(p)) {
+    const i = p.learnt.findIndex((s) => s.id === forget && !s.extra);
+    if (i < 0) return false;
+    p.learnt.splice(i, 1);
+  }
+  p.learnt.push({ id, up: false });
+  events?.push({ t: "skill", who: pid, id });
+  return true;
+}
+export function sharpenable(run) {
+  return held(run).flatMap((p) => skillsOf(p).filter((s) => !s.up).map((s) => ({ pid: p.id, id: s.id })));
+}
+export function sharpen(run, pid, id, events) {
+  if (!sharpenable(run).some((s) => s.pid === pid && s.id === id)) return false;
+  const p = run.pieces[pid];
+  if (headInfo(p).skill === id) p.ownUp = true;
+  else p.learnt.find((s) => s.id === id).up = true;
+  events?.push({ t: "sharpen", who: pid, id });
+  return true;
+}
+
+export function newPiece(run, id) {
+  const hp = D.ROLES[id].hp + 2 * up(run, "hp") + run.perks.hp + (has(run, "frame") ? 4 : 0) + (relic(run, "name") ? D.RELIC_N.name : 0);
+  return { id, hp, max: hp, head: "own", ownHead: true, learnt: [], ownUp: false, atk: 0, guard: 0, roll: 0, nailed: false,
+    status: "party", row: D.ROLES[id].far ? "back" : "front" };
+}
+export const rolePool = (run) => run.found.filter((id) => !run.pieces[id]);
+export function joinPiece(run, id, events, carved = 0) {
+  const p = newPiece(run, id);
+  run.pieces[id] = p;
+  if (run.party.length < D.PARTY_MAX) run.party.push(id);
+  else { p.status = "shelf"; run.shelf.push(id); }
+  events?.push({ t: "join", who: id, where: p.status });
+  for (let i = 0; i < carved; i++) carve(run, id, pick(run, Object.keys(D.CARVE)), events);
+  return p;
+}
+export function carve(run, pid, stat, events) {
+  const p = run.pieces[pid];
+  const n = D.CARVE[stat].n;
+  if (stat === "hp") { p.max += n; p.hp += n; } else p[stat] += n;
+  events?.push({ t: "carve", who: pid, stat, n, hp: p.hp, max: p.max });
+}
+export function deed(run, pid, kind) {
+  const d = run.deeds[pid] || (run.deeds[pid] = []);
+  if (!d.includes(kind)) d.push(kind);
+}
+
+// ---------- hp, buttons, sanity, knocks ----------
+export const healBonus = (run) => (relic(run, "ticket") ? 4 : 0) + (has(run, "spoon") ? 2 : 0) - (relic(run, "tooth") ? 2 : 0);
+export function healPiece(run, pid, n, events) {
+  const p = run.pieces[pid];
+  if (!p || p.hp <= 0) return 0;
+  const before = p.hp;
+  p.hp = Math.min(p.max, p.hp + Math.max(0, Math.round(n + healBonus(run))));
+  events?.push({ t: "heal", who: pid, n: p.hp - before, hp: p.hp });
+  return p.hp - before;
+}
+/** Damage outside a fight: it never breaks a piece. */
+export function scratch(run, pid, n, events) {
+  const p = run.pieces[pid];
+  const before = p.hp;
+  p.hp = Math.max(1, p.hp - n);
+  events?.push({ t: "hit", who: pid, n: before - p.hp, hp: p.hp, guard: 0 });
+}
+export function addMax(run, pid, n, events) {
+  const p = run.pieces[pid];
+  p.max = Math.max(1, p.max + n);
+  p.hp = Math.max(1, Math.min(p.max, p.hp + Math.max(0, n)));
+  events?.push({ t: "max", who: pid, n, hp: p.hp, max: p.max });
+}
+export function addButtons(run, n, events) {
+  run.buttons = Math.max(0, run.buttons + n);
+  events?.push({ t: "buttons", n, total: run.buttons });
+}
+/** Hidden. No event: the game never mentions it. */
+export function addSanity(run, n) { run.sanity = Math.max(0, Math.min(D.SANITY.start, run.sanity + n)); }
+export function addKnocks(run, n, events) {
+  if (n > 0 && relic(run, "finger")) return;
+  run.knocks = Math.max(0, run.knocks + n);
+  events?.push({ t: "knocks", n, total: run.knocks });
+}
+export const boardKnocks = (run) => (relic(run, "finger") ? 0 : D.KNOCKS + up(run, "knock") + run.perks.knocks + (has(run, "straw") ? 2 : 0));
+
+export function takeKeepsake(run, id, events) {
+  if (!id || has(run, id)) return;
+  run.keepsakes.push(id);
+  if (id === "frame") for (const p of Object.values(run.pieces)) { p.max += 4; if (p.hp > 0) p.hp += 4; }
+  if (id === "straw") addKnocks(run, 2);
+  if (id === "key" && run.house) run.house.uses++;
+  events?.push({ t: "keepsake", id });
+}
+export const keepsakeOptions = (run, n) => shuffle(run, Object.keys(D.KEEPSAKES).filter((k) => !has(run, k))).slice(0, n);
+export function gainRelic(run, id, events) {
+  if (relic(run, id)) return;
+  run.relics.push(id);
+  if (id === "name") for (const p of Object.values(run.pieces)) { p.max += D.RELIC_N.name; if (p.hp > 0) p.hp += D.RELIC_N.name; }
+  if (id === "finger") run.knocks = 0;
+  if (id === "day") run.dayPiece = pick(run, run.party.length ? run.party : run.shelf);
+  events?.push({ t: "relic", id });
+}
+export function looseHead(run, events) {
+  const left = Object.keys(D.HEADS).filter((h) => !run.heads.includes(h) && !Object.values(run.pieces).some((p) => p.head === h));
+  if (!left.length) { addButtons(run, 10, events); return null; }
+  const id = pick(run, left);
+  run.heads.push(id);
+  events?.push({ t: "head", id });
+  return id;
+}
+
+// ---------- heirlooms ----------
+export const heir = (run, id) => run.heirlooms[id] || 0;
+export const freshTally = () => ({ elites: 0, runs: 0, boss1: 0, boss2: 0, boss3: 0, wins: 0 });
+/** [{id, level}] owned, for meta or a run. */
+export const heirlooms = (of) => Object.keys(D.HEIRLOOMS).filter((id) => of.heirlooms?.[id]).map((id) => ({ id, level: of.heirlooms[id] }));
+/** Gives whatever the counters have earned. owned is changed; returns [{id, level}] of what is new. */
+export function earn(tally, owned) {
+  const got = [];
+  for (const m of D.MILESTONES) if ((owned[m.id] || 0) < m.level && Object.entries(m.any).some(([k, n]) => tally[k] >= n)) {
+    owned[m.id] = m.level;
+    got.push({ id: m.id, level: m.level });
+  }
+  return got;
+}
+/** Adds to a counter of this run. tally null: a run that earns nothing (the balance runs). */
+export function mark(run, counter, events) {
+  if (!run.tally) return;
+  run.tally[counter]++;
+  for (const g of earn(run.tally, run.heirlooms)) events?.push({ t: "heirloom", ...g });
+}
+
+// ---------- what changes the room ----------
+export const freshOmens = () => ({ blood: 0, red: false, soil: false, doll: false, tv: false });
+/** blood counts up to OMEN_BLOOD; the rest are on or off. */
+export function omen(run, id, events) {
+  const o = run.omens;
+  if (id === "blood") { if (o.blood >= D.OMEN_BLOOD) return; o.blood++; }
+  else { if (o[id]) return; o[id] = true; }
+  events?.push({ t: "omen", id });
+}
+
+// ---------- losing pieces ----------
+/** how: "died" | "fed" | "sold" | "left". The piece is gone for the run. */
+export function losePiece(run, pid, how, events) {
+  const p = run.pieces[pid];
+  p.status = how === "died" ? "dead" : how === "fed" ? "fed" : "sold";
+  if (how === "died") p.hp = 0;
+  run.party = run.party.filter((x) => x !== pid);
+  run.shelf = run.shelf.filter((x) => x !== pid);
+  deed(run, pid, how);
+  const k = how === "died" ? "lost" : how === "fed" ? "fed" : "sold";
+  addSanity(run, D.SANITY[isStarter(pid) ? k + "Starter" : k]);
+  if (how === "died") {
+    run.stats.lost++;
+    events?.push({ t: "die", who: pid });
+    omen(run, "blood", events);
+  } else events?.push({ t: "lose", who: pid, how });
+}
+/** Empty places on the board are filled from the shelf. */
+export function refill(run, events) {
+  while (run.party.length < D.PARTY_MAX && run.shelf.length) {
+    const id = run.shelf.shift();
+    run.pieces[id].status = "party";
+    run.party.push(id);
+    events?.push({ t: "join", who: id, where: "party" });
+  }
+}
+export function lose(run, events, by) {
+  if (run.over) return;
+  run.over = { won: false, act: run.act, by: by || [], line: pick(run, D.DEATHS) };
+  events?.push({ t: "over", won: false });
+}

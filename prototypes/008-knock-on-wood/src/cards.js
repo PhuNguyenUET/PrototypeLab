@@ -1,0 +1,214 @@
+// Paper cards, portraits of the pieces, the "which one?" picker and the box of pieces (Tab).
+import * as W from "./world.js";
+import * as M from "./minis.js";
+import * as A from "./audio.js";
+import * as U from "./ui.js";
+import * as T from "./table.js";
+import * as R from "./rules.js";
+import * as D from "./data.js";
+
+const { THREE, G } = W;
+const run = () => T.run();
+
+// ---------- portraits: each piece photographed once against nothing ----------
+const shots = new Map();
+let studio = null;
+export function portrait(pid, head = "own") {
+  const key = pid + ":" + head;
+  if (shots.has(key)) return shots.get(key);
+  const w = 300, h = 380;
+  if (!studio) {
+    const scene = new THREE.Scene();
+    const lamp = new THREE.DirectionalLight(0xffd6a0, 3.2);
+    lamp.position.set(-1.2, 1.6, 1.6);
+    const rim = new THREE.DirectionalLight(0x8fb0dd, 2.2);
+    rim.position.set(1.6, 1.2, -1.2);
+    scene.add(new THREE.AmbientLight(0x6a5444, 1.4), lamp, rim);
+    const cam = new THREE.PerspectiveCamera(24, w / h, 0.1, 20);
+    studio = { scene, cam, target: new THREE.WebGLRenderTarget(w, h, { samples: 4 }) };
+  }
+  const f = M.figure(pid, { h: 1, finish: "oak", head, shadow: false });
+  f.rotation.y = 0.35;
+  studio.scene.add(f);
+  const top = new THREE.Box3().setFromObject(f).max.y;
+  studio.cam.position.set(0, top * 0.66, top * 2.75);
+  studio.cam.lookAt(0, top * 0.5, 0);
+  const r = W.renderer, px = new Uint8Array(w * h * 4);
+  const clear = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color());
+  r.setRenderTarget(studio.target);
+  r.setClearColor(0x000000, 0);
+  r.clear();
+  r.render(studio.scene, studio.cam);
+  r.readRenderTargetPixels(studio.target, 0, 0, w, h, px);
+  r.setRenderTarget(null);
+  r.setClearColor(colour, clear);
+  studio.scene.remove(f);
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d"), img = g.createImageData(w, h);
+  const gamma = new Uint8Array(256).map((_, i) => Math.round(255 * Math.min(1, (i / 255) * 1.1) ** (1 / 2.2)));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const s = ((h - 1 - y) * w + x) * 4, d = (y * w + x) * 4;
+    for (let k = 0; k < 3; k++) img.data[d + k] = gamma[px[s + k]];
+    img.data[d + 3] = px[s + 3];
+  }
+  g.putImageData(img, 0, 0);
+  const url = c.toDataURL();
+  shots.set(key, url);
+  return url;
+}
+export function portraitOf(pid, head, cls = "portrait") {
+  const i = U.el("img", cls);
+  i.src = portrait(pid, head);
+  i.alt = "";
+  return i;
+}
+export const face = (pid, cls) => portraitOf(pid, run()?.pieces[pid]?.head || "own", cls);
+
+export const range = (a) => `${a[0]}–${a[1]}`;
+/** Icon rows that sum a piece up. */
+export function numbers(pid) {
+  const d = R.describe(run(), pid), row = U.el("div", "numbers");
+  row.append(U.stat("heart", `${d.hp}/${d.max}`, "HP"), U.stat("sword", range(d.atk), "Attack"), U.stat("shield", range(d.guard), "Guard"));
+  if (d.far) row.append(U.tipped(U.stat("far", "", "Reaches the back row"), () => "Its Attack reaches a covered back row."));
+  return row;
+}
+export function skillList(pid, full) {
+  const list = U.el("ul", "skills");
+  for (const s of R.describe(run(), pid).skills) {
+    const li = U.el("li", "skill"), head = U.el("div", "skill__head");
+    head.append(U.ico(s.icon), U.el("b", "", s.name + (s.up ? " +" : "")));
+    const pips = U.el("span", "skill__cd");
+    pips.title = `Ready every ${s.cd} turns`;
+    for (let i = 0; i < s.cd; i++) pips.append(U.el("i"));
+    head.append(pips);
+    li.append(head);
+    if (full) li.append(U.el("p", "", s.text));
+    else U.tipped(li, () => s.text);
+    list.append(li);
+  }
+  return list;
+}
+
+/** A paper card that can be chosen. parts: {icon, art, name, text, value, foot, cls, off, why} */
+export function card({ icon, art, name, text, value, note, cls = "", off, why }, fn) {
+  const b = U.button("", () => { if (!off) { A.clack(undefined, 0.3); fn(); } }, "paper card " + cls + (off ? " card--off" : ""));
+  if (off) b.setAttribute("aria-disabled", "true");
+  if (art) b.append(art);
+  if (icon) b.append(U.ico(icon, "card__icon"));
+  if (name) b.append(U.el("span", "card__name", name));
+  if (value) b.append(typeof value === "string" ? U.el("span", "card__value", value) : value);
+  if (text) b.append(U.el("span", "card__text", text));
+  if (note) b.append(U.el("span", "card__note", note));
+  if (why) b.append(U.el("span", "card__why", why));
+  return b;
+}
+
+// ---------- which one? ----------
+/** judge(pid) -> {off, note}. Resolves to a piece id, or null. */
+export function pickPiece(title, judge = () => ({}), { ids, cancel = "Back", auto } = {}) {
+  const r = run(), gen = G.gen;
+  const list = ids || [...r.party, ...r.shelf];
+  return new Promise((resolve) => {
+    const layer = U.el("div", "veil");
+    const done = (v) => { if (gen !== G.gen) return; layer.remove(); U.tip(null); resolve(v); };
+    const cards = U.el("div", "cards");
+    for (const pid of list) {
+      const j = judge(pid), body = U.el("span", "card__body");
+      body.append(numbers(pid));
+      const known = U.el("span", "card__skills");
+      for (const s of R.describe(r, pid).skills) known.append(U.tipped(U.stat(s.icon, s.name, s.name), () => s.text));
+      body.append(known);
+      cards.append(card({ art: face(pid), name: R.describe(r, pid).name, value: body, note: j.note, why: r.shelf.includes(pid) ? D.UI.onShelf : "", off: j.off, cls: "card--piece" }, () => done(pid)));
+    }
+    const back = U.button(cancel, () => done(null), "tagbtn");
+    back.dataset.back = "1";
+    layer.append(U.el("h2", "", title), cards, back);
+    U.layers.over.append(layer);
+    cards.querySelector("button:not(.card--off)")?.focus({ preventScroll: true });
+    if (G.auto) done(auto ?? list[0]);
+  });
+}
+/** A list of plain choices over everything. Resolves to the value or null. */
+export function choose(title, options, { cancel = "Back" } = {}) {
+  const gen = G.gen;
+  return new Promise((resolve) => {
+    const layer = U.el("div", "veil");
+    const done = (v) => { if (gen !== G.gen) return; layer.remove(); U.tip(null); resolve(v); };
+    const cards = U.el("div", "cards");
+    for (const o of options) cards.append(card(o, () => done(o.id)));
+    const back = U.button(cancel, () => done(null), "tagbtn");
+    back.dataset.back = "1";
+    layer.append(U.el("h2", "", title), cards, back);
+    U.layers.over.append(layer);
+    cards.querySelector("button:not(.card--off)")?.focus({ preventScroll: true });
+  });
+}
+export function skillCard(id, extra = {}) {
+  const s = D.SKILLS[id];
+  const value = s.base !== undefined ? `${1 + s.base}–${D.DIE + s.base}` : "";
+  return { icon: s.icon, name: s.name, text: s.text.replace("{v}", value), value: s.cd ? `Every ${s.cd} turns` : "", cls: s.rare ? "card--rare" : "", ...extra };
+}
+export function headCard(id, extra = {}) {
+  const h = D.HEADS[id] || D.ROLES[id], s = D.SKILLS[h.skill];
+  return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? ", reaches far" : ""}`, text: `${s.name}: ${s.text.replace("{v}", s.base !== undefined ? `${1 + s.base}–${D.DIE + s.base}` : "")}`, note: D.HEADS[id]?.text, ...extra };
+}
+
+// ---------- the box of pieces ----------
+export const boxOpen = () => !!U.layers.over.querySelector(".box");
+export function closeBox() { U.layers.over.querySelector(".box")?.remove(); U.tip(null); }
+export function openBox(changed) {
+  closeBox();
+  const r = run();
+  if (!r) return;
+  const box = U.el("div", "veil box");
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", D.UI.pieces);
+  const sheet = U.el("div", "box__sheet");
+  const swap = R.canSwap(r);
+  const group = (title, ids) => {
+    sheet.append(U.el("h2", "", title));
+    const row = U.el("div", "box__row");
+    for (const id of ids) {
+      const d = R.describe(r, id), c = U.el("article", "paper full");
+      const top = U.el("div", "full__top");
+      const info = U.el("div", "full__info");
+      info.append(U.el("h3", "", d.name), U.el("p", "full__head", d.headName), numbers(id));
+      top.append(face(id), info);
+      c.append(top, skillList(id, true), U.el("p", "full__about" + (d.marked ? " full__about--marked" : ""), d.about));
+      if (swap) {
+        const onBoard = r.party.includes(id);
+        const can = onBoard ? r.party.length > 1 && r.shelf.length < D.SHELF_MAX : r.party.length < D.PARTY_MAX;
+        const b = U.button(onBoard ? "Put on the shelf" : "Put on the board", () => {
+          if (R.swapPieces(r, onBoard ? id : null, onBoard ? null : id)) { A.clack(undefined, 0.4); T.syncSide(); changed?.(); openBox(changed); }
+        });
+        b.disabled = !can;
+        c.append(b);
+      }
+      row.append(c);
+    }
+    if (!ids.length) row.append(U.el("p", "dim", "Nothing."));
+    sheet.append(row);
+  };
+  group(D.UI.onBoard, r.party);
+  group(D.UI.onShelf, r.shelf);
+  sheet.append(U.el("h2", "", D.UI.carried));
+  const things = U.el("div", "things");
+  const thing = (icon, name, effect, text, cls = "") => {
+    const t = U.el("div", "paper thing " + cls), body = U.el("div");
+    body.append(U.el("b", "", name), U.el("p", "", effect), U.el("p", "dim", text));
+    t.append(U.ico(icon, "thing__icon"), body);
+    things.append(t);
+  };
+  for (const { id, level } of R.heirlooms(r)) { const x = D.HEIRLOOMS[id]; thing(x.icon, x.name, x.effect[level - 1], x.text, "thing--heirloom"); }
+  for (const id of r.relics) { const x = D.RELICS[id]; thing(x.icon, x.name, x.cost ? `${x.effect}. ${x.cost}.` : x.effect, x.text); }
+  for (const id of r.keepsakes) { const x = D.KEEPSAKES[id]; thing(x.icon, x.name, x.effect, x.text); }
+  for (const id of r.heads) { const h = D.HEADS[id] || D.ROLES[id]; thing("skull", D.HEADS[id] ? h.name : `${h.name}'s head`, `Attack +${h.atk}`, D.HEADS[id]?.text || "In the case."); }
+  if (!things.childElementCount) things.append(U.el("p", "dim", "Nothing yet."));
+  sheet.append(things);
+  const close = U.button(D.UI.done, closeBox, "tagbtn box__close");
+  close.dataset.back = "1";
+  box.append(close, sheet);
+  U.layers.over.append(box);
+  close.focus({ preventScroll: true });
+}

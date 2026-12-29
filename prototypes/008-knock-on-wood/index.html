@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knock on Wood · Prototype Lab</title>
+  <!-- Shared lab styles (colors, buttons, top bar). Remove if you want a blank slate. -->
+  <link rel="stylesheet" href="../../assets/lab.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="story.css">
+</head>
+<body>
+  <!-- Hidden while the game runs (the way back is in Settings). Shown if the game can't start. -->
+  <nav class="lab-bar" id="lab-bar" hidden>
+    <a href="../../index.html">← <span class="lab-bar__logo" aria-hidden="true"></span>Nat20 Prototype Lab</a>
+    <span aria-hidden="true">/</span>
+    <span class="lab-bar__title">008 · Knock on Wood</span>
+    <span class="lab-bar__spacer"></span>
+    <!-- exploring | testing | done | archived (keep in sync with registry.js) -->
+    <span class="lab-status" data-status="exploring">exploring</span>
+  </nav>
+  <button class="settings-open" id="settings-open" type="button" aria-label="Settings" title="Settings">⚙</button>
+
+  <!-- Settings. Add this prototype's own options (sound, speed…) above the save section. -->
+  <dialog class="settings" id="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">Settings</h2>
+    <label class="settings__row">Full screen <input type="checkbox" id="set-full"></label>
+    <label class="settings__row">Volume <input type="range" id="set-volume" min="0" max="1" step="0.05" value="0.8"></label>
+    <label class="settings__row">Mouse sensitivity <input type="range" id="set-sens" min="0.3" max="2.5" step="0.1" value="1"></label>
+    <label class="settings__row">Reduced flicker <input type="checkbox" id="set-flicker"></label>
+    <label class="settings__row">Reduced view effects <input type="checkbox" id="set-view"></label>
+    <section class="settings__save" aria-label="Saved progress">
+      <button class="lab-btn lab-btn--ghost" id="delete-save" type="button">Delete save</button>
+      <div class="settings__confirm" id="delete-confirm" hidden>
+        <p id="delete-question">Delete your saved progress in this browser? This can't be undone.</p>
+        <button class="lab-btn settings__danger" id="delete-yes" type="button" aria-describedby="delete-question">Delete</button>
+        <button class="lab-btn lab-btn--ghost" id="delete-no" type="button" aria-describedby="delete-question">Cancel</button>
+      </div>
+    </section>
+    <form method="dialog" class="settings__foot">
+      <a href="../../index.html">← Back to the lab</a>
+      <button class="lab-btn lab-btn--ghost" type="submit">Close</button>
+    </form>
+  </dialog>
+
+  <main class="stage" id="app"></main>
+
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+  <script type="module" src="main.js"></script>
+  <!-- Built-in thumbnail capture: open this page with ?capture, or run
+       node tools/capture-thumbnail.mjs <id>. Keep it last. -->
+  <script src="../../assets/lab-capture.js"></script>
+</body>
+</html>

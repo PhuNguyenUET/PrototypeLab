@@ -1,0 +1,330 @@
+// Figures, heads and boards: loading, wood and paint, turned bases, splitting in two.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { PATHS } from "./paths.js";
+import { drawIcon } from "./icons.js";
+
+const ROOT = new URL("../assets/", import.meta.url).href;
+export const ROLE_MINIS = ["guard", "wizard", "hunter", "priest", "brute", "knight", "gambler", "soldier", "doctor", "shield", "you"];
+export const HEAD_MINIS = ["skull", "goatskull", "deerskull", "dollhead"];
+export const FOE_MINIS = ["hare", "boar", "owl", "sheep", "wolf", "effigy", "deer", "hound", "thinker", "antler", "cat", "gargoyle", "nutcracker", "doll", "carving", "daughter", "jackal", "pugs", "flagman", "lady", "saint",
+  "horned", "tiki", "clayhorse", "tang", "highlander", "owlpot", "eagle", "lioness", "howl", "urchin", "weaver", "reaper", "mouths", "midwife", "carver"];
+export const SCENERY = ["oldtree", "stump", "mushroom", "well", "chapel", "angel", "grave1", "grave2", "grave3", "grave4", "coffin", "bench", "boat", "lighthouse", "drowned"];
+export const PEOPLE = ["hand", "neighbour", "pedlar"];
+export const PROPS = ["guillotine", "instruments", "candles", "campfire", "deadtree", "ironpliers", "olddoll"]; // for the events' sets
+const PARTS = ["blade", "logs", "low", "mid", "tall", "clamp", "clamp2", "scalpel", "shears", "snips", "tweezers", "tweezers2"];
+export const ALL = [...ROLE_MINIS, ...HEAD_MINIS, ...FOE_MINIS, ...SCENERY, ...PEOPLE, ...PROPS];
+// Models that look sideways, turned to face +z.
+const YAW = { boar: -0.9, sheep: -0.5, clayhorse: 1.1, deer: -0.9, pugs: -0.7, hare: 0.7, horned: 0.9, flagman: 0.4 };
+
+const lib = {}; // name -> { body: geometry, head?: geometry, neck?, r?, h? }
+export async function load(names = ALL, onProgress) {
+  const loader = new GLTFLoader(), queue = names.filter((n) => !lib[n]), total = queue.length || 1;
+  let done = 0;
+  const one = async (n) => {
+    const g = await loader.loadAsync(`${ROOT}minis/${n}.glb`), e = {};
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const isHead = o.name === "head", geo = o.geometry;
+      const m = new THREE.Matrix4().makeScale(o.scale.x, o.scale.y, o.scale.z);
+      const src = geo.attributes.position, pos = new Float32Array(src.count * 3), v = new THREE.Vector3();
+      for (let i = 0; i < src.count; i++) v.fromBufferAttribute(src, i).applyMatrix4(m).toArray(pos, i * 3);
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
+      if (PARTS.includes(o.name)) { (e.parts ??= {})[o.name] = { geo, at: o.position.clone() }; return; }
+      e[isHead ? "head" : "body"] = geo;
+      if (!isHead && o.userData.neck) Object.assign(e, { neck: new THREE.Vector3(...o.userData.neck), r: o.userData.r, h: o.userData.h });
+    });
+    const q = e.body?.attributes.position, d = [];
+    if (q) for (let i = 0; i < q.count; i += 3) if (q.getY(i) < 0.12) d.push(Math.hypot(q.getX(i), q.getZ(i)));
+    d.sort((a, b) => a - b);
+    e.foot = d.length ? d[Math.floor(d.length * 0.97)] : 0.3;
+    lib[n] = e;
+    onProgress?.(++done / total);
+  };
+  await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()); }));
+}
+export const ready = (n) => !!lib[n];
+
+// ---------- material ----------
+// One shader. wood: 1 keeps only the light and dark of the paint and draws grain; 0 shows the paint. tint multiplies.
+const GLSL_NOISE = `
+  float h3(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }
+  float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+    return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
+const WOODS = { // dark and light grain
+  oak: [[0.27, 0.135, 0.06], [0.46, 0.26, 0.125]], pale: [[0.4, 0.25, 0.13], [0.62, 0.43, 0.25]], ebony: [[0.035, 0.026, 0.022], [0.1, 0.075, 0.06]],
+};
+export function material({ wood = 1, kind = "oak", tint = 0xffffff, rough = 0.62 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ roughness: rough, side: THREE.DoubleSide });
+  const u = { uWood: { value: wood }, uA: { value: new THREE.Vector3(...WOODS[kind][0]) }, uB: { value: new THREE.Vector3(...WOODS[kind][1]) }, uTint: { value: new THREE.Color(tint) },
+    uRim: { value: new THREE.Color(0x000000) }, uCut: { value: 0 }, uDust: { value: 0 }, uSeed: { value: Math.random() * 40 } };
+  m.userData.u = u;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 _paint; varying vec4 vPaint; varying vec3 vObj;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaint=_paint; vObj=position;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+      varying vec4 vPaint; varying vec3 vObj; uniform float uWood, uCut, uDust, uSeed; uniform vec3 uA, uB, uTint, uRim;${GLSL_NOISE}`)
+      .replace("#include <color_fragment>", `
+      float split = vObj.x + (n3(vec3(uSeed, vObj.y * 9., vObj.z * 5.)) - .5) * .11 + (n3(vec3(vObj.z * 26., vObj.y * 34., uSeed)) - .5) * .03;
+      if (uCut != 0. && split * uCut < 0.) discard;
+      vec3 paint = pow(max(vPaint.rgb, vec3(0.)), vec3(2.2)); float lum = dot(paint, vec3(.3,.59,.11));
+      vec3 q = vObj + vec3(n3(vObj * 5. + uSeed) * .05);
+      float g = .5 + .5 * sin((q.x * 1.0 + q.z * .7) * 95. + n3(vec3(q.x * 9., q.y * 2.2, q.z * 9.)) * 7.);
+      g = mix(g, n3(vec3(q.x * 130., q.y * 5., q.z * 130.)), .45);
+      vec3 wd = mix(uA, uB, g) * (.5 + 1.35 * lum);
+      vec3 col = mix(paint, wd, uWood) * uTint;
+      float ao = clamp(vPaint.a, 0., 1.); col *= mix(.10, 1.2, pow(ao, 1.6));
+      if (uCut != 0. && !gl_FrontFacing) col = vec3(.20, .012, .010) * (.6 + .6 * n3(vObj * 40.));
+      if (uCut != 0. && abs(split) < .012) col = mix(vec3(.26, .02, .014), col, .25);
+      diffuseColor.rgb = col;`)
+      // the thin parts of some scans have no normal; without one the pixel would come out as noise
+      .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
+      if (!(dot(normal, normal) > .5)) normal = vec3(0., 0., 1.);`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      totalEmissiveRadiance += uRim * pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.2) + uRim * .05;`);
+  };
+  m.customProgramCacheKey = () => "mini";
+  return m;
+}
+const shared = {};
+const plainMat = (k, o) => (shared[k] ??= new THREE.MeshStandardMaterial(o));
+const stumpTex = () => (shared.stump ??= (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+  x.fillStyle = "#3a0d09"; x.fillRect(0, 0, 128, 128);
+  for (let r = 4; r < 66; r += 4.2) { x.strokeStyle = r % 3 > 1.4 ? "#1d0503" : "#5b1a10"; x.lineWidth = 1.6; x.beginPath(); x.ellipse(62 + Math.sin(r), 66, r, r * 0.93, 0.3, 0, 7); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.32, side: THREE.DoubleSide });
+})());
+
+// ---------- bases ----------
+const lathe = (pts) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 40);
+const BASES = {
+  round: () => lathe([[0, 0], [0.4, 0], [0.42, 0.012], [0.415, 0.035], [0.37, 0.046], [0.355, 0.06], [0.37, 0.075], [0.36, 0.092], [0.33, 0.1], [0, 0.1]]),
+  disc: () => lathe([[0, 0], [0.38, 0], [0.39, 0.012], [0.365, 0.034], [0.34, 0.038], [0, 0.038]]),
+};
+const baseGeo = (k) => { const s = "geo" + k; if (!shared[s]) { shared[s] = BASES[k](); shared[s].computeVertexNormals(); } return shared[s]; };
+
+// ---------- figures ----------
+/**
+ * A figure `h` high, standing on a base, facing +z.
+ * opts: h, finish "oak" | "pale" | "ebony" | "stone" | "paint", base "round" (yours) | "disc" (elites and bosses) | null (statues), head: "own" | role | loose head | "bare", shadow
+ */
+export function figure(name, { h = 0.1, finish = "oak", base = "round", head = "own", shadow = true, tint } = {}) {
+  const e = lib[name], root = new THREE.Group(), fig = new THREE.Group();
+  const wooden = finish in WOODS;
+  const mat = wooden ? material({ kind: finish, tint }) : finish === "stone" ? material({ wood: 0, tint: tint ?? 0xc9c2b4, rough: 0.8 }) : material({ wood: 0, tint: tint ?? 0xffffff, rough: 0.55 });
+  const add = (geo, parent) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
+  const mats = [mat];
+  // wide figures shrink a little so that they keep to their base
+  const size = e.body.boundingBox.getSize(new THREE.Vector3()), wide = Math.max(size.x, size.z), fit = base ? Math.min(1, 1.35 / wide) : 1;
+  const foot = Math.min(base === "disc" ? 0.4 : 0.33, Math.max(0.2, e.foot * fit * 1.1)), lift = base ? ((base === "disc" ? 0.036 : 0.098) * foot) / 0.36 : 0;
+  const inner = new THREE.Group();
+  inner.scale.setScalar(fit);
+  inner.position.y = lift - (e.body.boundingBox.min.y < -0.2 ? e.body.boundingBox.min.y * fit : 0); // some models have their middle at 0
+  inner.rotation.y = YAW[name] || 0;
+  fig.add(inner);
+  root.userData.body = add(e.body, inner);
+  if (e.neck) {
+    const neck = new THREE.Group();
+    neck.position.copy(e.neck);
+    inner.add(neck);
+    root.userData.neck = neck;
+    if (head !== "own") {
+      const st = new THREE.Mesh(new THREE.CircleGeometry(e.r * 1.02, 24), stumpTex());
+      st.rotation.x = -Math.PI / 2 + 0.12;
+      st.position.y = 0.004;
+      neck.add(st);
+    }
+    const src = head === "own" ? name : head;
+    if (src !== "bare" && lib[src]) {
+      const hd = headMesh(src, mat, shadow, head === "own" ? 0 : e.h);
+      neck.add(hd);
+      root.userData.head = hd;
+    }
+  } else if (e.head) add(e.head, inner);
+  if (base) {
+    const bm = (shared["b" + finish] ??= material({ kind: wooden ? finish : "ebony" }));
+    const g = baseGeo(base);
+    if (!g.attributes._paint) g.setAttribute("_paint", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4).fill(0.72), 4));
+    const b = new THREE.Mesh(g, bm);
+    b.scale.setScalar(foot / 0.36);
+    b.castShadow = b.receiveShadow = true;
+    fig.add(b);
+    root.userData.base = b;
+  }
+  fig.scale.setScalar(h);
+  root.add(fig);
+  const rim = mat.userData.u.uRim.value;
+  Object.assign(root.userData, { fig, inner, mats, name, h: h * (1 + lift), glow: (hex, k = 1) => rim.set(hex).multiplyScalar(k), tint: mat.userData.u.uTint.value });
+  return root;
+}
+/** A thing for a set, h high. Its loose parts are in userData.parts; only: just that part, standing by itself. */
+export function prop(name, { h = 0.1, finish = "paint", only, tint } = {}) {
+  const e = lib[name], root = new THREE.Group(), inner = new THREE.Group(), parts = {};
+  const mat = finish in WOODS ? material({ kind: finish, tint }) : material({ wood: 0, tint: tint ?? 0xffffff, rough: finish === "stone" ? 0.85 : finish === "iron" ? 0.35 : 0.6 });
+  const add = (k, geo, at) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; if (at && !only) m.position.copy(at); inner.add(m); parts[k] = m; };
+  if (e.body && !only) add("body", e.body);
+  for (const [k, p] of Object.entries(e.parts || {})) if (!only || only === k) add(k, p.geo, p.at);
+  inner.scale.setScalar(h);
+  root.add(inner);
+  Object.assign(root.userData, { parts, inner, h, glow: (hex, k = 1) => mat.userData.u.uRim.value.set(hex).multiplyScalar(k), tint: mat.userData.u.uTint.value });
+  return root;
+}
+function headMesh(src, mat, shadow, want) {
+  const e = lib[src], g = new THREE.Group(), geo = e.head || e.body;
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  g.add(m);
+  // another figure's head, or a loose one: sized to where it goes
+  if (want) {
+    const own = e.head ? e.h : 1;
+    m.scale.setScalar((want * (e.head ? 1.02 : 1.12)) / own);
+    if (!e.head) m.position.y = -0.012;
+  }
+  return g;
+}
+/** A head by itself, lying or standing on y = 0. */
+export function looseHead(src, { h = 0.04, finish = "oak" } = {}) {
+  const e = lib[src], g = new THREE.Group(), mat = finish in WOODS ? material({ kind: finish }) : material({ wood: 0 });
+  const m = new THREE.Mesh(e.head || e.body, mat);
+  m.castShadow = m.receiveShadow = true;
+  const bb = m.geometry.boundingBox, s = h / (bb.max.y - bb.min.y);
+  m.scale.setScalar(s);
+  m.position.y = -bb.min.y * s;
+  g.add(m);
+  if (e.head) {
+    const st = new THREE.Mesh(new THREE.CircleGeometry(e.r * s, 20), stumpTex());
+    st.rotation.x = Math.PI / 2;
+    st.position.y = -bb.min.y * s + 0.0004;
+    g.add(st);
+  }
+  g.userData = { h, glow: (hex, k = 1) => mat.userData.u.uRim.value.set(hex).multiplyScalar(k) };
+  return g;
+}
+/** Two halves that can fall apart: returns { left, right } groups to add where the figure stood. The figure is hidden. */
+export function split(fig) {
+  const seed = Math.random() * 40;
+  const half = (sign) => {
+    const g = fig.clone(true);
+    const map = new Map();
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const old = o.material;
+      if (!old.userData.u) { if (sign > 0) o.visible = false; return; }
+      if (!map.has(old)) {
+        const u = old.userData.u, m = material({ wood: u.uWood.value });
+        for (const k of ["uA", "uB", "uTint"]) m.userData.u[k].value.copy(u[k].value);
+        m.userData.u.uCut.value = sign;
+        m.userData.u.uSeed.value = seed;
+        m.roughness = old.roughness;
+        map.set(old, m);
+      }
+      o.material = map.get(old);
+    });
+    g.visible = true;
+    const w = new THREE.Group(); // turns about the base, whichever way the figure faced
+    w.position.copy(fig.position);
+    g.position.set(0, 0, 0);
+    w.add(g);
+    return w;
+  };
+  const r = { left: half(-1), right: half(1) };
+  fig.visible = false;
+  return r;
+}
+
+// ---------- boards ----------
+const texLoader = new THREE.TextureLoader(), boardMats = {};
+export function boardMaterial(key) {
+  if (!boardMats[key]) {
+    const t = (e, srgb) => { const x = texLoader.load(`${ROOT}boards/${key}_${e}.webp`); if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 16; return x; };
+    const arm = t("arm");
+    boardMats[key] = new THREE.MeshStandardMaterial({ map: t("diff", true), normalMap: t("nor"), roughnessMap: arm, metalnessMap: arm, metalness: 1, normalScale: new THREE.Vector2(1.15, 1.15) });
+  }
+  return boardMats[key];
+}
+/** A fight board is less deep than it is wide. Rows, from theirs at the back to yours: centres in parts of the side. */
+export const ARENA_Z = 0.84;
+export const ROW_Z = { foeBack: -0.305, foeFront: -0.125, front: 0.125, back: 0.305 };
+const EDGE = { wood: 0x4a3018, chapel: 0x5a4630, deep: 0x1c2224, house: 0x3a1f10 };
+/** The slab: side metres square, top at y = 0. key: an act's key, or key + "_arena". */
+export function board(key, side = 0.9, thick = 0.035) {
+  const g = new THREE.Group();
+  if (key.endsWith("_arena")) g.scale.z = ARENA_Z;
+  const top = new THREE.PlaneGeometry(side, side);
+  top.rotateX(-Math.PI / 2);
+  const t = new THREE.Mesh(top, boardMaterial(key));
+  t.receiveShadow = true;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(side * 0.998, thick, side * 0.998), plainMat("edge" + key, { color: EDGE[key.replace("_arena", "")], roughness: 0.6 }));
+  b.position.y = -thick / 2 - 0.0006;
+  b.castShadow = b.receiveShadow = true;
+  g.add(t, b);
+  g.userData = { top: t, side, key };
+  return g;
+}
+
+// Round bone tiles set into the trail, a picture burnt into each.
+const TILE_ICON = { fight: "fight", elite: "elite", event: "event", camp: "camp", saw: "saw", mouth: "mouth", pedlar: "button", hand: "hand", chair: "chair", piece: "piece", start: "start" };
+const TILE_LOOK = { wood: ["#a98f62", "#6d5532", "#1d1007"], chapel: ["#b9a67f", "#7a6647", "#3d0a07"], deep: ["#6f7f78", "#3b4a48", "#070d0f"], house: ["#a8845a", "#6a4a2c", "#1a0c06"] };
+const tileMats = {};
+export function tileMaterial(kind, act) {
+  const k = act + (TILE_ICON[kind] || "blank");
+  if (!tileMats[k]) {
+    const [lo, hi, ink] = TILE_LOOK[act], c = document.createElement("canvas");
+    c.width = c.height = 192;
+    const x = c.getContext("2d"), r = kind === "elite" ? "#7c1d12" : null;
+    const gr = x.createRadialGradient(84, 78, 10, 96, 96, 98);
+    gr.addColorStop(0, lo); gr.addColorStop(0.75, lo); gr.addColorStop(1, hi);
+    x.fillStyle = gr; x.fillRect(0, 0, 192, 192);
+    for (let i = 0; i < 260; i++) { x.strokeStyle = `rgba(40,22,8,${0.03 + Math.random() * 0.07})`; x.lineWidth = Math.random() * 1.6; const y = Math.random() * 192; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(60, y + 5, 130, y - 5, 192, y + Math.random() * 6 - 3); x.stroke(); }
+    x.strokeStyle = r || ink; x.globalAlpha = 0.75; x.lineWidth = 4; x.beginPath(); x.arc(96, 96, 83, 0, 7); x.stroke();
+    x.lineWidth = 1.5; x.beginPath(); x.arc(96, 96, 76, 0, 7); x.stroke();
+    x.globalAlpha = 1;
+    const name = TILE_ICON[kind];
+    if (name) {
+      x.fillStyle = "rgba(255,235,190,.35)"; drawIcon(x, name, 97.5, 98, 104);
+      x.fillStyle = r || ink; x.globalAlpha = 0.9; drawIcon(x, name, 96, 96, 104); x.globalAlpha = 1;
+    } else { x.fillStyle = ink; x.globalAlpha = 0.6; x.beginPath(); x.arc(96, 96, 9, 0, 7); x.fill(); x.globalAlpha = 1; }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    tileMats[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.48 });
+  }
+  return tileMats[k];
+}
+let tileGeo;
+/** One tile, r metres. Its picture is upright for the player. */
+export function tile(kind, act, r = 0.0235) {
+  if (!tileGeo) {
+    tileGeo = new THREE.CylinderGeometry(1, 1.04, 0.16, 32);
+    const p = tileGeo.attributes.position, uv = tileGeo.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) * 0.5, 0.5 - p.getZ(i) * 0.5);
+  }
+  const m = new THREE.Mesh(tileGeo, tileMaterial(kind, act));
+  m.scale.setScalar(r);
+  m.receiveShadow = true;
+  return m;
+}
+/** Statues and trees on the free places of a board: a group in board units (multiply by side). Seeded, so a board always looks the same. */
+export function scenery(act, names, side, seed = 1) {
+  const g = new THREE.Group();
+  let s = seed * 7919 + 13;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const LOOK = { oldtree: [2.7, "ebony"], stump: [0.8, "oak"], mushroom: [0.75, "paint"], well: [1.25, "paint"], chapel: [2.4, "stone"], angel: [1.7, "stone"], coffin: [0.55, "oak"], bench: [0.55, "oak"], boat: [0.55, "oak"], lighthouse: [2.9, "stone"], drowned: [1.5, "stone"] };
+  if (names.length) PATHS[act].spots.forEach(([x, z, r], i) => {
+    if (r < 0.017) return;
+    const n = i < names.length ? names[i] : names[Math.floor(rnd() * names.length)];
+    if (i >= names.length && ["chapel", "lighthouse", "boat", "well"].includes(n)) return;
+    const e = lib[n];
+    if (!e) return;
+    const [k, finish] = LOOK[n] || [1.15, "stone"], b = e.body.boundingBox.getSize(new THREE.Vector3());
+    const wide = Math.max(b.x, b.z), h = Math.min((r * 1.9 * side) / wide * (n === "oldtree" ? 1.5 : 1), k * 0.045 * (side / 0.9));
+    const f = figure(n, { h, finish, base: null });
+    f.position.set(x * side, 0.001, z * side);
+    f.rotation.y = n === "oldtree" || n === "mushroom" || n === "drowned" ? rnd() * 6.3 : (rnd() - 0.5) * 0.7;
+    g.add(f);
+  });
+  return g;
+}

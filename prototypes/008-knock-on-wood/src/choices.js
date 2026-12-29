@@ -1,0 +1,442 @@
+// Everything a square asks of you. What is given after a fight lies there as cards; everything else is a set that
+// stands on the table (stage.js, sets.js), with things to take hold of.
+import * as W from "./world.js";
+import * as M from "./minis.js";
+import * as A from "./audio.js";
+import * as U from "./ui.js";
+import * as T from "./table.js";
+import * as R from "./rules.js";
+import * as D from "./data.js";
+import * as Bot from "./bot.js";
+import * as St from "./stage.js";
+import * as Unease from "./unease.js";
+import { SETS } from "./sets.js";
+import { card, pickPiece, choose, skillCard, headCard, face, numbers, openBox, boxOpen } from "./cards.js";
+
+const { THREE, G, mesh, plain, tween, wait } = W;
+const run = () => T.run();
+
+// ---------- telling what happened ----------
+const nameOf = (id) => D.ROLES[id]?.name || "";
+export function toast(text, icon) {
+  if (G.auto) return;
+  let list = U.layers.lines.parentElement.querySelector(".toasts");
+  if (!list) { list = U.el("div", "toasts"); U.layers.lines.parentElement.append(list); }
+  const t = U.el("p", "paper toast");
+  if (icon) t.append(U.ico(icon));
+  t.append(U.el("span", "", text));
+  list.append(t);
+  wait(3.2).then(() => t.remove());
+}
+const STAT = { atk: ["sword", "Attack"], guard: ["shield", "Guard"], hp: ["heart", "HP"], roll: ["die", "All rolls"] };
+export async function announce(events) {
+  for (const e of events) {
+    const who = nameOf(e.who);
+    switch (e.t) {
+      case "say": await U.line(e.text); break;
+      case "verse": U.line(e.text, { cls: "verse", hold: 4 }); break;
+      case "move": await T.hop(e.from, e.to); break;
+      case "heal": if (e.n > 0) toast(`${who} +${e.n}`, "heart"); break;
+      case "hit": if (e.n > 0) { toast(`${who} −${e.n}`, "heart"); A.clack(undefined, 0.5); } break;
+      case "max": toast(`${who} ${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} most HP`, "heart"); break;
+      case "carve": toast(`${who} ${STAT[e.stat][1]} +${e.n}`, STAT[e.stat][0]); break;
+      case "omen": Unease.noticed(e.id); break;
+      case "heirloom": { const h = D.HEIRLOOMS[e.id]; await heirloom(h, e.level); break; }
+      case "join": toast(`${who} ${e.where === "shelf" ? "waits on the shelf" : "stands on the board"}`, "piece"); T.syncSide(); break;
+      case "lose": toast(`${who} is gone`, "skull"); T.syncSide(); break;
+      case "die": await U.line(`${who}. ${D.TEXT.lost[0]}`); T.syncSide(); break;
+      case "keepsake": toast(D.KEEPSAKES[e.id].name, D.KEEPSAKES[e.id].icon); break;
+      case "relic": toast(D.RELICS[e.id].name, D.RELICS[e.id].icon); break;
+      case "head": toast(D.HEADS[e.id]?.name || "A head", "skull"); break;
+      case "skill": toast(`${who}: ${D.SKILLS[e.id].name}`, D.SKILLS[e.id].icon); break;
+      case "sharpen": toast(`${who}: ${D.SKILLS[e.id].name} sharpened`, D.SKILLS[e.id].icon); break;
+      case "buttons": if (e.n) toast(`${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} Buttons`, "button"); break;
+      case "knocks": toast(`${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} knocks`, "knock"); break;
+      case "puzzle": await U.line(e.text); break;
+      case "page": await U.line(e.text, { cls: "verse" }); break;
+      default: break;
+    }
+  }
+}
+
+/** One of the few things that stay with you for good. */
+export async function heirloom(h, level) {
+  if (G.auto) return;
+  const gen = G.gen, veil = U.el("div", "veil heirloom"), paper = U.el("div", "paper heirloom__card");
+  paper.append(U.ico(h.icon, "heirloom__icon"), U.el("h3", "", h.name), U.el("p", "", h.effect[level - 1]), U.el("p", "dim", h.text));
+  veil.append(U.el("h2", "", level > 1 ? "It has got better at it." : "This one stays with you."), paper);
+  A.play("musicbox", { gain: 0.12, rate: 0.8, dur: 4 });
+  await new Promise((resolve) => {
+    const b = U.button("Keep it", () => { if (gen === G.gen) { veil.remove(); resolve(); } });
+    b.dataset.back = "1";
+    veil.append(b);
+    U.layers.over.append(veil);
+    b.focus({ preventScroll: true });
+  });
+}
+
+// ---------- the spread: what lies on the table for the choice ----------
+/** title, text, cards (nodes), foot (nodes). Resolves with what a button handed to done(). */
+function spread(build, { auto, cls = "" } = {}) {
+  const gen = G.gen;
+  return new Promise((resolve) => {
+    const box = U.el("section", "spread " + cls);
+    const done = (v) => { if (gen !== G.gen || !box.isConnected) return; box.remove(); U.tip(null); resolve(v); };
+    const head = U.el("header"), cards = U.el("div", "cards"), foot = U.el("div", "spread__foot");
+    box.append(head, cards, foot);
+    U.layers.screen.textContent = "";
+    U.layers.screen.append(box);
+    const put = (title, text) => { if (title) head.append(U.el("h2", "", title)); if (text) head.append(U.el("p", "spread__text", text)); };
+    build({ put, cards, foot, done });
+    if (G.auto) wait(0.02).then(() => done(auto));
+    else box.querySelector("button:not(.card--off)")?.focus({ preventScroll: true });
+  });
+}
+const plainButton = (label, fn, back) => { const b = U.button(label, fn); if (back) b.dataset.back = "1"; return b; };
+
+// ---------- a set on the table ----------
+const commit = () => T.T.ctx.commit();
+async function staged(kind, data = {}) { await St.open(kind, SETS[kind], data); return SETS[kind]; }
+const bot = () => { Bot.step(run(), T.meta()); return []; };
+const held = () => [...run().party, ...run().shelf];
+const LEAVE = -1;
+
+// ---------- forget a skill ----------
+async function forgetFor(pid, id) {
+  const p = run().pieces[pid];
+  if (!R.learnFull(p)) return undefined;
+  if (G.auto) return p.learnt[0].id;
+  return choose(D.UI.replace, p.learnt.map((s) => ({ id: s.id, ...skillCard(s.id) })));
+}
+const canTake = (id) => (pid) => (R.canLearn(run().pieces[pid], id) ? { note: R.learnFull(run().pieces[pid]) ? "Must forget one" : "" } : { off: true, note: "Already knows it" });
+
+// ---------- after a fight, and other gifts ----------
+async function reward(p) {
+  const r = run();
+  const i = await spread(({ put, cards, foot, done }) => {
+    put(D.UI.takeOne);
+    p.options.forEach((o, i) => {
+      if (o.kind === "skill") cards.append(card(skillCard(o.id), () => done(i)));
+      else if (o.kind === "carve") { const c = D.CARVE[o.stat]; cards.append(card({ icon: c.icon, name: c.name, value: c.text }, () => done(i))); }
+      else { const k = D.KEEPSAKES[o.id]; cards.append(card({ icon: k.icon, name: k.name, value: k.effect, text: k.text }, () => done(i))); }
+    });
+    if (R.canReroll(r)) foot.append(plainButton(D.UI.look2, () => done("again")));
+    foot.append(plainButton(p.free ? D.UI.leave : `${D.UI.skip}  +${D.BUTTONS.skip}`, () => done(-1), true));
+  }, { auto: "bot" });
+  if (i === "bot") { Bot.step(r, T.meta()); return []; }
+  if (i === "again") { R.rerollReward(r); return []; }
+  if (i === -1) return R.chooseReward(r, -1);
+  const o = p.options[i];
+  if (o.kind === "keepsake") return R.chooseReward(r, i);
+  const pid = await pickPiece(D.UI.whichPiece, o.kind === "skill" ? canTake(o.id) : () => ({}));
+  if (!pid) return [];
+  const forget = o.kind === "skill" ? await forgetFor(pid, o.id) : undefined;
+  if (forget === null) return [];
+  return R.chooseReward(r, i, pid, forget);
+}
+async function keepsake(p) {
+  const r = run();
+  const i = await spread(({ put, cards, foot, done }) => {
+    put(D.UI.takeOne, p.text);
+    p.options.forEach((id, i) => { const k = D.KEEPSAKES[id]; cards.append(card({ icon: k.icon, name: k.name, value: k.effect, text: k.text }, () => done(i))); });
+    foot.append(plainButton(D.UI.leave, () => done(-1), true));
+  }, { auto: 0 });
+  return R.chooseKeepsake(r, i);
+}
+async function carve() {
+  const r = run();
+  const stat = await spread(({ put, cards, done }) => {
+    put("A knife, and a steady hand");
+    for (const [k, c] of Object.entries(D.CARVE)) cards.append(card({ icon: c.icon, name: c.name, value: c.text }, () => done(k)));
+  }, { auto: "atk" });
+  const pid = await pickPiece(D.UI.whichPiece);
+  return pid ? R.chooseCarve(r, pid, stat) : [];
+}
+function sharpenPick(title, cancel) {
+  const r = run();
+  return spread(({ put, cards, foot, done }) => {
+    put(title);
+    for (const x of R.sharpenable(r)) {
+      const now = R.skillDef(x.id, false), then = R.skillDef(x.id, true);
+      const what = then.cd < now.cd ? `Ready every ${then.cd} turns` : then.text !== now.text ? then.text : `${1 + then.base}–${D.DIE + then.base} instead of ${1 + now.base}–${D.DIE + now.base}`;
+      cards.append(card({ art: face(x.pid), icon: now.icon, name: now.name, value: nameOf(x.pid), text: what, cls: "card--piece card--sharp" }, () => done(x)));
+    }
+    if (cancel) foot.append(plainButton(D.UI.back, () => done(null), true));
+  }, { auto: R.sharpenable(r)[0] || null });
+}
+async function sharpen() {
+  const x = await sharpenPick(D.CAMP_TEXT.sharpen, false);
+  return x ? R.chooseSharpen(run(), x.pid, x.id) : [];
+}
+async function piece(p) {
+  const r = run();
+  if (G.auto) return bot();
+  const set = await staged("found", p);
+  const i = await St.ask({ text: D.PIECE_TEXT.intro, foot: [{ id: LEAVE, label: D.PIECE_TEXT.leave, back: true }],
+    spots: p.options.map((id, i) => ({ id: i, label: "Turn it over", at: [(i - (p.options.length - 1) / 2) * 0.18, 0.07, 0.09], r: 0.06, h: 0.06, glow: St.S.lying[i].userData.glow })) });
+  if (i < 0) return R.takePiece(r, -1);
+  await set.turn(i);
+  const id = p.options[i], h = D.ROLES[id], s = D.SKILLS[h.skill];
+  let leave;
+  const yes = await spread(({ cards, foot, done }) => {
+    const body = U.el("span", "card__body"), n = U.el("span", "numbers");
+    n.append(U.stat("heart", h.hp, "HP"), U.stat("sword", "+" + h.atk, "Attack"), U.stat("shield", "+" + h.guard, "Guard"));
+    body.append(n, U.stat(s.icon, s.name, s.name));
+    cards.append(card({ name: h.name, value: body, text: h.about[r.about[id] || 0], cls: "card--piece" }, () => done(true)));
+    foot.append(plainButton(D.PIECE_TEXT.take, () => done(true)), plainButton(D.PIECE_TEXT.leave, () => done(false), true));
+  }, { cls: "spread--side" });
+  if (!yes) { await set.lay(i); return R.takePiece(r, -1); }
+  if (held().length >= D.PARTY_MAX + D.SHELF_MAX) {
+    leave = await pickPiece(D.PIECE_TEXT.full);
+    if (!leave) return [];
+  }
+  return R.takePiece(r, i, leave);
+}
+
+// ---------- events ----------
+/** Lets an act of an event be done by hand, then lets the set play out what came of it. */
+async function event(p) {
+  const r = run();
+  if (G.auto) return bot();
+  const info = R.eventInfo(r), fresh = St.on() !== info.id, set = await staged(info.id, info), leave = info.acts.find((a) => a.do === "leave");
+  if (fresh) U.line(info.text, { cls: "verse", hold: 4.5 });
+  const spots = [];
+  info.acts.forEach((a, i) => {
+    if (a === leave || (a.off && a.why === D.EVENT_WHY.done)) return;
+    const at = typeof set.place === "function" ? set.place(a) : set.place[a.do];
+    spots.push({ ...at, glow: at.glow, id: i, label: a.head ? headCard(a.head).name : a.label, tip: a.note, off: a.off, why: a.off ? a.why : "" });
+  });
+  const i = await St.ask({ spots, foot: [{ id: LEAVE, label: leave.label, back: true }] });
+  const a = i === LEAVE ? leave : info.acts[i], act = { do: a.do, i: a.i };
+  if (a.need === "piece") {
+    act.pid = await St.who(a.label, () => ({ tip: a.note }));
+    if (!act.pid) return [];
+  } else if (a.need === "two") {
+    act.a = await St.who("Which one is given?", () => ({}));
+    if (!act.a) return [];
+    St.man(act.a).g.userData.glow(0xb02818, 0.7);
+    act.b = await St.who("Which one is it given to?", (id) => (id === act.a ? { off: true } : { tip: a.note }));
+    if (!act.b) return [];
+  }
+  const events = R.eventAct(r, act);
+  if (!events.length) return events;
+  commit();
+  await set[act.do]?.(act, events, info);
+  St.lineUp();
+  return events;
+}
+
+// ---------- the camp ----------
+async function camp() {
+  const r = run(), T0 = D.CAMP_TEXT;
+  if (G.auto) return bot();
+  const fresh = St.on() !== "camp", set = await staged("camp"), info = R.campInfo(r);
+  if (fresh) U.line(T0.intro[r.act % 3], { cls: "verse", hold: 3.5 });
+  const spots = [];
+  if (info.rest) spots.push({ id: "rest", label: T0.rest, tip: `${T0.restNote} ${Math.round(R.campHeal(r) * 100)}%`, ...set.spots.rest });
+  if (!info.warmed) spots.push({ id: "sharpen", label: T0.sharpen, tip: T0.sharpenNote, off: !info.sharpen, ...set.spots.sharpen });
+  spots.push({ id: "warm", label: T0.warm, tip: T0.warmNote, off: info.warm.every((w) => w.off), ...set.spots.warm });
+  const foot = [{ id: LEAVE, label: D.UI.goOn, back: true }];
+  if (r.shelf.length) foot.unshift({ id: "swap", label: T0.swap, tip: T0.swapNote });
+  const what = await St.ask({ spots, foot });
+  if (what === LEAVE) return R.campLeave(r);
+  if (what === "swap") { openBox(); while (boxOpen()) await wait(0.15); St.lineUp(); for (const id of held()) St.goHome(id, { quiet: true }); return []; }
+  if (what === "rest") { const events = R.campRest(r); commit(); await set.rest(); return events; }
+  if (what === "sharpen") {
+    const x = await sharpenPick(T0.sharpen, true);
+    if (!x) return [];
+    const events = R.campSharpen(r, x.pid, x.id);
+    commit();
+    await set.sharpen(x.pid);
+    return events;
+  }
+  const odds = Object.fromEntries(info.warm.map((w) => [w.pid, w]));
+  const pid = await St.who(T0.warm + "?", (id) => ({ off: odds[id].off, tip: odds[id].chance ? `${T0.warmNote}. ${Math.round(odds[id].chance * 100)}%: they keep it` : T0.warmNote }));
+  if (!pid) return [];
+  const was = St.S.seated;
+  if (was && was !== pid && St.man(was)) await St.goHome(was);
+  const events = R.campWarm(r, pid);
+  commit();
+  await set.warm(pid, events.some((e) => e.t === "taken"));
+  St.lineUp();
+  return events;
+}
+
+// ---------- the blade ----------
+async function saw() {
+  const r = run();
+  if (G.auto) return bot();
+  const fresh = St.on() !== "saw", set = await staged("saw");
+  if (fresh) U.line(D.SAW_TEXT.intro, { cls: "verse", hold: 3 });
+  const pid = await St.who(D.SAW_TEXT.which, (id) => (R.sawOptions(r, id).length ? { tip: `−${D.SAW_HP} most HP` } : { off: true, why: "There is nothing to put on it." }), D.SAW_TEXT.wait);
+  if (!pid) return R.sawLeave(r);
+  await set.lay(pid);
+  const opts = R.sawOptions(r, pid), bare = r.pieces[pid].head === "bare";
+  const spots = opts.map((o, i) => {
+    const c = headCard(o.head === "own" ? pid : o.head), id = o.head === "own" ? pid : o.head, x = { id: i, label: o.head === "own" ? D.SAW_TEXT.own : c.name, tip: `${c.value}. ${c.text}` };
+    if (o.from) { const g = St.man(o.from).g; return { ...x, at: [g.position.x, 0.142, g.position.z], r: 0.042, h: 0.15, glow: g.userData.glow, why: `Cut from ${nameOf(o.from)}, who is left without.` }; }
+    const h = St.S.loose.find((l) => l.id === id).g;
+    return { ...x, at: [h.position.x, 0.07, h.position.z], r: 0.036, h: 0.06, glow: h.userData.glow };
+  });
+  const k = await St.ask({ spots, text: D.SAW_TEXT.onto, foot: [{ id: LEAVE, label: D.UI.back, back: true }] });
+  const go = k !== LEAVE && (bare && !opts[k].from ? "cord" : await St.ask({ spots: [{ id: "cord", label: D.SAW_TEXT.cut, at: [-0.205, 0.3, -0.09], r: 0.04, h: 0.45, glow: St.S.rig.userData.glow }], foot: [{ id: null, label: D.UI.back, back: true }] }));
+  if (!go) { await set.unlay(pid); return []; }
+  const o = opts[k], events = R.sawPiece(r, pid, o.head, o.from);
+  commit();
+  if (o.from) {
+    await set.unlay(pid);
+    await set.lay(o.from);
+    await set.fall(o.from);
+    await set.raise(o.from);
+    St.goHome(o.from);
+    await set.lay(pid);
+  } else St.S.loose.find((l) => l.id === (o.head === "own" ? pid : o.head)).g.visible = false;
+  if (!bare) await set.fall(pid);
+  await set.raise(pid);
+  set.heads();
+  await St.goHome(pid);
+  T.syncSide();
+  return events;
+}
+
+// ---------- the Mouth ----------
+async function mouth() {
+  const r = run(), o = D.MOUTH.offers;
+  if (G.auto) return bot();
+  const fresh = St.on() !== "mouth", set = await staged("mouth");
+  if (fresh) U.line(D.MOUTH.intro, { cls: "verse", hold: 3.5 });
+  const can = (kind) => held().some((id) => R.canFeed(r, kind, id));
+  const kind = await St.ask({ foot: [{ id: "nothing", label: o.nothing.name, tip: o.nothing.note, back: true }],
+    spots: ["piece", "head"].map((k) => ({ id: k, label: o[k].name, tip: o[k].note, off: !can(k), ...set.spots[k] })) });
+  if (kind === "nothing") { const events = R.mouthGive(r, "nothing"); commit(); await set.refuse(); return events; }
+  const pid = await St.who(D.MOUTH.choose, (id) => { const x = D.RELICS[D.ROLES[id].relic]; return { off: !R.canFeed(r, kind, id), tip: kind === "piece" ? `${x.name}: ${x.effect}` : o.head.note }; });
+  if (!pid) return [];
+  const m = St.man(pid);
+  let g = m.g;
+  if (kind === "head") {
+    const h = r.pieces[pid].head;
+    g = M.looseHead(h === "own" ? pid : h, { h: 0.05, finish: D.HEADS[h] ? "paint" : "oak" });
+    g.position.copy(m.g.position).setY(0.09);
+    St.S.g.add(g);
+    if (m.g.userData.head) m.g.userData.head.visible = false;
+    A.play("break2", { gain: 0.35 });
+  }
+  await set.over(g);
+  if (!(await St.holdDown(D.MOUTH.hold, (k, down) => set.push(g, k, down)))) {
+    set.back();
+    g.rotation.set(0, 0, 0);
+    if (kind === "head") { g.removeFromParent(); if (m.g.userData.head) m.g.userData.head.visible = true; } else await St.goHome(pid);
+    return [];
+  }
+  const events = R.mouthGive(r, kind, pid);
+  commit();
+  await set.swallow(g);
+  g.removeFromParent();
+  if (kind === "piece") St.S.men.delete(pid);
+  St.lineUp();
+  T.syncSide();
+  return events;
+}
+
+// ---------- the coat ----------
+async function pedlar(p) {
+  const r = run();
+  if (G.auto) return bot();
+  const fresh = St.on() !== "pedlar", set = await staged("pedlar", p);
+  if (fresh) U.line(p.shut ? D.PEDLAR_TEXT.shut : D.PEDLAR_TEXT.greet, { cls: "verse", hold: 4 });
+  const spots = [], pay = {};
+  const good = (id, c, item, i = 0) => {
+    const g = St.S.goods[id], cost = R.pedlarPrice(r, item, i);
+    if (!g) return;
+    pay[id] = { item, i };
+    spots.push({ id, label: c.name, name: c.name, bare: true, below: true, icon: c.icon, tip: [c.value, c.text].filter((x) => typeof x === "string" && x).join(". "), cost, off: r.buttons < cost, why: r.buttons < cost ? D.EVENT_WHY.buttons : "", at: [g.x, 0.004, g.z + 0.045], r: 0.055, h: 0.07, glow: g.g.userData.glow });
+  };
+  if (!p.shut) {
+    p.skills.forEach((id, i) => id && good("skill" + i, skillCard(id), "skill", i));
+    p.keepsakes.forEach((id, i) => { if (id) { const k = D.KEEPSAKES[id]; good("keepsake" + i, { icon: k.icon, name: k.name, text: k.effect }, "keepsake", i); } });
+    if (p.head) good("head", headCard(p.head), "head");
+    if (p.oil) good("oil", { icon: "drop", name: "Oil", text: "All pieces heal 10" }, "oil");
+    if (p.knock) good("knock", { icon: "knock", name: "A Knock", text: "One more free knock" }, "knock");
+  }
+  const foot = [{ id: LEAVE, label: D.UI.leave, back: true }];
+  if (!p.shut && held().length > 1) foot.unshift({ id: "sell", label: "Sell a piece", tip: `For ${D.PEDLAR.sell} Buttons` });
+  const id = await St.ask({ spots, foot });
+  if (id === LEAVE) { await U.line(D.PEDLAR_TEXT.bye, { hold: 1.4 }); return R.pedlarLeave(r); }
+  if (id === "sell") {
+    const pid = await St.who("Which one is for sale?", () => ({ tip: `For ${D.PEDLAR.sell} Buttons` }));
+    if (!pid) return [];
+    const events = R.pedlarSell(r, pid);
+    commit();
+    await set.sell(pid);
+    St.lineUp();
+    return events;
+  }
+  const { item, i } = pay[id];
+  let pid, forget;
+  if (item === "skill") {
+    pid = await pickPiece(D.UI.whichPiece, canTake(p.skills[i]));
+    if (!pid) return [];
+    forget = await forgetFor(pid, p.skills[i]);
+    if (forget === null) return [];
+  }
+  const events = R.pedlarBuy(r, item, i, pid, forget);
+  commit();
+  if (events.length) await set.sold(id);
+  return events;
+}
+
+// ---------- the chair ----------
+async function chair() {
+  const r = run();
+  if (G.auto) return bot();
+  const set = await staged("chair"), none = D.CHAIR.stakes.findIndex((s) => s.none);
+  U.line(D.CHAIR.text, { cls: "verse", hold: 4.5 });
+  const i = await St.ask({ foot: [{ id: none, label: D.CHAIR.stakes[none].label, back: true }],
+    spots: D.CHAIR.stakes.slice(0, none).map((s, i) => ({ id: i, label: s.label, tip: s.note, off: !R.canStake(r, i), why: R.canStake(r, i) ? "" : R.relic(r, "voice") ? "You have no voice to call it with." : "Not enough to put down.", at: set.AT[i], r: 0.06, h: 0.08, glow: St.S.stakes[i].userData.glow })) });
+  const events = R.chairPlay(r, i), dice = events.find((e) => e.t === "dice");
+  commit();
+  if (dice) await set.dice(dice.theirs, dice.mine);
+  return events;
+}
+
+// ---------- between boards (part 2 walks the house) ----------
+async function house() {
+  const r = run(), h = r.house;
+  const id = await spread(({ put, cards, foot, done }) => {
+    put("The House", `The lamp lasts for ${h.uses} more ${h.uses === 1 ? "find" : "finds"}.`);
+    for (const id of D.VISITS[h.visit]) if (!h.taken.includes(id)) cards.append(card({ icon: "lamp", name: D.FINDS[id].name, off: h.uses <= 0, cls: "card--choice" }, () => done(id)));
+    foot.append(plainButton("Back to the table", () => done(null), true));
+  }, { auto: h.uses > 0 ? D.VISITS[h.visit].find((x) => !h.taken.includes(x)) : null });
+  return id ? R.takeFind(r, id) : R.leaveHouse(r);
+}
+
+async function final() {
+  const r = run(), options = R.finalOptions(r);
+  const id = await spread(({ put, cards, done }) => {
+    put("", D.FINAL.text);
+    for (const o of options) cards.append(card({ name: o.label, note: o.note, cls: "card--choice" }, () => done(o.id)));
+  }, { auto: options[0].id });
+  return R.finalChoice(r, id);
+}
+
+const HANDLERS = { reward, keepsake, carve, sharpen, piece, event, camp, saw, mouth, pedlar, chair, final };
+/** Runs the open choice until it is off the list. */
+export async function resolve(p, commit) {
+  const r = run(), gen = G.gen;
+  while (r.pending[0] === p && !r.fight && !r.over) {
+    const events = await HANDLERS[p.type](p);
+    if (gen !== G.gen) return;
+    commit();
+    await announce(events || []);
+  }
+  T.T.props.clear();
+}
+export async function walkHouse(commit) {
+  const r = run(), gen = G.gen;
+  if (r.pending[0]) return resolve(r.pending[0], commit);
+  const events = await house();
+  if (gen !== G.gen) return;
+  commit();
+  await announce(events);
+  if (!r.house) { await U.line(D.TEXT.act[Math.min(2, r.act - 1)]); }
+}

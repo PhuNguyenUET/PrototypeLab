@@ -1,0 +1,68 @@
+/* The opening, the house on foot, the doorframe and the endings. */
+.walk { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.walk[hidden] { display: none; }
+.walk__dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #e8d8b488; }
+.walk__prompt { position: absolute; left: 0; right: 0; top: calc(50% + 18px); margin: 0; text-align: center; font-size: 19px; font-style: italic; color: #f0e0bc; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+.walk__keys { position: absolute; right: 16px; bottom: 12px; margin: 0; font-size: 14px; color: #cdbb95; text-shadow: 0 1px 3px #000; }
+.walk__keys[hidden] { display: none; }
+.walk__again { position: absolute; left: 16px; bottom: 12px; font-size: 17px; }
+
+.print.talk { font-size: 22px; max-width: 720px; }
+.print.far { font-size: 18px; font-style: italic; opacity: 0.85; }
+
+.slides { gap: 18px; cursor: pointer; overflow: hidden; background: linear-gradient(#0000 45%, #000a 88%); justify-content: flex-end; padding-bottom: 7vh; }
+.slides__text { position: relative; text-shadow: 0 0 12px #000, 0 1px 3px #000; min-height: 2.9em; }
+.slides button { position: relative; }
+.slides .slides__skip { position: absolute; }
+
+.veil--light { background: #05030299; }
+
+/* puzzles and notes */
+.paper.sheet { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 30px; max-width: 420px; font-size: 19px; text-align: center; clip-path: none; }
+.sheet p { margin: 0; }
+.sheet__big { font-size: 40px; letter-spacing: 0.1em; min-height: 1.3em; }
+.sheet__row { display: flex; gap: 12px; }
+.sheet__dial { display: grid; grid-template-columns: repeat(3, 58px); gap: 8px; }
+.sheet__dial button { justify-content: center; font-size: 22px; }
+.sheet__dial button:last-child { grid-column: 2; }
+.sheet__pic { width: 220px; max-width: 100%; }
+.sheet__pic--wide { width: 320px; }
+
+/* the doorframe */
+.frame { justify-content: safe center; padding: 10px; }
+.frame__wood { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 20px 16px; width: min(1180px, 100%); box-sizing: border-box; border: 2px solid #1c0f06; border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #4a2e1a 0 46px, #402716 46px 49px, #533520 49px 118px, #3a2313 118px 120px); box-shadow: inset 0 0 40px #000a, 0 10px 30px #000c; color: #f0e0bc; }
+.ui .frame__wood h2 { font-size: 28px; }
+.frame__marks { font-size: 21px; white-space: pre; }
+.frame__groups { display: grid; justify-items: center; gap: 5px; }
+.ui .frame__groups h3 { font-size: 17px; font-weight: 400; font-style: italic; color: #e0caa0; margin-top: 4px; }
+.frame__row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.notch { position: relative; width: 152px; min-height: 106px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 6px; border-radius: 3px; text-align: center; line-height: 1.12; color: #f0e0bc; background: #1f120acc; border: 1px solid #8a6a42; box-shadow: inset 0 0 12px #000a; }
+.notch--can { color: #241308; background: radial-gradient(120% 100% at 20% 10%, #f1e3bd, #d3ba86 60%, #b4955f); border-color: #f6e6bc; box-shadow: 0 3px 8px #000b; }
+.notch--can:hover { transform: translateY(-3px); }
+.notch--no { color: #b7a685; cursor: default; }
+.notch--owned { color: #d8c597; background: #2c1a0ecc; cursor: default; }
+.notch__icon { width: 24px; height: 24px; }
+.notch__name { font-size: 17px; }
+.notch__effect { font-size: 14px; }
+.notch__marks { display: flex; gap: 4px; margin-top: auto; }
+.notch__marks i { width: 4px; height: 13px; transform: rotate(14deg); background: currentColor; opacity: 0.25; }
+.notch__marks i.on { opacity: 1; }
+.notch__cost { font-size: 14px; }
+.notch--can .notch__cost { color: #7c1d12; }
+.ui .frame__about { font-style: italic; font-size: 17px; min-height: 1.3em; }
+.frame__foot { display: flex; gap: 18px; }
+
+/* endings */
+.photo { position: absolute; z-index: 4; right: 6vw; top: 12%; width: min(36vw, 420px); padding: 10px 10px 6px; background: #d8cbab; box-shadow: 0 10px 30px #000d; transform: rotate(3deg); animation: fade 1.2s; }
+.poster { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 30px; animation: fade 1.5s; overflow: hidden;
+  background: repeating-linear-gradient(0deg, #1a130c 0 70px, #0f0b07 70px 73px, #171009 73px 150px); }
+.poster__sheet { height: 94%; max-width: 70%; object-fit: contain; transform: rotate(-1.2deg); filter: drop-shadow(0 8px 14px #000c); }
+.poster .poster__next { position: absolute; right: 24px; bottom: 20px; z-index: 1; pointer-events: auto; font-family: "IM Fell", Georgia, serif; }
+.endcard { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; color: #efdcb2; animation: fade 1.5s; }
+.endcard h2 { margin: 0; font-size: 46px; font-weight: 400; letter-spacing: 0.05em; }
+.endcard button { font-family: "IM Fell", Georgia, serif; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  .photo, .poster, .endcard { animation: none; }
+}

@@ -1,0 +1,169 @@
+// The paper layer: elements, icons, tags that follow 3D points, lines of print, cards. Text only ever by textContent.
+import { G, wait, onFrame, project, THREE } from "./world.js";
+import { icon } from "./icons.js";
+
+export const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== "") e.textContent = String(text);
+  return e;
+};
+export function button(text, fn, cls = "tagbtn") {
+  const b = el("button", cls, text);
+  b.type = "button";
+  b.addEventListener("click", (ev) => { ev.stopPropagation(); fn?.(ev); });
+  return b;
+}
+export const ico = (name, cls) => icon(name, cls ? "ic " + cls : "ic");
+/** An icon with a number after it. */
+export function stat(name, value, label, cls = "") {
+  const s = el("span", "stat " + cls);
+  s.append(ico(name), el("span", "", value));
+  if (label) { s.title = label; s.setAttribute("aria-label", `${label} ${value}`); }
+  return s;
+}
+
+export let root, layers = {};
+export function init(container) {
+  root = el("div", "ui");
+  for (const k of ["thread", "labels", "hud", "lines", "screen", "over", "tip"]) layers[k] = el("div", "layer layer--" + k);
+  layers.lines.setAttribute("aria-live", "polite");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.innerHTML = '<path class="thread__shade"/><path class="thread__line"/><circle r="6"/>'; // constant markup
+  layers.thread.append(svg);
+  root.append(...Object.values(layers));
+  container.appendChild(root);
+  onFrame(layout);
+  // the paper grows with the window, so that it reads the same on a large screen
+  const size = () => root.style.setProperty("--ui", Math.max(1, Math.min(1.7, Math.min(container.clientHeight / 690, container.clientWidth / 1230))).toFixed(3));
+  new ResizeObserver(size).observe(container);
+  size();
+  container.addEventListener("pointermove", (e) => { const r = root.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; placeTip(); });
+}
+export const mouse = { x: 0, y: 0 };
+export function clear() {
+  for (const k of ["labels", "hud", "lines", "screen", "over", "tip"]) layers[k].textContent = "";
+  labels.clear();
+  thread(null);
+}
+
+// ---------- tags pinned to points in the world ----------
+const labels = new Map();
+/** at() returns a world Vector3 or null. opts: below (hang under the point), dx, dy, fixed (never pushed). */
+export function pin(key, at, node, opts = {}) {
+  unpin(key);
+  const wrap = el("div", "pin");
+  wrap.append(node);
+  wrap.style.opacity = "0"; // until it has its place
+  layers.labels.append(wrap);
+  labels.set(key, { el: wrap, at, ...opts });
+  return wrap;
+}
+export function unpin(key) { labels.get(key)?.el.remove(); labels.delete(key); }
+export function unpinAll(prefix) { for (const k of [...labels.keys()]) if (!prefix || k.startsWith(prefix)) unpin(k); }
+const boxes = [];
+function layout() {
+  if (!root || !labels.size) return;
+  const W = root.clientWidth, H = root.clientHeight;
+  boxes.length = 0;
+  for (const l of labels.values()) {
+    const v = l.at();
+    const p = v && project(v);
+    if (!p || p.behind) { l.el.style.visibility = "hidden"; continue; }
+    l.el.style.visibility = "visible";
+    if (!l.shown) { l.shown = true; l.el.style.opacity = ""; }
+    const w = l.el.offsetWidth, h = l.el.offsetHeight;
+    boxes.push({ l, w, h, x: p.x - w / 2 + (l.dx || 0), y: (l.below ? p.y : p.y - h) + (l.dy || 0) });
+  }
+  boxes.sort((a, b) => (b.l.fixed ? 1 : 0) - (a.l.fixed ? 1 : 0) || b.y - a.y);
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    b.x = Math.max(4, Math.min(W - b.w - 4, b.x));
+    if (!b.l.fixed) for (let n = 0; n < 4; n++) {
+      const hit = boxes.slice(0, i).find((a) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h);
+      if (!hit) break;
+      // step aside: whichever way is shorter
+      const up = b.y + b.h - hit.y, side = b.x + b.w / 2 < hit.x + hit.w / 2 ? hit.x - b.w - b.x : hit.x + hit.w - b.x;
+      if (Math.abs(side) < up) b.x += side; else b.y -= up + 1;
+    }
+    b.y = Math.max(4, Math.min(H - b.h - 4, b.y));
+    b.l.el.style.transform = `translate(${Math.round(b.x)}px, ${Math.round(b.y)}px)`;
+  }
+}
+/** A number or mark that floats up from a point and goes. */
+export function floater(at, parts, cls) {
+  if (G.auto || !at) return;
+  const node = el("div", "floater " + cls);
+  for (const p of [].concat(parts)) node.append(typeof p === "object" ? p : el("span", "", p));
+  const from = at.clone(), now = new THREE.Vector3(), t0 = G.time;
+  const key = "float" + Math.random();
+  pin(key, () => { const t = G.time - t0; node.style.opacity = String(Math.max(0, 1 - Math.max(0, t - 0.7) * 2.2)); return now.copy(from).setY(from.y + Math.min(1, t) * 0.06); }, node, { fixed: true });
+  wait(1.2).then(() => unpin(key));
+}
+
+// ---------- the pointer's tag ----------
+let tipOwner = null;
+export function tip(owner, content) {
+  if (!content) { if (tipOwner === owner || owner === null) { layers.tip.textContent = ""; tipOwner = null; } return; }
+  tipOwner = owner;
+  layers.tip.textContent = "";
+  const box = el("div", "paper tip");
+  for (const c of [].concat(content)) if (c) box.append(typeof c === "string" ? el("p", "", c) : c);
+  layers.tip.append(box);
+  placeTip();
+}
+function placeTip() {
+  const box = layers.tip.firstChild;
+  if (!box) return;
+  const w = box.offsetWidth, h = box.offsetHeight;
+  let x = mouse.x + 18, y = mouse.y + 18;
+  if (x + w > root.clientWidth - 6) x = mouse.x - w - 14;
+  if (y + h > root.clientHeight - 6) y = mouse.y - h - 14;
+  box.style.transform = `translate(${Math.max(4, x)}px, ${Math.max(4, y)}px)`;
+}
+/** Shows content while an element is hovered or focused. */
+export function tipped(node, content) {
+  const show = () => { const r = node.getBoundingClientRect(), o = root.getBoundingClientRect(); if (node.matches(":focus-visible")) { mouse.x = r.right - o.left; mouse.y = r.top - o.top; } tip(node, content()); };
+  node.addEventListener("pointerenter", show);
+  node.addEventListener("focus", show);
+  node.addEventListener("pointerleave", () => tip(node));
+  node.addEventListener("blur", () => tip(node));
+  return node;
+}
+
+// ---------- lines of print at the bottom ----------
+const lineQueue = [];
+let skip = null;
+/** A line that stays `hold` seconds or until clicked. Resolves when gone. */
+export function line(text, { cls = "", hold, who } = {}) {
+  if (!text) return Promise.resolve();
+  const p = el("p", "print " + cls);
+  if (who) p.append(el("strong", "", who + ". "));
+  p.append(el("span", "", text));
+  layers.lines.querySelectorAll(cls === "hint" ? ".hint" : ".print:not(.hint)").forEach((x) => x.remove());
+  layers.lines.append(p);
+  return new Promise((resolve) => {
+    const gen = G.gen;
+    const end = () => { if (gen !== G.gen) return; p.remove(); if (skip === end) skip = null; resolve(); };
+    if (cls !== "hint") skip = end;
+    p.addEventListener("click", end);
+    wait(G.auto ? 0.01 : hold ?? 1.8 + text.length * 0.04).then(end);
+  });
+}
+export function skipLine() { if (!skip) return false; skip(); return true; }
+export const hint = (text) => line(text, { cls: "hint", hold: 5 });
+
+// ---------- the red thread from a piece to what it is aimed at ----------
+export function thread(from, to) {
+  const t = layers.thread;
+  if (!t) return;
+  t.style.display = from ? "" : "none";
+  if (!from) return;
+  const mx = (from.x + to.x) / 2, my = Math.min(from.y, to.y) - 70 - Math.abs(to.x - from.x) * 0.1;
+  const d = `M${from.x} ${from.y} Q${mx} ${my} ${to.x} ${to.y}`;
+  const [shade, main, dot] = t.firstChild.children;
+  shade.setAttribute("d", d);
+  main.setAttribute("d", d);
+  dot.setAttribute("cx", to.x);
+  dot.setAttribute("cy", to.y);
+}

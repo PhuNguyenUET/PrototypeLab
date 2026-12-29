@@ -1,0 +1,86 @@
+# Rules layer (v0.5): the contract for the view
+
+Import everything from `src/rules.js` (it re-exports `core.js`, `fight.js`, `meta.js`); saving is `src/state.js`.
+Pure: state in, events out. Every function that changes `run` returns an events list unless noted; an illegal call
+returns `[]`, `false` or `null` and changes nothing.
+
+**Words.** The player is shown "Relic" for both `KEEPSAKES` (ids, functions unchanged) and `RELICS` (what you give for).
+"Heirlooms" are the other, permanent kind.
+
+## Order of business (UI)
+1. `run.fight`: fight view. `run.fight.over` ("won"|"lost") -> `finishFight(run)`.
+2. else `run.over` (`{won, ending?, act, by?, line?}`): `endRun(meta, run)` once.
+3. else `run.pending[0]`: the open choice.
+4. else `run.house`: walking (`takeFind`, `solvePuzzle`, `leaveHouse`).
+5. else `rollBoard(run)` (knock allowed), then `move(run)`.
+
+## A fight turn: orders, then the bell
+1. `setOrder(run, pid, actionId, target?) -> bool` for each piece. One per piece; a new one replaces the old and goes to the
+   END of the queue. `clearOrder(run, pid) -> bool`. `orderOf(run, pid) -> {i,id,target}|null` (i from 0: play order).
+   `setRow`/`canMove` stay free until the bell, orders or not. Nothing is thrown or shown yet.
+2. `ringBell(run)` -> events (currently empty); sets `fight.ringing`.
+3. Loop: `nextOrder(run) -> run.roll|null` (throws that piece's die now; retargets or skips on its own) -> animate the die ->
+   `applyAction(run)` -> events. **No knock in a fight** (`knock` returns null unless `run.roll.kind === "board"`).
+4. When `nextOrder` returns null and `!fight.over`: `endTurn(run)`.
+On load: `fight.ringing` with `run.roll` -> animate and `applyAction`; without -> `nextOrder`. If `run.fight.over` -> `finishFight`.
+`rollAction` is gone.
+
+`run.roll` in a fight: `{kind:"fight", pid, id, target, die, value, bonus: {die:4|6, value, from:"milktooth"|"knuckle"}|null, rep?:true}`
+(`die` null and value 0: nothing to throw). `value` already includes the bonus die. `rep`: a repeated order.
+Board roll: `{kind:"board", die, value, fixed}`.
+
+## State
+- `run`: as before (`v` is 5; older saved runs are dropped, meta is kept), plus `omens{blood 0..6, red, soil, doll, tv}`,
+  `warmed{pid:n}`, `lastEvent`, `heirlooms{id:level}`, `tally` (milestone counters), `ringUsed`, `foesNext{sharp?}`.
+  `omens` except `blood` reset on a new board.
+- `nodes[i]`: `{id,x,z,a,lane,fork,next[],kind,stop}`. kind: start fight elite boss event camp saw mouth pedlar chair.
+  (`hand piece trap blank` are gone.) `stop: true`: a gate (put a statue there); everybody stops until it is in `run.visited`.
+- `pieces[pid]`: as before; a `learnt` entry may be `{id, up, extra:true}` (from the circle: over the slot limit, never forgotten).
+- `fight`: `{kind,types,turn,over,ringing,queue:[{pid,id,target,rep?}],foes[],pieces{pid:{row,guard,st,cds,acted,attacked,done?,twice?,repeated?,swallowed?}},doom,spare}`.
+  `acted`: has carried out an order this turn. `twice`: an "Again" is waiting on it.
+- `meta`: as before plus `heirlooms{id:level}`, `milestones{elites,runs,boss1,boss2,boss3,wins}`.
+
+## Exports (changed or new)
+- Fight: `setOrder clearOrder orderOf ringBell nextOrder applyAction endTurn startFight setRow canMove actionsFor targetsFor knock intentOf foeDef finishFight`.
+  `actionsFor(run,pid)`: as before; nothing is ready while ringing (why "The bell has rung."). `min`/`max` include heirloom dice.
+- Skill `echo` ("Again"): target another free piece; its order is carried out twice this turn (right after, if already done).
+  Relic `spareKey`: the first order each turn is carried out twice. A repeat is never repeated.
+- Events (squares): `queueEvent(run, events, id?)`, `eventInfo(run)`, `eventAct(run, act)`. `eventChoice` is gone.
+- Camp: `campInfo(run) -> {rest, sharpen, warmed, warm:[{pid, chance 0..0.6, off}]}`, `campRest`, `campSharpen(run,pid,skillId)`,
+  `campWarm(run,pid)`, `campLeave`. After the first warming rest and sharpen are closed; warming may repeat until `campLeave`.
+- Heirlooms: `heirlooms(meta|run) -> [{id,level}]`; data `HEIRLOOMS {id:{name,icon,levels,effect:[per level],text}}`,
+  `EXTRA_DIE`, `MILESTONES`. `endRun(meta,run)` also returns `heirlooms: [{id,level}]` earned by counting runs (the thimble
+  by the fifth run); those earned in play come as `{t:"heirloom",id,level}` from `finishFight`/`finalChoice`.
+- `skillOptions(run, n, only?: "one"|"all")` (rare).
+
+## The seven events
+Pending: `{type:"event", id, ...state}`. `eventInfo(run) -> {id, name, text, acts, tools?, bundles?, digs?, step?, used?}`.
+`acts`: `[{do, label, note, need?, i?, off?, why?, relic?, head?}]`; there is always `do:"leave"`.
+`eventAct(run, {do, i?, pid?, a?, b?})`: pass the act's `do` and `i`, plus by `need`:
+`"piece"` -> `pid`; `"two"` -> `a` (given), `b` (gets); `"tool"`/`"bundle"` -> its `i`; no need -> only `do` (and `i` if it has one).
+An act's sub-choice (reward, sharpen, keepsake, carve, piece) is pushed BEFORE the still-open event in `run.pending`.
+`eventInfo` is null while one is on top.
+
+| id | acts (`do`) | state shown | ends the event |
+|---|---|---|---|
+| `circle` | give (two), blood (piece), leave | | every act |
+| `tray` | take (tool, i, `relic`), cut (piece), leave | `tools: [relicId]` (may be empty) | every act |
+| `grave` | dig, bury (piece), leave | `digs` 0..3 | bury, leave, or a dig that starts a fight |
+| `tree` | cut (bundle, i), leave | `bundles: [{shape: round|small|long|like, cut, got?}]`, got: keepsake head buttons skill carve bite piece | leave |
+| `dinner` | sit (piece), all, lid, leave | | every act |
+| `scales` | blood (piece), head (one act per loose head: `i` in run.heads, `head` id), buttons, leave | `used{blood,head,buttons}` | leave |
+| `tv` | watch, off, leave | `step` 0..3 | off, leave, the third watch, or being caught |
+
+## Events (`{t, ...}`)
+Fight: `turn{n}` `plan{who,icons,text}` `use{who,id,die,n,target,rep?}` `again{who,by}` (who will act twice; by pid or "spareKey")
+`act{who}` `skip{who}` `hit{who,by,n,hp,guard}` `block` `miss{who,by}` `heal{who,n,hp}` `guard{who,n,guard}` `status{who,st,n}`
+`row{who,row}` `call{who,type,row,hp}` `die{who}` `wake{who}` `swallow{who,by}` `release{who}` `won`. A lost fight ends with `over{won:false}`.
+Board and choices: `move{who:"statue",from,to}` `land{node,kind}` `verse{kind,text}` `event{id}` `say{text}` `dice{mine,theirs}`
+`omen{id: blood|red|soil|doll|tv}` `bundle{i,got}` `taken{who}` (then `lose`) `heirloom{id,level}`
+`join{who,where}` `lose{who,how}` `die{who}` `carve{who,stat,n}` `max{who,n,hp,max}` `saw{who,head,from,hp,max}`
+`skill{who,id}` `sharpen{who,id}` `keepsake{id}` `relic{id}` `head{id}` `buttons{n,total}` `knocks{n,total}` `puzzle{id,text}` `page{i,text}` `board{act}` `over{won,ending?}`.
+Removed: `nailed`. Sanity never appears in events.
+
+## Other changes the view will meet
+`D.EVENTS` is new; `D.BLANK`, `D.TRAPS`, `D.HAND_TEXT`, `D.SHARES` are gone (`D.BOARD` instead). The relic `voice` now means
+nobody will play dice with you (`canStake` false except "Not now"). Keepsake `hinge`: a Held piece may still change row.
