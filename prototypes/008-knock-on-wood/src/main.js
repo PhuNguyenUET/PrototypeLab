@@ -3,6 +3,8 @@ import * as W from "./world.js";
 import * as A from "./audio.js";
 import * as M from "./minis.js";
 import * as U from "./ui.js";
+import * as Film from "./film.js";
+import * as Loss from "./loss.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as S from "./state.js";
@@ -15,6 +17,9 @@ import * as Screens from "./screens.js";
 import * as House from "./house.js";
 import * as Story from "./story.js";
 import * as Unease from "./unease.js";
+import * as Blood from "./blood.js";
+import * as Dust from "./dust.js";
+import { dress } from "./skin.js";
 
 const { THREE, G, wait, mesh } = W;
 const query = new URLSearchParams(location.search);
@@ -25,7 +30,7 @@ addEventListener("unhandledrejection", (e) => errors.push(String(e.reason?.stack
 
 let meta = R.freshMeta(), run = null, parlour = null, ready = false, busy = "title", rollNow = null, menu = false;
 const ctx = { run: () => run, meta: () => meta, commit: () => S.commit(meta, run) };
-const KIND = { fight: "A fight", elite: "Trouble", event: "A door", camp: "Camp", saw: "The blade", mouth: "The mouth", pedlar: "The coat", chair: "A chair" };
+const KIND = { fight: "A fight", elite: "Trouble", event: "A door", camp: "Camp", saw: "The blade", mouth: "The mouth", pedlar: "The coat", chair: "A chair", book: "A lectern" };
 
 const settings = setupSettings();
 const tooSmall = !query.has("capture") && (innerWidth < 900 || matchMedia("(pointer: coarse)").matches);
@@ -39,6 +44,7 @@ if (tooSmall) {
 async function start() {
   app.textContent = "";
   U.init(app);
+  dress();
   const loading = U.el("div", "title");
   const bar = U.el("p", "title__note", D.UI.loading);
   loading.append(U.el("h1", "", D.TEXT.title), bar);
@@ -68,7 +74,7 @@ async function start() {
   loading.remove();
   listen();
   if (query.has("dev")) devPanel();
-  if (!query.has("capture")) { title(); W.warmStage([T.T.board, T.T.side]); }
+  if (!query.has("capture")) { title(); Blood.ready(W.scene); Dust.ready(W.scene); W.warmStage([T.T.board, T.T.side]); }
 }
 
 // ---------- leaving a flow ----------
@@ -78,6 +84,7 @@ function stop() {
   app.querySelectorAll(".title, .toasts").forEach((e) => e.remove());
   F.forget();
   Story.end();
+  Film.end();
   House.discard();
   Unease.reset();
   St.reset();
@@ -171,8 +178,6 @@ async function play() {
         busy = "opening";
         W.uniforms().black.value = 1;
         A.scene({ rain: 0.3 });
-        await Screens.slides(D.SLIDES.opening);
-        if (stale()) return;
         const lay = () => { run = R.newRun(seed(), meta); meta.seen.opening = true; T.syncBoard(); T.syncSide(); };
         await House.opening(meta, lay);
         if (stale()) return;
@@ -305,7 +310,9 @@ async function fork(p) {
   const chosen = new Promise((resolve) => { pick = resolve; });
   const light = (i) => mats.forEach((m, j) => m.forEach((x) => x.opacity = i === j ? 0.9 : x.userData.base));
   p.options.forEach((id, i) => {
-    const to = T.nodeWorld(id), dir = to.clone().sub(here).setY(0).normalize();
+    // the arrow lies along the carving, where the two ways part
+    const first = run.nodes[run.pos].via?.[run.nodes[run.pos].next.indexOf(id)]?.[0];
+    const to = T.nodeWorld(id), dir = (first ? new THREE.Vector3(first[0] * T.SIDE, here.y, first[1] * T.SIDE) : to.clone()).sub(here).setY(0).normalize();
     const shape = new THREE.Shape([[0, 0.032], [0.022, 0], [0.008, 0.004], [0.008, -0.028], [-0.008, -0.028], [-0.008, 0.004], [-0.022, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
     const mat = new THREE.MeshBasicMaterial({ color: 0xd8b878, transparent: true, opacity: 0.55, depthWrite: false });
     mat.userData.base = 0.55;
@@ -317,7 +324,7 @@ async function fork(p) {
     // the squares along this way, lit while it is pointed at
     mats[i] = [mat];
     let n = run.nodes[id];
-    for (let k = 0; n && k < 5; k++) {
+    for (let k = 0; n && k < 3; k++) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.026, 0.033, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0, depthWrite: false }));
       ring.material.userData.base = 0;
       ring.position.copy(T.nodeWorld(n.id, 0.009));
@@ -363,7 +370,7 @@ async function finish() {
   run = null;
   S.commit(meta, null);
   if (done.over.won) await W.tween(1.4, (k) => (W.uniforms().black.value = k));
-  else { await House.sink(); W.uniforms().black.value = 1; }
+  else { await Loss.play(done, meta.deaths); W.uniforms().black.value = 1; }
 }
 /** After an ending, the title. After a loss, the front door. Survives a reload: meta.between says which. */
 async function between() {
@@ -371,7 +378,7 @@ async function between() {
   A.clock.on = false;
   W.uniforms().black.value = 1;
   U.layers.hud.textContent = "";
-  for (const h of b.heirlooms || []) { await C.heirloom(D.HEIRLOOMS[h.id], h.level); if (gen !== G.gen) return; }
+  for (const h of b.heirlooms || []) { await C.heirloom({ ...D.HEIRLOOMS[h.id], id: h.id }, h.level); if (gen !== G.gen) return; }
   if (b.heirlooms) { delete b.heirlooms; S.commit(meta, null); }
   if (b.ending) {
     await Story.ending(b.ending);
@@ -512,6 +519,8 @@ const calm = (r) => Object.assign(r, { pending: [], fight: null, house: null, ov
 const dev = {
   new: () => { stop(); meta = R.freshMeta(); run = null; play(); },
   fight: (types, kind = "fight") => change((r) => { calm(r); R.startFight(r, kind, types); }),
+  /** A written encounter: board 0..3, place in its list. */
+  encounter: (a, i) => change((r) => { calm(r); if (r.act !== a) R.layBoard(r, a); R.startEncounter(r, a, i); }),
   act: (i) => change((r) => { calm(r); R.layBoard(r, i); }),
   square: (kind) => change((r) => {
     calm(r);
@@ -529,9 +538,13 @@ const dev = {
   skill: (id, pid) => change((r) => { const p = r.pieces[pid || r.party[0]]; R.learn(r, p.id, id, p.learnt[0]?.id, []); }),
   end: (e) => change((r) => { calm(r); r.over = { won: true, ending: e, act: r.act }; }),
   opening: () => { stop(); meta = R.freshMeta(); run = null; A.start(); play(); },
+  /** A filmed scene from its shot `shot` (from 1); `hold`: its clock stands at that second. */
+  film(name, shot = 1, hold = null) { Film.setJump({ from: shot, hold }); if (name === "loss") dev.loss(1); else if (name === "ending") dev.end("A"); else dev.opening(); },
   wake(marks = 12) { stop(); meta = { ...meta, marks, deaths: Math.max(1, meta.deaths), runs: Math.max(1, meta.runs), between: { line: D.DEATHS[0], got: 4 } }; run = null; A.start(); S.commit(meta, null); play(); },
   visit: (n) => change((r) => { calm(r); R.layBoard(r, n); r.pending = [{ type: "house", visit: n }]; }),
   die: () => change((r) => { calm(r); r.over = { won: false, act: r.act, by: ["hare"] }; }),
+  /** The n-th loss, as it would come. */
+  loss(n = 1) { stop(); meta = { ...meta, deaths: n - 1, runs: Math.max(1, meta.runs), between: null }; delete meta.between; A.start(); dev.die(); },
   auto(on, policy = "careful") {
     G.auto = !!on;
     G.autoPolicy = policy;

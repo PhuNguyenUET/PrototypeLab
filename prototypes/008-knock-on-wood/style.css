@@ -279,8 +279,6 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .veil { position: absolute; inset: 0; pointer-events: auto; background: #050302e6; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; padding: 20px; animation: fade 0.25s; }
 @keyframes fade { from { opacity: 0; } }
 .veil--black { background: #030202; }
-.slides__text { max-width: 620px; font-size: 24px; text-align: center; color: #e8d8b4; animation: fade 0.8s; min-height: 3.9em; }
-.slides__skip { position: absolute; right: 16px; bottom: 16px; font-size: 14px; }
 .doorframe__marks { font-size: 19px; }
 
 .box { justify-content: safe center; background: #050302f5; }
@@ -326,7 +324,7 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
   .card__icon { width: 30px; height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .intent, .print, .toast, .veil, .slides__text { animation: none !important; }
+  .intent, .print, .toast, .veil { animation: none !important; }
   .card, .hp i { transition: none; }
 }
 
@@ -346,7 +344,7 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 
 /* what a piece has been told to do */
 .order { pointer-events: auto; display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; padding: 1px 6px 1px 3px; border: 0; border-radius: 9px 7px 9px 6px; background: linear-gradient(#efe0b9, #cbb27d); color: #2a1408; font: inherit; font-size: 14px; cursor: pointer; vertical-align: middle; }
-.order b { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #7c1d12; color: #ffeccc; font-size: 13px; font-weight: 400; }
+.order .order__n { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #7c1d12; color: #ffeccc; font-size: 13px; font-weight: 400; }
 .order .ic { width: 16px; height: 16px; }
 .order:hover:not(:disabled) { color: var(--red); }
 .order:disabled { cursor: default; color: #2a1408; }
@@ -354,3 +352,30 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .dietag__bonus { font-size: 14px; padding: 1px 7px; }
 .thing--heirloom { background: linear-gradient(#e9d5a6, #c29f63); }
 .heir { width: 170px; display: grid; justify-items: center; gap: 2px; text-align: center; padding: 6px; }
+
+/* ---------- one die a turn, and the rules of a fight ---------- */
+.unit__base { display: flex; gap: 9px; font-size: 17px; line-height: 1.1; }
+.unit__base .stat { pointer-events: auto; }
+.base--attack { color: #ff9d86; }
+.base--guard { color: #b3cbe6; }
+.order { margin: 0 0 1px; padding: 1px 7px 1px 3px; text-shadow: none; }
+.order__n { flex: none; }
+.order__sum, .orb__sum { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.order__sum:empty, .orb__sum:empty { display: none; }
+.order__sum b { font-size: 21px; font-weight: 400; }
+.order__sum small { font-size: 11px; white-space: nowrap; }
+.orb__sum b { font-weight: 400; font-size: 19px; }
+.orb__sum small { font-size: 11px; white-space: nowrap; }
+.pin .arc .orb { width: 70px; height: 70px; }
+.pin .arc .orb .ic { width: 22px; height: 22px; }
+.drops { display: inline-flex; gap: 1px; }
+.drops .drop, .pin .arc .orb .drop { width: 11px; height: 11px; color: #8c1a10; }
+.drops .drop--spent { opacity: 0.22; }
+.orb .drops { position: absolute; top: 2px; right: -4px; background: #ecdcb4; border-radius: 6px; padding: 1px 2px; }
+.orb--on .orb__sum, .orb--on .orb__value { color: #ffeccc; }
+.floater.sum { color: #f3e2bb; font-size: 24px; }
+.chip--trait { color: #d9c9a0; padding: 3px 5px; font-size: 18px; }
+.chip--on { background: #e8c878ee; color: #241308; }
+.chip--fuse b { font-size: 27px; }
+.rule { position: absolute; left: calc(50% - 160px); top: 10px; transform: translateX(-50%); zoom: var(--ui, 1); pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 4px 16px; font: inherit; font-size: 24px; color: #ecdcb4; background: #17100aee; border: 1px solid #b59a6a; border-radius: 4px 8px 4px 7px; }
+.rule b { font-weight: 400; }

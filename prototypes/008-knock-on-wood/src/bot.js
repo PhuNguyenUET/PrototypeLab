@@ -14,21 +14,31 @@ const hpShare = (run) => sum(R.party(run).map((p) => p.hp)) / Math.max(1, sum(R.
 const everyone = (run) => [...run.party, ...run.shelf];
 
 // ---------------------------------------------------------------- fights
-const threat = (e) => (e.st.held && !D.ENEMIES[e.type]?.boss ? 0 : sum(e.plan.map((m) => (m.k === "strike" ? m.n * (m.x || 1) : m.k === "all" ? m.n * 2.5 : m.k === "row" ? m.n * 1.5 : m.n ? 4 : 3))));
+const trait = (e) => D.ENEMIES[e.type]?.trait;
+// what a rule of its own is worth stopping
+const OWN = { nest: 11, fuse: 16, tends: 10, thief: 8, bulwark: 9 };
+const threat = (e) => (OWN[trait(e)] || 0) + (e.st.held && !D.ENEMIES[e.type]?.boss ? 0 : sum(e.plan.map((m) => (m.k === "strike" ? m.n * (m.x || 1) : m.k === "all" || m.k === "crowd" ? m.n * 2.5 : m.k === "row" ? m.n * 1.5 : m.n ? 4 : 3))));
+/** The Angel does not move once something has been aimed at it. */
+const still = (e) => trait(e) === "watched" && e.flags.aimed;
 /** Expected damage on each piece for a given set of rows. */
 function incoming(run, rows, foes = run.fight.foes) {
-  const f = run.fight, ids = Object.keys(f.pieces).filter((id) => !f.pieces[id].swallowed);
+  const f = run.fight, ids = Object.keys(f.pieces).filter((id) => !f.pieces[id].swallowed && !f.pieces[id].captive);
+  const crowded = Math.max(ids.filter((id) => rows[id] === "front").length, ids.filter((id) => rows[id] === "back").length);
   const out = Object.fromEntries(ids.map((id) => [id, 0]));
   const front = ids.some((id) => rows[id] === "front");
   const cov = (id) => (rows[id] === "back" && front ? D.COVER : 1);
   const w = (id) => (rows[id] === "front" ? 2 : 1);
   const total = sum(ids.map(w));
   for (const e of foes) {
-    if (e.hp <= 0 || (e.st.held && !D.ENEMIES[e.type]?.boss)) continue;
+    if (e.hp <= 0 || (e.st.held && !D.ENEMIES[e.type]?.boss) || still(e)) continue;
     if (e.hidden) { for (const id of ids) out[id] += (6 + run.act * 5) * w(id) / total; continue; }
     for (const m of e.plan) {
-      if (m.k === "strike") for (const id of ids) out[id] += (m.n * (m.x || 1) * cov(id) * w(id)) / total;
+      // the Old Doll has said whom
+      const named = trait(e) === "names" && ids.includes(m.aim?.[0]) && m.aim[0];
+      if (m.k === "strike" && named) out[named] += m.n * (m.x || 1) * cov(named);
+      else if (m.k === "strike") for (const id of ids) out[id] += (m.n * (m.x || 1) * cov(id) * w(id)) / total;
       else if (m.k === "all") for (const id of ids) out[id] += m.n * cov(id);
+      else if (m.k === "crowd") for (const id of ids) out[id] += (m.base * crowded + (e.st.sharp || 0)) * cov(id);
       else if (m.k === "row") for (const id of ids) out[id] += rows[id] === m.row ? m.n : 0;
     }
   }
@@ -65,13 +75,28 @@ const skillOf = (run, pid, id) => R.skillDef(id, R.skillsOf(run.pieces[pid]).fin
 const alive = (view) => view.foes.filter((e) => e.hp > 0);
 function score(run, view, pid, a, target, inc) {
   const f = run.fight;
-  const avg = (a.min + a.max) / 2;
+  const avg = a.min;
   const foes = alive(view);
+  // worth knowing about the fight: the keeper, the pair, what is looked at
+  const extra = (e, n) => {
+    let v = 0;
+    if (trait(e) === "watched" && !e.flags.aimed) v += sum(e.plan.map((m) => m.n || 0)) * 0.9;
+    if (f.captive && e.key === f.keeper) v += Math.min(n, Math.max(0, e.hp - (e.max * 2) / 3)) * 0.8;
+    // one of a pair is no use alone: it is raised unless the other goes the same turn
+    if (f.twins?.includes(e.key) && n >= e.hp) {
+      const other = view.foes.find((o) => o.key !== e.key && f.twins.includes(o.key));
+      if (other && other.hp > 14) v -= e.hp * 0.9 + threat(e);
+    }
+    // nobody behind a coffin can be reached
+    if (trait(e) === "bulwark") v += foes.filter((o) => o.row === "back").length * 4;
+    return v;
+  };
   const foe = foes.find((e) => e.key === target);
   const row = () => foes.filter((e) => e.row === target);
   const need = (id) => Math.max(0, inc[id] - view.guard[id]);
-  const guardValue = (id, n) => Math.min(1, 10 / f.turn) * Math.min(n, need(id)) * (inc[id] >= run.pieces[id].hp + view.guard[id] ? 2.2 : 0.95);
-  if (a.id === "attack") return foe ? hitValue(run, foe, avg) : -1;
+  // in a hold, standing is what counts
+  const guardValue = (id, n) => (f.hold ? 1.5 : Math.min(1, 10 / f.turn)) * Math.min(n, need(id)) * (inc[id] >= run.pieces[id].hp + view.guard[id] ? 2.2 : 0.95);
+  if (a.id === "attack") return foe ? hitValue(run, foe, avg) + extra(foe, avg) : -1;
   if (a.id === "guard") return guardValue(pid, avg);
   const def = skillOf(run, pid, a.id);
   if (def.target === "enemy" && !foe) return -1;
@@ -82,7 +107,7 @@ function score(run, view, pid, a, target, inc) {
       const list = op.to === "row" ? row() : op.to === "all" ? foes : [foe];
       for (const e of list) {
         const n = avg * (op.times || 1) * (op.hits || 1) + (op.missing ? (e.max - e.hp) * op.missing : 0) + (op.ownGuard ? view.guard[pid] : 0);
-        v += hitValue(run, e, n) + (op.drain ? Math.min(n * op.drain, run.pieces[pid].max - view.hp[pid]) : 0);
+        v += hitValue(run, e, n) + extra(e, n) + (op.drain ? Math.min(n * op.drain, run.pieces[pid].max - view.hp[pid]) : 0);
       }
     } else if (op.guard) for (const id of allies(op.to)) v += guardValue(id, op.guard === "roll" ? avg : op.guard);
     else if (op.heal) for (const id of allies(op.to)) v += Math.min(avg + R.healBonus(run), run.pieces[id].max - view.hp[id]) * 0.85;
@@ -109,7 +134,8 @@ function score(run, view, pid, a, target, inc) {
 function suppose(run, view, o) {
   const a = R.actionsFor(run, o.pid).find((x) => x.id === o.id);
   if (!a) return;
-  const avg = (a.min + a.max) / 2;
+  const avg = a.min;
+  for (const e of view.foes) if (e.key === o.target || e.row === o.target) e.flags.aimed = true;
   const hit = (e, n) => {
     if (!e || e.hp <= 0) return;
     n *= e.st.cracked ? D.CRACK : 1;
@@ -154,7 +180,7 @@ export function decide(run, policy = "careful") {
   const f = run.fight;
   if (!f.queue.length && arrange(run)) return { type: "moved" };
   const rows = Object.fromEntries(Object.entries(f.pieces).map(([id, q]) => [id, q.row]));
-  const view = { foes: f.foes.map((e) => ({ ...e, st: { ...e.st } })), guard: {}, hp: {}, value: {} };
+  const view = { foes: f.foes.map((e) => ({ ...e, st: { ...e.st }, flags: { ...e.flags } })), guard: {}, hp: {}, value: {} };
   for (const [id, q] of Object.entries(f.pieces)) { view.guard[id] = q.guard; view.hp[id] = run.pieces[id].hp; }
   for (const o of f.queue) suppose(run, view, o);
   for (const o of f.queue) view.value[o.pid] = o.id === "attack" || o.id === "guard" ? 7 : 10;
@@ -291,6 +317,12 @@ function pendingStep(run, policy) {
       break;
     }
     case "reward": takeReward(run, p); break;
+    case "book": {
+      const open = p.options.map((id, i) => ({ id, i, who: policy !== "noskills" && learner(run, id) })).filter((x) => x.who && !R.learnFull(x.who));
+      const s = open.length && open[Math.floor(chance(run, 13) * open.length)];
+      if (s) R.bookLearn(run, s.i, s.who.id); else R.bookTear(run);
+      break;
+    }
     case "keepsake": R.chooseKeepsake(run, Math.floor(chance(run, 9) * p.options.length)); break;
     case "carve": R.chooseCarve(run, fighter(run).id, "atk"); break;
     case "sharpen": { const list = R.sharpenable(run); const s = list.find((x) => run.party.includes(x.pid)) || list[0]; R.chooseSharpen(run, s.pid, s.id); break; }

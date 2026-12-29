@@ -32,8 +32,8 @@ export function newRun(seed, meta) {
   const run = {
     v: D.VERSION, seed: seed >>> 0, rng: seed >>> 0, act: 0, nodes: [], pos: 0, visited: [], trail: [], party: [], shelf: [], pieces: {}, heads: [],
     relics: [], keepsakes: [], buttons: u.pocket ? 20 : 0, knocks: 0, sanity: D.SANITY.start, usedEvents: [], pending: [], fight: null, house: null,
-    roll: null, over: null, rerolls: 0, up: u, perks, found, puzzles: { ...solved }, firstRun: !meta.runs, about: { ...meta.about }, marked: { ...meta.marked },
-    seen: { ...meta.seen?.kinds }, seenKeeps: {}, deeds: {}, fought: [], raised: [], lastFight: null, lastEvent: null, foesNext: {}, omens: C.freshOmens(), warmed: {},
+    roll: null, over: null, up: u, perks, found, puzzles: { ...solved }, firstRun: !meta.runs, about: { ...meta.about }, marked: { ...meta.marked },
+    seen: { ...meta.seen?.kinds }, seenKeeps: {}, deeds: {}, fought: [], raised: [], met: [], lastTag: null, plain: 0, lastEvent: null, foesNext: {}, omens: C.freshOmens(), warmed: {},
     heirlooms: { ...meta.heirlooms }, tally: { ...C.freshTally(), ...meta.milestones }, ringUsed: false, dayPiece: null, selfTaken: 0,
     stats: { squares: 0, elites: 0, bosses: 0, pages: 0, fights: 0, lost: 0, knocks: 0 },
   };
@@ -48,6 +48,7 @@ export function newRun(seed, meta) {
 export function layBoard(run, act) {
   run.act = act;
   run.pos = 0;
+  run.plain = 0;
   run.visited = [0];
   run.trail = [0];
   run.roll = null;
@@ -63,8 +64,42 @@ function stretches(nodes, prev, test) {
   for (const n of nodes) len[n.id] = test(n) ? 1 + Math.max(0, ...prev[n.id].map((a) => len[a])) : 0;
   return len;
 }
+/**
+ * The squares of a board: only about every step-th point of the carved trail. What lies between two squares is kept as
+ * via[k], the points on the way to next[k], so that the statue walks along the carving. Two on each side of a fork;
+ * the square where the trail parts is always one of them.
+ */
+export function squares(key) {
+  const trail = PATHS[key].nodes, step = D.BOARD.step[key], last = trail.length - 1;
+  const parts = [];
+  for (const p of trail) {
+    const part = p.lane + p.fork;
+    if (parts.length && parts[parts.length - 1].part === part) parts[parts.length - 1].ids.push(p.id);
+    else parts.push({ part, lane: p.lane, ids: [p.id] });
+  }
+  const keep = new Set([0, last]);
+  parts.forEach((s, i) => {
+    if (s.lane === "boss") return;
+    const ids = i === 0 ? s.ids.slice(1) : s.ids, fork = s.lane !== "main";
+    const m = fork ? Math.min(2, ids.length) : Math.max(1, Math.round(ids.length / step));
+    // a main stretch ends on a square if the trail parts there
+    const parted = !fork && parts[i + 1].lane !== "boss";
+    for (let j = 0; j < m; j++) keep.add(ids[parted ? Math.floor(((j + 1) * ids.length) / m) - 1 : Math.floor(((j + 0.5) * ids.length) / m)]);
+  });
+  const index = new Map([...keep].sort((a, b) => a - b).map((id, i) => [id, i]));
+  return [...index].map(([from, id]) => {
+    const p = trail[from], next = [], via = [];
+    for (let q of p.next) {
+      const way = [];
+      while (!keep.has(q)) { way.push([trail[q].x, trail[q].z]); q = trail[q].next[0]; }
+      next.push(index.get(q));
+      via.push(way);
+    }
+    return { id, x: p.x, z: p.z, a: p.a, lane: p.lane, fork: p.fork, next, via, kind: null, stop: false };
+  });
+}
 function fill(run, act) {
-  const nodes = run.nodes = PATHS[D.ACTS[act].key].nodes.map((n) => ({ ...n, next: [...n.next], kind: null, stop: false }));
+  const nodes = run.nodes = squares(D.ACTS[act].key);
   const L = nodes.length, B = D.BOARD, campAt = L - 1 - D.CAMP_BEFORE;
   const prev = nodes.map(() => []), dist = nodes.map(() => 0);
   for (const n of nodes) for (const m of n.next) { prev[m].push(n.id); dist[m] = dist[n.id] + 1; }
@@ -78,8 +113,12 @@ function fill(run, act) {
   const near = (list, d) => list.reduce((a, b) => (Math.abs(dist[b.id] - d) < Math.abs(dist[a.id] - d) ? b : a), list[0]);
   if (act === 3) {
     set(nodes[Math.floor(L / 2)], "elite");
+    // one gate before it: the last board is short, and the die would carry a run over most of its fights
+    const gate = near(main().filter((n) => n.id < L / 2), Math.round(dist[L - 1] * 0.25));
+    if (gate) { gate.kind = "fight"; gate.stop = true; }
     set(pick(run, main().filter((n) => n.id > L / 2)), "saw");
     set(pick(run, main().filter((n) => n.id < L / 2)), "mouth");
+    set(pick(run, main().filter((n) => n.id < L / 2)), "book");
     for (const n of nodes) set(n, n.id % 3 === 0 ? "event" : "fight");
     return true;
   }
@@ -88,20 +127,24 @@ function fill(run, act) {
   B.gates.forEach((part, i) => {
     if (i === 0 && first) return;
     const g = near(main().filter((n) => i > 0 || dist[n.id] <= dist[split.id]), Math.round(part * dist[L - 1]));
+    if (!g) return;
     g.kind = "fight";
     g.stop = true;
   });
   set(near(main(), Math.floor(dist[L - 1] / 2)), "camp");
+  // every way passes a book: one lies on the main line, past the first gate
+  set(pick(run, main().filter((n) => n.id > first && dist[n.id] > 2)), "book");
   const hardSide = new Set();
-  const sawFork = rand(run) < 0.5 ? 0 : 2, pedlarFork = randInt(run, 3);
+  const sawFork = rand(run) < 0.5 ? 0 : 2, pedlarFork = randInt(run, 3), bookFork = (pedlarFork + 1) % 3;
   for (let f = 0; f < 3; f++) {
     const hard = rand(run) < 0.5 ? "L" : "R";
     const side = (lane) => nodes.filter((n) => n.fork === f && n.lane === lane);
     const h = side(hard), mid = Math.floor(h.length / 2);
     if (f !== 1) set(h[mid], "elite");
-    if (f === sawFork) set(h[mid + (rand(run) < 0.5 ? -1 : 1)], "saw");
+    if (f === sawFork) set(h[0], "saw");
     for (const n of h) hardSide.add(n.id);
     if (f === pedlarFork) set(pick(run, side(hard === "L" ? "R" : "L")), "pedlar");
+    if (f === bookFork) set(pick(run, side(hard === "L" ? "R" : "L")), "book");
   }
   const somewhere = (kind) => set(pick(run, main().filter((n) => n.id > first + 2)), kind);
   for (let i = 0; i < B.mouth; i++) somewhere("mouth");
@@ -198,8 +241,30 @@ function land(run, events) {
     case "mouth": push(run, { type: "mouth" }); break;
     case "pedlar": push(run, pedlarStock(run)); break;
     case "chair": push(run, { type: "chair" }); break;
+    case "book": openBook(run, events); break;
     default: break;
   }
+}
+
+// ---------------------------------------------------------------- the lectern: where skills are learnt
+function openBook(run, events) {
+  const options = skillOptions(run, D.BOOK.skills + up(run, "choose"));
+  if (!options.length) { C.addButtons(run, D.BUTTONS.tear, events); return; }
+  push(run, { type: "book", options });
+}
+/** Learn page i with piece pid; forget when it already holds two learnt skills. */
+export function bookLearn(run, i, pid, forget) {
+  const events = [], p = top(run, "book");
+  if (!p || !p.options[i] || !(run.party.includes(pid) || run.shelf.includes(pid))) return events;
+  if (C.learn(run, pid, p.options[i], forget, events)) done(run, p);
+  return events;
+}
+export function bookTear(run) {
+  const events = [], p = top(run, "book");
+  if (!p) return events;
+  done(run, p);
+  C.addButtons(run, D.BUTTONS.tear, events);
+  return events;
 }
 
 // ---------------------------------------------------------------- events: a set on the table, worked by hand
@@ -529,18 +594,7 @@ export function skillOptions(run, n, only) {
   while (out.length < n && (rare.length || plain.length)) out.push((rand(run) < D.REWARD.rare && rare.length) || !plain.length ? rare.pop() : plain.pop());
   return out;
 }
-function rewardOptions(run) {
-  const n = has(run, "coin") ? 4 : 3;
-  const skills = skillOptions(run, n - D.REWARD.carve).map((id) => ({ kind: "skill", id }));
-  const stats = shuffle(run, Object.keys(D.CARVE));
-  const out = [...skills];
-  while (out.length < n) out.push({ kind: "carve", stat: stats.pop() });
-  if (rand(run) < D.REWARD.keepsake) {
-    const k = C.keepsakeOptions(run, 1)[0];
-    if (k) out[randInt(run, out.length - 1)] = { kind: "keepsake", id: k };
-  }
-  return out;
-}
+
 function keepsakeChoice(run, n, events, text) {
   const options = C.keepsakeOptions(run, n);
   if (!options.length) { C.addButtons(run, 15, events); return; }
@@ -569,13 +623,7 @@ export function chooseReward(run, i, pid, forget) {
   done(run, p);
   return events;
 }
-export const canReroll = (run) => !!top(run, "reward") && !top(run, "reward").free && run.rerolls > 0;
-export function rerollReward(run) {
-  if (!canReroll(run)) return false;
-  run.rerolls--;
-  top(run, "reward").options = rewardOptions(run);
-  return true;
-}
+
 export function chooseKeepsake(run, i) {
   const events = [], p = top(run, "keepsake");
   if (!p || (i >= 0 && !p.options[i])) return events;
@@ -623,7 +671,6 @@ export function finishFight(run) {
   if (has(run, "stub")) for (const id of run.party) C.healPiece(run, id, 3, events);
   if (C.heir(run, "spoon")) for (const id of run.party) C.healPiece(run, id, D.HEIR_N.spoon, events);
   C.refill(run, events);
-  run.rerolls = f.rewardRerolls;
   const [lo, hi] = D.BUTTONS[f.kind] || D.BUTTONS.fight;
   C.addButtons(run, lo + randInt(run, hi - lo + 1), events);
   if (f.kind === "boss") {
@@ -638,8 +685,8 @@ export function finishFight(run) {
     push(run, { type: "house", visit: run.act });
     return events;
   }
-  push(run, { type: "reward", options: rewardOptions(run) });
-  if (f.kind === "elite") { C.mark(run, "elites", events); run.stats.elites++; keepsakeChoice(run, 3, events); }
+  // a plain fight gives Buttons and nothing else
+  if (f.kind === "elite") { C.mark(run, "elites", events); run.stats.elites++; keepsakeChoice(run, has(run, "coin") ? 4 : 3, events); }
   return events;
 }
 

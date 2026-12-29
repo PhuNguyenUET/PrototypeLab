@@ -45,6 +45,38 @@ export async function load(names = ALL, onProgress) {
     onProgress?.(++done / total);
   };
   await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()); }));
+  lib.coffinbox ??= { body: coffinGeo(), foot: 0.26 };
+}
+/** The Coffin that fights: made here, stood on its foot, the lid not quite shut. The scanned one reads as loose slabs. */
+function coffinGeo() {
+  const pos = [], paint = [];
+  const add = (geo, rgb, ao, m) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (m) g.applyMatrix4(m);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); paint.push(...rgb, ao); }
+  };
+  // six sides: narrow at the foot, widest at the shoulders
+  const outline = (k) => new THREE.Shape([[-0.13, 0], [0.13, 0], [0.25, 0.72], [0.15, 1], [-0.15, 1], [-0.25, 0.72]].map(([x, y]) => new THREE.Vector2(x * k, 0.5 + (y - 0.5) * (1 - (1 - k) * 0.6))));
+  const slab = (k, depth, bevel) => new THREE.ExtrudeGeometry(outline(k), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 });
+  const at = (x, y, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z);
+  add(slab(1, 0.17, 0.014), [0.42, 0.3, 0.2], 0.78, at(0, 0.012, -0.11));
+  add(slab(0.88, 0.006, 0.002), [0.02, 0.01, 0.01], 0.12, at(0, 0.012, 0.072));
+  // the lid, swung a little open on one side
+  const lid = at(-0.25, 0, 0.09, -0.2).multiply(at(0.25, 0.012, 0));
+  add(slab(1.02, 0.028, 0.012), [0.55, 0.4, 0.27], 0.92, lid);
+  const on = (x, y, z) => lid.clone().multiply(at(x, y, z));
+  add(slab(0.74, 0.012, 0.008), [0.48, 0.34, 0.22], 0.82, on(0, 0, 0.036));
+  add(new THREE.BoxGeometry(0.05, 0.34, 0.022), [0.85, 0.75, 0.55], 1, on(0, 0.62, 0.064));
+  add(new THREE.BoxGeometry(0.19, 0.05, 0.022), [0.85, 0.75, 0.55], 1, on(0, 0.7, 0.064));
+  for (const [x, y] of [[-0.1, 0.05], [0.1, 0.05], [-0.2, 0.72], [0.2, 0.72], [-0.12, 0.96], [0.12, 0.96], [-0.15, 0.38], [0.15, 0.38]]) add(new THREE.IcosahedronGeometry(0.016, 1), [0.9, 0.82, 0.62], 1, on(x, y, 0.042));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("_paint", new THREE.Float32BufferAttribute(paint, 4));
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
 }
 export const ready = (n) => !!lib[n];
 
@@ -60,13 +92,13 @@ const WOODS = { // dark and light grain
 export function material({ wood = 1, kind = "oak", tint = 0xffffff, rough = 0.62 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: rough, side: THREE.DoubleSide });
   const u = { uWood: { value: wood }, uA: { value: new THREE.Vector3(...WOODS[kind][0]) }, uB: { value: new THREE.Vector3(...WOODS[kind][1]) }, uTint: { value: new THREE.Color(tint) },
-    uRim: { value: new THREE.Color(0x000000) }, uCut: { value: 0 }, uDust: { value: 0 }, uSeed: { value: Math.random() * 40 } };
+    uRim: { value: new THREE.Color(0x000000) }, uCut: { value: 0 }, uDust: { value: 0 }, uFoot: { value: 0 }, uTall: { value: 1 }, uEmber: { value: new THREE.Color(0x000000) }, uSeed: { value: Math.random() * 40 } };
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 _paint; varying vec4 vPaint; varying vec3 vObj;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaint=_paint; vObj=position;");
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 _paint; varying vec4 vPaint; varying vec3 vObj; varying float vWY;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaint=_paint; vObj=position; vWY=(modelMatrix*vec4(position,1.)).y;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec4 vPaint; varying vec3 vObj; uniform float uWood, uCut, uDust, uSeed; uniform vec3 uA, uB, uTint, uRim;${GLSL_NOISE}`)
+      varying vec4 vPaint; varying vec3 vObj; varying float vWY; uniform float uWood, uCut, uDust, uSeed, uFoot, uTall; uniform vec3 uA, uB, uTint, uRim, uEmber;${GLSL_NOISE}`)
       .replace("#include <color_fragment>", `
       float split = vObj.x + (n3(vec3(uSeed, vObj.y * 9., vObj.z * 5.)) - .5) * .11 + (n3(vec3(vObj.z * 26., vObj.y * 34., uSeed)) - .5) * .03;
       if (uCut != 0. && split * uCut < 0.) discard;
@@ -79,12 +111,25 @@ export function material({ wood = 1, kind = "oak", tint = 0xffffff, rough = 0.62
       float ao = clamp(vPaint.a, 0., 1.); col *= mix(.10, 1.2, pow(ao, 1.6));
       if (uCut != 0. && !gl_FrontFacing) col = vec3(.20, .012, .010) * (.6 + .6 * n3(vObj * 40.));
       if (uCut != 0. && abs(split) < .012) col = mix(vec3(.26, .02, .014), col, .25);
+      // going to dust: cracks climb from the foot, the colour goes, then it is eaten from the top down
+      float ember = 0.;
+      if (uDust > 0.) {
+        float hN = (vWY - uFoot) / uTall, grit = n3(vObj * 21. + uSeed) * .65 + n3(vObj * 70.) * .35;
+        float front = 1.2 - max(0., uDust - .35) * 2.1, hh = hN + (grit - .5) * .34;
+        if (hh > front) discard;
+        float grey = dot(col, vec3(.3, .59, .11));
+        col = mix(col, vec3(grey * .9 + .02), clamp(uDust * 3.2 - .2, 0., 1.));
+        float crack = abs(n3(vObj * 9. + uSeed) - .5) + abs(n3(vObj * 27.) - .5) * .35;
+        if (hN < uDust * 3.2 + (grit - .5) * .2 && crack < .055) col *= .08;
+        ember = smoothstep(front - .12, front, hh) * step(.36, uDust);
+      }
       diffuseColor.rgb = col;`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (uCut != 0. && !gl_FrontFacing) roughnessFactor = .07;")
       // the thin parts of some scans have no normal; without one the pixel would come out as noise
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
       if (!(dot(normal, normal) > .5)) normal = vec3(0., 0., 1.);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      totalEmissiveRadiance += uRim * pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.2) + uRim * .05;`);
+      totalEmissiveRadiance += uEmber * ember * 0.75 + uRim * pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.2) + uRim * .05;`);
   };
   m.customProgramCacheKey = () => "mini";
   return m;
@@ -118,15 +163,19 @@ export function figure(name, { h = 0.1, finish = "oak", base = "round", head = "
   const mat = wooden ? material({ kind: finish, tint }) : finish === "stone" ? material({ wood: 0, tint: tint ?? 0xc9c2b4, rough: 0.8 }) : material({ wood: 0, tint: tint ?? 0xffffff, rough: 0.55 });
   const add = (geo, parent) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
   const mats = [mat];
+  // a model made of loose parts (the candles) stands as they lie in it
+  const loose = e.body ? null : Object.values(e.parts);
+  const box = loose ? loose.reduce((b, p) => b.union(p.geo.boundingBox.clone().translate(p.at)), new THREE.Box3()) : e.body.boundingBox;
   // wide figures shrink a little so that they keep to their base
-  const size = e.body.boundingBox.getSize(new THREE.Vector3()), wide = Math.max(size.x, size.z), fit = base ? Math.min(1, 1.35 / wide) : 1;
+  const size = box.getSize(new THREE.Vector3()), wide = Math.max(size.x, size.z), fit = base ? Math.min(1, 1.35 / wide) : 1;
   const foot = Math.min(base === "disc" ? 0.4 : 0.33, Math.max(0.2, e.foot * fit * 1.1)), lift = base ? ((base === "disc" ? 0.036 : 0.098) * foot) / 0.36 : 0;
   const inner = new THREE.Group();
   inner.scale.setScalar(fit);
-  inner.position.y = lift - (e.body.boundingBox.min.y < -0.2 ? e.body.boundingBox.min.y * fit : 0); // some models have their middle at 0
+  inner.position.y = lift - (box.min.y < -0.2 ? box.min.y * fit : 0); // some models have their middle at 0
   inner.rotation.y = YAW[name] || 0;
   fig.add(inner);
-  root.userData.body = add(e.body, inner);
+  if (loose) loose.forEach((p) => add(p.geo, inner).position.copy(p.at));
+  else root.userData.body = add(e.body, inner);
   if (e.neck) {
     const neck = new THREE.Group();
     neck.position.copy(e.neck);
@@ -267,7 +316,7 @@ export function board(key, side = 0.9, thick = 0.035) {
 }
 
 // Round bone tiles set into the trail, a picture burnt into each.
-const TILE_ICON = { fight: "fight", elite: "elite", event: "event", camp: "camp", saw: "saw", mouth: "mouth", pedlar: "button", hand: "hand", chair: "chair", piece: "piece", start: "start" };
+const TILE_ICON = { fight: "fight", elite: "elite", event: "event", camp: "camp", saw: "saw", mouth: "mouth", pedlar: "button", book: "book", hand: "hand", chair: "chair", piece: "piece", start: "start" };
 const TILE_LOOK = { wood: ["#a98f62", "#6d5532", "#1d1007"], chapel: ["#b9a67f", "#7a6647", "#3d0a07"], deep: ["#6f7f78", "#3b4a48", "#070d0f"], house: ["#a8845a", "#6a4a2c", "#1a0c06"] };
 const tileMats = {};
 export function tileMaterial(kind, act) {

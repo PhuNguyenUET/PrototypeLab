@@ -1,4 +1,4 @@
-# Rules layer (v0.5): the contract for the view
+# Rules layer (v0.6): the contract for the view
 
 Import everything from `src/rules.js` (it re-exports `core.js`, `fight.js`, `meta.js`); saving is `src/state.js`.
 Pure: state in, events out. Every function that changes `run` returns an events list unless noted; an illegal call
@@ -17,32 +17,39 @@ returns `[]`, `false` or `null` and changes nothing.
 ## A fight turn: orders, then the bell
 1. `setOrder(run, pid, actionId, target?) -> bool` for each piece. One per piece; a new one replaces the old and goes to the
    END of the queue. `clearOrder(run, pid) -> bool`. `orderOf(run, pid) -> {i,id,target}|null` (i from 0: play order).
-   `setRow`/`canMove` stay free until the bell, orders or not. Nothing is thrown or shown yet.
+   `setRow`/`canMove` stay free until the bell, orders or not.
+   `startTurn` has already thrown the turn's die: `fight.die`, `fight.extra {milktooth|knuckle: {die,value}}`, event `throw{die,extra}`.
 2. `ringBell(run)` -> events (currently empty); sets `fight.ringing`.
-3. Loop: `nextOrder(run) -> run.roll|null` (throws that piece's die now; retargets or skips on its own) -> animate the die ->
+3. Loop: `nextOrder(run) -> run.roll|null` (no throw: the turn's die; retargets or skips on its own) ->
    `applyAction(run)` -> events. **No knock in a fight** (`knock` returns null unless `run.roll.kind === "board"`).
 4. When `nextOrder` returns null and `!fight.over`: `endTurn(run)`.
-On load: `fight.ringing` with `run.roll` -> animate and `applyAction`; without -> `nextOrder`. If `run.fight.over` -> `finishFight`.
+On load: `fight.ringing` with `run.roll` -> `applyAction`; without -> `nextOrder`. If `run.fight.over` -> `finishFight`.
 `rollAction` is gone.
 
-`run.roll` in a fight: `{kind:"fight", pid, id, target, die, value, bonus: {die:4|6, value, from:"milktooth"|"knuckle"}|null, rep?:true}`
-(`die` null and value 0: nothing to throw). `value` already includes the bonus die. `rep`: a repeated order.
+`run.roll` in a fight: `{kind:"fight", pid, id, target, die, value, bonus: {die, value, from}|null, parts:{base,die,extra,mult,sharp,value}, rep?:true}`
+(`die` null and value 0: nothing added up). `value` = (die + base + bonus) x mult, without Sharp. `rep`: a repeated order.
 Board roll: `{kind:"board", die, value, fixed}`.
 
 ## State
-- `run`: as before (`v` is 5; older saved runs are dropped, meta is kept), plus `omens{blood 0..6, red, soil, doll, tv}`,
-  `warmed{pid:n}`, `lastEvent`, `heirlooms{id:level}`, `tally` (milestone counters), `ringUsed`, `foesNext{sharp?}`.
+- `run`: as before (`v` is 6; older saved runs are dropped, meta is kept), plus `omens{blood 0..6, red, soil, doll, tv}`,
+  `warmed{pid:n}`, `lastEvent`, `heirlooms{id:level}`, `tally` (milestone counters), `ringUsed`, `foesNext{sharp?}`, `met[]` (encounter ids "act:i"), `lastTag`, `plain` (plain fights on this board).
   `omens` except `blood` reset on a new board.
-- `nodes[i]`: `{id,x,z,a,lane,fork,next[],kind,stop}`. kind: start fight elite boss event camp saw mouth pedlar chair.
+- `nodes[i]`: `{id,x,z,a,lane,fork,next[],kind,stop}`. kind: start fight elite boss event camp saw mouth pedlar chair book. `via[k]`: the trail points between this square and `next[k]`.
   (`hand piece trap blank` are gone.) `stop: true`: a gate (put a statue there); everybody stops until it is in `run.visited`.
 - `pieces[pid]`: as before; a `learnt` entry may be `{id, up, extra:true}` (from the circle: over the slot limit, never forgotten).
-- `fight`: `{kind,types,turn,over,ringing,queue:[{pid,id,target,rep?}],foes[],pieces{pid:{row,guard,st,cds,acted,attacked,done?,twice?,repeated?,swallowed?}},doom,spare}`.
+- `fight`: `{kind,types,id,k,rule,title,die,extra,hold?,more?,waves?,twins?,captive?,keeper?,raise?,turn,over,ringing,queue:[{pid,id,target,rep?}],foes[],pieces{pid:{row,guard,st,cds,acted,attacked,done?,twice?,repeated?,swallowed?,captive?,heals?}},doom,spare}`.
   `acted`: has carried out an order this turn. `twice`: an "Again" is waiting on it.
 - `meta`: as before plus `heirlooms{id:level}`, `milestones{elites,runs,boss1,boss2,boss3,wins}`.
 
 ## Exports (changed or new)
 - Fight: `setOrder clearOrder orderOf ringBell nextOrder applyAction endTurn startFight setRow canMove actionsFor targetsFor knock intentOf foeDef finishFight`.
-  `actionsFor(run,pid)`: as before; nothing is ready while ringing (why "The bell has rung."). `min`/`max` include heirloom dice.
+  `actionsFor(run,pid)`: adds `base die extra mult sharp value` (exact; `min`=`max`=`value`) and `uses` for what heals
+  (`HEAL_USES` a fight, cooldown at least `HEAL_CD`, never cut). Every cooldown goes through `cdOf` (at least `MIN_CD`).
+  `baseParts(run,pid,"attack"|"guard") -> [[what,n]]`. `pickEncounter(run)`, `startEncounter(run,act,i)`.
+- Encounters: `ACTS[i].fights[] = {foes,rung,tag,title,k?,rule?: waves|hold|twins|captive|dark, waves?, n?, more?}`.
+  Extra events: `freed{who}`, `flee{who}`, `skip{who,why:"watched"}`, `buttons{n}`. `hit.mul: [[icon,"×1.5"]]`.
+- Rewards: plain fights give Buttons only; elites a relic choice. Skills are learnt at the lectern: pending
+  `{type:"book",options}`, `bookLearn(run,i,pid,forget?)`, `bookTear(run)`.
 - Skill `echo` ("Again"): target another free piece; its order is carried out twice this turn (right after, if already done).
   Relic `spareKey`: the first order each turn is carried out twice. A repeat is never repeated.
 - Events (squares): `queueEvent(run, events, id?)`, `eventInfo(run)`, `eventAct(run, act)`. `eventChoice` is gone.

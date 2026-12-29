@@ -5,6 +5,7 @@ import * as A from "./audio.js";
 import * as M from "./minis.js";
 import * as T from "./table.js";
 import { blood, stutter } from "./stage.js";
+import * as Blood from "./blood.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
 
@@ -122,6 +123,7 @@ function room(r, dt) {
   const key = o ? JSON.stringify(o) + r.act : "";
   if (key !== told) {
     told = key;
+    Blood.release(left);
     left.clear();
     if (o) {
       for (let i = 0; i < o.blood; i++) { const [x, z, q] = DROPS[i]; blood(x, z, q, { parent: left, dur: 0, dark: i % 2 === 1 }); if (i > 1) blood(x + 0.06, z + 0.05, q * 0.4, { parent: left, dur: 0 }); }

@@ -76,21 +76,18 @@ export function endRun(meta, run) {
 export function describe(run, pid) {
   const p = run.pieces[pid], role = D.ROLES[pid], head = C.headInfo(p);
   const m = run.marked[pid];
-  const lo = (C.relic(run, "firstDie") ? 2 : 1) + p.roll;
   const extra = (id) => D.EXTRA_DIE[C.heir(run, id)];
-  const [aLo, aHi] = extra("milktooth") ? [1, extra("milktooth")] : [0, 0];
-  const [gLo, gHi] = extra("knuckle") ? [1, extra("knuckle")] : [0, 0];
-  const atk = head.atk + p.atk + C.up(run, "atk") + (C.relic(run, "cap") ? D.RELIC_N.cap : 0);
-  const guard = role.guard + p.guard + C.up(run, "guard") + (C.has(run, "leg") ? 2 : 0);
+  // outside a fight a piece shows its base numbers alone: what is added to the die
+  const atk = head.atk + p.atk + p.roll + C.up(run, "atk") + (C.relic(run, "cap") ? D.RELIC_N.cap : 0);
+  const guard = role.guard + p.guard + p.roll + C.up(run, "guard") + (C.has(run, "leg") ? 2 : 0);
   return {
     name: role.name, headName: p.head === "own" ? "" : head.name, about: m && D.MARKED[m] ? D.MARKED[m] : role.about[run.about[pid] || 0],
-    marked: !!(m && D.MARKED[m]), hp: p.hp, max: p.max, atk: [lo + atk + aLo, D.DIE + p.roll + atk + aHi], guard: [lo + guard + gLo, D.DIE + p.roll + guard + gHi], far: head.far,
+    marked: !!(m && D.MARKED[m]), hp: p.hp, max: p.max, atk, guard, atkDie: extra("milktooth"), guardDie: extra("knuckle"), far: head.far,
     skills: C.skillsOf(p).map((s) => {
       const def = C.skillDef(s.id, s.up);
-      const hasRoll = def.base !== undefined;
-      const [eLo, eHi] = def.ops.some((o) => o.dmg) ? [aLo, aHi] : def.ops.some((o) => o.guard) ? [gLo, gHi] : [0, 0];
-      return { id: s.id, name: def.name, icon: def.icon, cd: def.cd, up: s.up, own: s.own,
-        text: def.text.replace("{v}", hasRoll ? `${lo + def.base + eLo}–${D.DIE + p.roll + def.base + eHi}` : "") };
+      const plus = (def.base || 0) + p.roll + (def.ops.some((o) => o.dmg) ? p.atk : def.ops.some((o) => o.guard) ? p.guard : 0);
+      return { id: s.id, name: def.name, icon: def.icon, cd: C.cdOf(run, def), up: s.up, own: s.own, heal: C.isHeal(def),
+        text: def.text.replace("{v}", plus ? `die + ${plus}` : "the die") };
     }),
   };
 }

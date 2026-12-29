@@ -1,4 +1,4 @@
-// Rain: water on the parlour's window, and the wet nights behind the opening's lines of print. Both are drawn by shaders.
+// Rain: water on the parlour's window, drawn by a shader.
 import * as THREE from "three";
 
 const NOISE = `
@@ -100,80 +100,3 @@ export function windowGlass() {
   return m;
 }
 
-/** What is behind the opening's lines. scene: 0 lane, 1 house, 2 glass, 3 the box by torchlight, 4 lane at night, 5 storm on the glass, 6 field */
-export const SCENES = { road: 0, house: 1, window: 2, box: 3, bikes: 4, storm: 5, street: 4, field: 6, dig: 6, door: 3, four: 0, chairs: 3, dark: 7, hand: 7 };
-export function nightView(scene = 0) {
-  const u = { t: { value: scene * 7.3 }, amount: { value: 0.35 }, flash: { value: 0 }, aspect: { value: 1.7 }, fade: { value: 0 } };
-  const m = new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: `
-    varying vec2 vUv; uniform float t, flash, aspect, fade; ${NOISE}${GLASS}${FALL}
-    float box(vec2 p, vec2 b){ vec2 d = abs(p) - b; return max(d.x, d.y); }
-    vec3 lamp(vec2 p, vec2 at, float s){ float d = length(p - at); return vec3(1., .62, .28) * (.010 * s / (d * d + .004) * .16 + exp(-d * 3.4) * .10 * s); }
-    vec3 outside(vec2 p, float v){
-      // p: x -aspect/2.., y 0 bottom .. 1 top
-      float hor = .30, clouds = fbm(vec2(p.x * 1.5 + t * .012, p.y * 3.4 - t * .004));
-      vec3 c = mix(vec3(.020, .027, .036), vec3(.006, .009, .016), smoothstep(hor, 1., p.y)) * (.5 + 1.5 * clouds) + flash * vec3(.42, .5, .68) * clouds * clouds * 2.4;
-      float hill = hor + .035 * fbm(vec2(p.x * 2. + 4., 1.)) + .10 * fbm(vec2(p.x * 9., 2.)) * smoothstep(.1, .8, abs(p.x));
-      float tw = 0.;
-      for (int i = 0; i < 5; i++) { float k = float(i), x = (h1(k + 2.) - .5) * 2.1; x += sign(x) * .25; float y = p.y - hor; float w = (.018 - y * .02) + .004 * vn(vec2(y * 30., k));
-        tw = max(tw, smoothstep(.004, 0., abs(p.x - x - (vn(vec2(y * 5., k)) - .5) * .12 * y) - w) * step(y, .42 + .1 * h1(k)) * step(0., y));
-        for (int j = 0; j < 3; j++) { float b = float(j), y0 = .16 + b * .08, sl = (h1(k * 3. + b) - .5) * 3.2; float yy = y - y0 - abs(p.x - x) * abs(sl) * .55; tw = max(tw, smoothstep(.007, 0., abs(yy - .02 * vn(vec2(p.x * 26., b)))) * step(0., (p.x - x) * sl) * step(abs(p.x - x), .16)); } }
-      c = mix(c, vec3(.004, .005, .007), clamp(max(smoothstep(.004, -.004, p.y - hill), tw), 0., 1.));
-      vec2 at = v < .5 ? vec2(.46, .66) : vec2(-.42, .64); bool lit = v < .5 || abs(v - 4.) < .5;
-      if (abs(v - 1.) < .5 || abs(v - 4.) < .5) {
-        vec2 q = p - vec2(abs(v - 4.) < .5 ? .52 : .0, hor); q *= abs(v - 4.) < .5 ? 1.6 : 1.;
-        float d = box(q - vec2(0., .13), vec2(.21, .15)); d = min(d, max(abs(q.x) * .78 + (q.y - .47), -(q.y - .27))); d = min(d, box(q - vec2(.12, .42), vec2(.024, .09))); d = min(d, box(q - vec2(-.27, .07), vec2(.09, .09)));
-        c = mix(c, vec3(.0025, .003, .0042) + flash * .012, smoothstep(.003, -.003, d));
-        for (int i = 0; i < 4; i++) { float k = float(i); vec2 w = q - vec2((mod(k, 2.) - .5) * .2, k < 1.5 ? .10 : .215); float g = smoothstep(.003, -.003, box(w, vec2(.026, .034))) * smoothstep(.0015, .003, min(abs(w.x), abs(w.y)));
-          bool home = abs(v - 4.) < .5; c += g * (home ? (k == 1. ? vec3(.62, .34, .13) : vec3(.0)) : (k == 2. ? vec3(.055, .030, .012) * (.8 + .2 * sin(t * .7)) : vec3(.006, .008, .011))); }
-      }
-      if (lit) { c += lamp(p, at, 1.); c = mix(c, vec3(.004), smoothstep(.006, .003, abs(p.x - at.x - .03)) * step(p.y, at.y + .02) * step(hor - .1, p.y)); c += vec3(1., .72, .4) * smoothstep(.016, .006, length((p - at) * vec2(.7, 1.3))); }
-      return c;
-    }
-    vec3 lane(vec2 p, float v){
-      float hor = .30; vec3 c;
-      if (p.y > hor - .02) c = outside(p, v);
-      else {
-        float z = 1. / max(.02, hor + .03 - p.y), x = p.x * z; vec2 g = vec2(x, z);
-        float mud = fbm(g * vec2(1.6, .55)), pud = smoothstep(.47, .55, fbm(g * vec2(.55, .24) + 5.));
-        // rings where the drops land
-        vec2 rn = vec2(0.); float sp = 0.;
-        for (int i = 0; i < 3; i++) { float k = float(i); vec2 q = g * vec2(1.6, .6) * (1.2 + k * .5) + k * 5.3, id = floor(q); float r = h2(id + k), ph = fract(t * (.9 + .4 * r) + r * 7.); vec2 f = fract(q) - .5 - (h22(id + floor(t * (.9 + .4 * r) + r * 7.)) - .5) * .5; float d = length(f), w = smoothstep(.07, 0., abs(d - ph * .42)) * (1. - ph) * step(r, amount * .95); rn += normalize(f + 1e-4) * w; sp += smoothstep(.05, 0., d) * smoothstep(.16, 0., ph) * step(r, amount); }
-        vec2 up = vec2(p.x + rn.x * .05, 2. * hor - p.y + .02 + rn.y * .06 + (vn(vec2(x * 7., z * 3. + t * 2.)) - .5) * .02);
-        up.y += (fbm(vec2(p.x * 30., p.y * 160.)) - .5) * .02; float calm = smoothstep(hor - .015, hor - .07, p.y); rn *= calm; vec3 refl = outside(up, v) * .75, dirt = vec3(.010, .009, .008) * (.4 + mud * 1.7);
-        vec2 at = v < .5 ? vec2(.46, .66) : vec2(-.42, .64); if (v < .5 || abs(v - 4.) < .5) dirt += vec3(.30, .17, .07) * mud * exp(-length((p - vec2(at.x, .16)) * vec2(1.6, 3.4)) * 2.6) * .55;
-        c = mix(dirt + refl * .12, refl, pud * .9) + (rn.x + rn.y) * .012 * (.4 + pud) + sp * vec3(.16, .15, .14) * (.25 + 1.5 * exp(-length((p - vec2(at.x, .16)) * vec2(1.4, 3.)) * 2.));
-        c += flash * vec3(.09, .11, .15) * (pud + .15);
-      }
-      vec2 at = v < .5 ? vec2(.46, .66) : vec2(-.42, .64); float near = (v < .5 || abs(v - 4.) < .5) ? exp(-length((p - at) * vec2(1.1, .8)) * 2.4) : .06;
-      c += fall(p, t * 1.15, amount) * (vec3(.10, .12, .15) * (.75 + flash * 5.) + vec3(1.1, .68, .34) * near);
-      return c + vec3(.013, .016, .02) * fbm(p * 2.5 + vec2(t * .08, 0.)) * amount * smoothstep(.75, .1, p.y);
-    }
-    vec3 pane(vec2 p, float v, float hard){
-      vec2 q = p * .8 + 3.; float h = water(q, 30. + t * hard);
-      vec2 n = clamp(slope(h, q), -2., 2.); float wet = smoothstep(0., .006, h);
-      vec3 far = lane(vec2(p.x + .1, p.y * .8 + .15), v), c = far * .55 + vec3(.010, .013, .017) * (1. + flash * 9.);
-      vec3 l = outside(vec2(p.x + .1, p.y * .8 + .2) - n * vec2(.2, .24), v) * 1.35; c = mix(c, l, wet) * (1. - wet * clamp(length(n) * .5, 0., 1.) * .4);
-      vec3 nn = normalize(vec3(-n, 1.)); c += wet * pow(max(0., dot(nn, normalize(vec3(-.4, .55, .7)))), 34.) * (vec3(.10, .075, .05) + flash * .6);
-      float bars = min(abs(p.x), abs(p.y - .56)); return mix(vec3(.004, .003, .003), c, smoothstep(.014, .018, bars) );
-    }
-    vec3 floorbox(vec2 p){
-      // boards by torchlight, and one thing in the middle of them
-      float z = .55 / max(.05, .92 - p.y), x = p.x * z; float plank = floor(x * 4.2), gap = smoothstep(.0, .05, abs(fract(x * 4.2) - .5) * 2. - .93);
-      float grain = fbm(vec2(x * 34., z * 3. + plank * 5.)) * .6 + .5; vec3 c = vec3(.17, .115, .07) * grain * (.7 + .5 * h1(plank)) * (1. - gap * .75);
-      vec2 b = p - vec2(0., .43); float sh = smoothstep(.1, -.04, box(b - vec2(.05, -.05), vec2(.26, .075))); c *= 1. - .85 * sh;
-      float top = box(b - vec2(0., .035) - vec2(0., 0.), vec2(.235 - b.y * .22, .05)), side = box(b - vec2(0., -.045), vec2(.226, .035));
-      float gr = fbm(vec2(p.x * 9., p.y * 90.)); vec3 wood = vec3(.085, .034, .017) * (.3 + gr * 1.5); c = mix(c, wood * .42, smoothstep(.002, -.002, side)); c = mix(c, wood * 1.25, smoothstep(.002, -.002, top));
-      for (int i = 0; i < 6; i++) { float k = float(i); vec2 q = b - vec2((mod(k, 3.) - 1.) * .19, k < 2.5 ? .003 : .072); c = mix(c, vec3(.15, .13, .12), smoothstep(.005, .004, length(q * vec2(1., 1.5)))); }
-      vec2 tor = p - vec2(.02 * sin(t * .7) + .012 * sin(t * 1.9), .44 + .012 * sin(t * 1.1)); float d = length(tor * vec2(.95, 1.25));
-      c *= smoothstep(.47, .12, d) * 1.5 + smoothstep(.36, .30, d) * .4 + .012; c += vec3(.05, .045, .035) * pow(vn(p * 60. + vec2(t * .5, -t * .3)), 22.) * smoothstep(.5, .1, d) * 1.6; return c;
-    }
-    void main(){
-      vec2 p = vec2((vUv.x - .5) * aspect, vUv.y); p = (p - vec2(0., .5)) * (1. - .02 * sin(t * .05)) + vec2(0., .5);
-      vec3 c = ${["lane(p, 0.)", "lane(p, 1.)", "pane(p, 1., .7) * .9", "floorbox(p)", "lane(p, 4.)", "pane(p, 0., 1.5)", "lane(p, 6.)", "vec3(0.)"][scene]};
-      float vig = 1. - smoothstep(.45, 1.15, length((vUv - .5) * vec2(1.5, 1.35))) * .8;
-      c = max(c * 1.25 * vig - .0035, 0.); c = c / (1. + c * .5); c = pow(c, vec3(1. / 2.0));
-      c += (h2(vUv * 900. + fract(t) * 13.) - .5) * .03;
-      gl_FragColor = vec4(c * fade, 1.);
-    }` });
-  return m;
-}

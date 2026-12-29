@@ -10,10 +10,6 @@
 .print.talk { font-size: 22px; max-width: 720px; }
 .print.far { font-size: 18px; font-style: italic; opacity: 0.85; }
 
-.slides { gap: 18px; cursor: pointer; overflow: hidden; background: linear-gradient(#0000 45%, #000a 88%); justify-content: flex-end; padding-bottom: 7vh; }
-.slides__text { position: relative; text-shadow: 0 0 12px #000, 0 1px 3px #000; min-height: 2.9em; }
-.slides button { position: relative; }
-.slides .slides__skip { position: absolute; }
 
 .veil--light { background: #05030299; }
 
@@ -66,3 +62,14 @@
 @media (prefers-reduced-motion: reduce) {
   .photo, .poster, .endcard { animation: none; }
 }
+
+/* filmed scenes: black bars, the caption under the picture */
+.film { position: absolute; inset: 0; z-index: 5; pointer-events: auto; cursor: pointer; outline: none; }
+.film__bar { position: absolute; left: 0; right: 0; top: 0; height: 11%; background: #000; }
+.film__bar--low { top: auto; bottom: 0; height: 14%; }
+.film__cap { position: absolute; left: 6%; right: 6%; bottom: 0; height: 14%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: 0.35em; margin: 0; font-size: clamp(19px, 2.6vh, 28px); line-height: 1.25; text-align: center; color: #eadbb8; }
+.film__cap:empty { display: none; }
+.film__cap--far { font-style: italic; color: #cbbd9c; }
+.film__hint { position: absolute; right: 16px; bottom: 8px; margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #a99b7d; }
+.film--holding .film__hint { color: #f0e0bc; }
+.film__ring { width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(#f0c070 calc(var(--k, 0) * 1turn), #3a3026 0); -webkit-mask: radial-gradient(circle, #0000 45%, #000 50%); mask: radial-gradient(circle, #0000 45%, #000 50%); }

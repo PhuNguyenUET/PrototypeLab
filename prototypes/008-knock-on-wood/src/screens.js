@@ -4,7 +4,7 @@ import * as A from "./audio.js";
 import * as U from "./ui.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
-import { nightView, SCENES } from "./rain.js";
+import * as Relics from "./relics.js";
 
 const { G } = W;
 
@@ -17,54 +17,6 @@ export async function lightning(set, gain = 0.3) {
   await W.tween(0.12, (k) => set(1 - 0.8 * k));
   await W.tween(0.05, (k) => set(0.2 + 0.6 * k));
   await W.tween(0.7, (k) => set(0.8 * (1 - k)), (k) => 1 - (1 - k) ** 3);
-}
-
-/** Black, rain, one or two lines of old print at a time. Click, Space or Enter for the next. */
-export function slides(list) {
-  if (G.auto) return Promise.resolve();
-  const gen = G.gen;
-  return new Promise((resolve) => {
-    let i = 0, next5 = 4, storm = 0.35;
-    // the night behind the words, wetter with every line
-    const views = {}, viewOf = (art) => (views[SCENES[art] ?? 0] ??= nightView(SCENES[art] ?? 0));
-    let now = null, flash = 0;
-    for (const l of list) W.warm(viewOf(l.art));
-    W.uniforms().black.value = 1;
-    const off = W.onFrame((dt) => {
-      if (gen !== G.gen) { off(); W.setBackdrop(null); return; } // started over
-      if (!now) return;
-      const u = now.uniforms;
-      u.t.value += dt;
-      u.aspect.value = W.canvas.clientWidth / Math.max(1, W.canvas.clientHeight);
-      u.fade.value = Math.min(1, u.fade.value + dt * 0.9);
-      u.amount.value += (storm - u.amount.value) * Math.min(1, dt * 0.6);
-      u.flash.value = flash;
-      if (storm > 0.6 && (next5 -= dt) < 0) { next5 = 7 + Math.random() * 9; lightning((k) => { flash = k; }); }
-    });
-    const turn = (art) => {
-      now = viewOf(art);
-      now.uniforms.fade.value = 0.12;
-      W.setBackdrop(now);
-      storm = 0.35 + 0.65 * (i / Math.max(1, list.length - 1));
-      now.uniforms.amount.value = storm;
-      if (art === "storm") next5 = 1.2;
-      A.bed("rain", (art === "box" ? 0.12 : 0.2) + storm * 0.3);
-    };
-
-    const box = U.el("div", "veil slides"), text = U.el("p", "slides__text");
-    text.setAttribute("aria-live", "polite");
-    const next = U.button(D.UI.goOn, () => advance());
-    const skip = U.button("Skip", () => done(), "tagbtn slides__skip");
-    skip.dataset.back = "1";
-    const done = () => { if (gen !== G.gen || !box.isConnected) return; box.remove(); off(); W.tween(0.8, (k) => { now.uniforms.fade.value = 1 - k; }).then(() => { W.setBackdrop(null); for (const v of Object.values(views)) v.dispose(); resolve(); }); };
-    const show = () => { text.textContent = list[i].text; turn(list[i].art); text.style.animation = "none"; void text.offsetWidth; text.style.animation = ""; };
-    const advance = () => { if (++i < list.length) { A.play("paper1", { gain: 0.1 }); show(); } else done(); };
-    box.addEventListener("click", advance);
-    box.append(text, next, skip);
-    U.layers.over.append(box);
-    show();
-    next.focus({ preventScroll: true });
-  });
 }
 
 const GROUPS = [
@@ -108,7 +60,7 @@ export function doorframe(meta, got, commit) {
       const mine = R.heirlooms(meta);
       if (mine.length) {
         const row = U.el("div", "frame__row frame__heir");
-        for (const { id, level } of mine) { const h = D.HEIRLOOMS[id], t = U.el("div", "heir"); t.append(U.ico(h.icon, "notch__icon"), U.el("span", "notch__name", h.name), U.el("span", "notch__effect", h.effect[level - 1])); t.addEventListener("pointerenter", () => (about.textContent = h.text)); row.append(t); }
+        for (const { id, level } of mine) { const h = D.HEIRLOOMS[id], t = U.el("div", "heir"); t.append(Relics.ico(id, h.icon, "notch__icon"), U.el("span", "notch__name", h.name), U.el("span", "notch__effect", h.effect[level - 1])); t.addEventListener("pointerenter", () => (about.textContent = h.text)); row.append(t); }
         list.append(U.el("h3", "", D.UI.heirlooms), row);
       }
       if (focus) list.querySelector(`[data-id="${focus}"]`)?.focus({ preventScroll: true });

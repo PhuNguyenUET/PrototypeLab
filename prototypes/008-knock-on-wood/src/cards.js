@@ -6,6 +6,7 @@ import * as U from "./ui.js";
 import * as T from "./table.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
+import * as Relics from "./relics.js";
 
 const { THREE, G } = W;
 const run = () => T.run();
@@ -16,7 +17,19 @@ let studio = null;
 export function portrait(pid, head = "own") {
   const key = pid + ":" + head;
   if (shots.has(key)) return shots.get(key);
-  const w = 300, h = 380;
+  const f = M.figure(pid, { h: 1, finish: "oak", head, shadow: false });
+  f.rotation.y = 0.35;
+  const url = photograph(f, 300, 380, (cam) => {
+    const top = new THREE.Box3().setFromObject(f).max.y;
+    cam.near = 0.1; cam.far = 20; cam.updateProjectionMatrix();
+    cam.position.set(0, top * 0.66, top * 2.75);
+    cam.lookAt(0, top * 0.5, 0);
+  });
+  shots.set(key, url);
+  return url;
+}
+/** The studio: obj against nothing, under a warm lamp and a cold rim. place(camera) aims. Returns a PNG data URL. */
+export function photograph(obj, w, h, place) {
   if (!studio) {
     const scene = new THREE.Scene();
     const lamp = new THREE.DirectionalLight(0xffd6a0, 3.2);
@@ -24,25 +37,25 @@ export function portrait(pid, head = "own") {
     const rim = new THREE.DirectionalLight(0x8fb0dd, 2.2);
     rim.position.set(1.6, 1.2, -1.2);
     scene.add(new THREE.AmbientLight(0x6a5444, 1.4), lamp, rim);
-    const cam = new THREE.PerspectiveCamera(24, w / h, 0.1, 20);
-    studio = { scene, cam, target: new THREE.WebGLRenderTarget(w, h, { samples: 4 }) };
+    const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
+    studio = { scene, cam, targets: {} };
   }
-  const f = M.figure(pid, { h: 1, finish: "oak", head, shadow: false });
-  f.rotation.y = 0.35;
-  studio.scene.add(f);
-  const top = new THREE.Box3().setFromObject(f).max.y;
-  studio.cam.position.set(0, top * 0.66, top * 2.75);
-  studio.cam.lookAt(0, top * 0.5, 0);
+  const target = (studio.targets[w + "x" + h] ??= new THREE.WebGLRenderTarget(w, h, { samples: 4 }));
+  studio.cam.aspect = w / h;
+  studio.scene.add(obj);
+  obj.updateMatrixWorld(true);
+  place(studio.cam);
+  studio.cam.updateProjectionMatrix();
   const r = W.renderer, px = new Uint8Array(w * h * 4);
   const clear = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color());
-  r.setRenderTarget(studio.target);
+  r.setRenderTarget(target);
   r.setClearColor(0x000000, 0);
   r.clear();
   r.render(studio.scene, studio.cam);
-  r.readRenderTargetPixels(studio.target, 0, 0, w, h, px);
+  r.readRenderTargetPixels(target, 0, 0, w, h, px);
   r.setRenderTarget(null);
   r.setClearColor(colour, clear);
-  studio.scene.remove(f);
+  studio.scene.remove(obj);
   const c = document.createElement("canvas");
   c.width = w; c.height = h;
   const g = c.getContext("2d"), img = g.createImageData(w, h);
@@ -53,9 +66,7 @@ export function portrait(pid, head = "own") {
     img.data[d + 3] = px[s + 3];
   }
   g.putImageData(img, 0, 0);
-  const url = c.toDataURL();
-  shots.set(key, url);
-  return url;
+  return c.toDataURL();
 }
 export function portraitOf(pid, head, cls = "portrait") {
   const i = U.el("img", cls);
@@ -65,11 +76,12 @@ export function portraitOf(pid, head, cls = "portrait") {
 }
 export const face = (pid, cls) => portraitOf(pid, run()?.pieces[pid]?.head || "own", cls);
 
-export const range = (a) => `${a[0]}–${a[1]}`;
+
 /** Icon rows that sum a piece up. */
 export function numbers(pid) {
   const d = R.describe(run(), pid), row = U.el("div", "numbers");
-  row.append(U.stat("heart", `${d.hp}/${d.max}`, "HP"), U.stat("sword", range(d.atk), "Attack"), U.stat("shield", range(d.guard), "Guard"));
+  const with_ = (n, die) => (die ? `${n}+d${die}` : n);
+  row.append(U.stat("heart", `${d.hp}/${d.max}`, "HP"), U.stat("sword", with_(d.atk, d.atkDie), "Attack, plus the die"), U.stat("shield", with_(d.guard, d.guardDie), "Guard, plus the die"));
   if (d.far) row.append(U.tipped(U.stat("far", "", "Reaches the back row"), () => "Its Attack reaches a covered back row."));
   return row;
 }
@@ -91,11 +103,11 @@ export function skillList(pid, full) {
 }
 
 /** A paper card that can be chosen. parts: {icon, art, name, text, value, foot, cls, off, why} */
-export function card({ icon, art, name, text, value, note, cls = "", off, why }, fn) {
+export function card({ icon, pic, art, name, text, value, note, cls = "", off, why }, fn) {
   const b = U.button("", () => { if (!off) { A.clack(undefined, 0.3); fn(); } }, "paper card " + cls + (off ? " card--off" : ""));
   if (off) b.setAttribute("aria-disabled", "true");
   if (art) b.append(art);
-  if (icon) b.append(U.ico(icon, "card__icon"));
+  if (icon) b.append(Relics.ico(pic, icon, "card__icon"));
   if (name) b.append(U.el("span", "card__name", name));
   if (value) b.append(typeof value === "string" ? U.el("span", "card__value", value) : value);
   if (text) b.append(U.el("span", "card__text", text));
@@ -144,14 +156,17 @@ export function choose(title, options, { cancel = "Back" } = {}) {
     cards.querySelector("button:not(.card--off)")?.focus({ preventScroll: true });
   });
 }
+/** A skill's number outside a fight: the die, and what is added to it. */
+export const dieText = (base) => (base ? `die + ${base}` : "the die");
 export function skillCard(id, extra = {}) {
   const s = D.SKILLS[id];
-  const value = s.base !== undefined ? `${1 + s.base}–${D.DIE + s.base}` : "";
-  return { icon: s.icon, name: s.name, text: s.text.replace("{v}", value), value: s.cd ? `Every ${s.cd} turns` : "", cls: s.rare ? "card--rare" : "", ...extra };
+  const heals = s.ops.some((o) => o.heal !== undefined || o.drain);
+  const rest = heals ? Math.max(D.HEAL_CD, s.cd) : Math.max(D.MIN_CD, s.cd);
+  return { icon: s.icon, name: s.name, text: s.text.replace("{v}", dieText(s.base)) + (heals ? ` ${D.HEAL_USES} times a fight.` : ""), value: s.cd ? `Every ${rest} turns` : "", cls: s.rare ? "card--rare" : "", ...extra };
 }
 export function headCard(id, extra = {}) {
   const h = D.HEADS[id] || D.ROLES[id], s = D.SKILLS[h.skill];
-  return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? ", reaches far" : ""}`, text: `${s.name}: ${s.text.replace("{v}", s.base !== undefined ? `${1 + s.base}–${D.DIE + s.base}` : "")}`, note: D.HEADS[id]?.text, ...extra };
+  return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? ", reaches far" : ""}`, text: `${s.name}: ${s.text.replace("{v}", dieText(s.base))}`, note: D.HEADS[id]?.text, ...extra };
 }
 
 // ---------- the box of pieces ----------
@@ -194,15 +209,15 @@ export function openBox(changed) {
   group(D.UI.onShelf, r.shelf);
   sheet.append(U.el("h2", "", D.UI.carried));
   const things = U.el("div", "things");
-  const thing = (icon, name, effect, text, cls = "") => {
+  const thing = (icon, name, effect, text, cls = "", id) => {
     const t = U.el("div", "paper thing " + cls), body = U.el("div");
     body.append(U.el("b", "", name), U.el("p", "", effect), U.el("p", "dim", text));
-    t.append(U.ico(icon, "thing__icon"), body);
+    t.append(Relics.ico(id, icon, "thing__icon"), body);
     things.append(t);
   };
-  for (const { id, level } of R.heirlooms(r)) { const x = D.HEIRLOOMS[id]; thing(x.icon, x.name, x.effect[level - 1], x.text, "thing--heirloom"); }
-  for (const id of r.relics) { const x = D.RELICS[id]; thing(x.icon, x.name, x.cost ? `${x.effect}. ${x.cost}.` : x.effect, x.text); }
-  for (const id of r.keepsakes) { const x = D.KEEPSAKES[id]; thing(x.icon, x.name, x.effect, x.text); }
+  for (const { id, level } of R.heirlooms(r)) { const x = D.HEIRLOOMS[id]; thing(x.icon, x.name, x.effect[level - 1], x.text, "thing--heirloom", id); }
+  for (const id of r.relics) { const x = D.RELICS[id]; thing(x.icon, x.name, x.cost ? `${x.effect}. ${x.cost}.` : x.effect, x.text, "", id); }
+  for (const id of r.keepsakes) { const x = D.KEEPSAKES[id]; thing(x.icon, x.name, x.effect, x.text, "", id); }
   for (const id of r.heads) { const h = D.HEADS[id] || D.ROLES[id]; thing("skull", D.HEADS[id] ? h.name : `${h.name}'s head`, `Attack +${h.atk}`, D.HEADS[id]?.text || "In the case."); }
   if (!things.childElementCount) things.append(U.el("p", "dim", "Nothing yet."));
   sheet.append(things);

@@ -7,23 +7,24 @@ import * as U from "./ui.js";
 import * as T from "./table.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
+import * as Relics from "./relics.js";
 import * as Bot from "./bot.js";
 import * as St from "./stage.js";
 import * as Unease from "./unease.js";
 import { SETS } from "./sets.js";
-import { card, pickPiece, choose, skillCard, headCard, face, numbers, openBox, boxOpen } from "./cards.js";
+import { card, pickPiece, choose, skillCard, headCard, face, numbers, openBox, boxOpen, dieText } from "./cards.js";
 
 const { THREE, G, mesh, plain, tween, wait } = W;
 const run = () => T.run();
 
 // ---------- telling what happened ----------
 const nameOf = (id) => D.ROLES[id]?.name || "";
-export function toast(text, icon) {
+export function toast(text, icon, id) {
   if (G.auto) return;
   let list = U.layers.lines.parentElement.querySelector(".toasts");
   if (!list) { list = U.el("div", "toasts"); U.layers.lines.parentElement.append(list); }
   const t = U.el("p", "paper toast");
-  if (icon) t.append(U.ico(icon));
+  if (icon) t.append(Relics.ico(id, icon));
   t.append(U.el("span", "", text));
   list.append(t);
   wait(3.2).then(() => t.remove());
@@ -41,12 +42,12 @@ export async function announce(events) {
       case "max": toast(`${who} ${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} most HP`, "heart"); break;
       case "carve": toast(`${who} ${STAT[e.stat][1]} +${e.n}`, STAT[e.stat][0]); break;
       case "omen": Unease.noticed(e.id); break;
-      case "heirloom": { const h = D.HEIRLOOMS[e.id]; await heirloom(h, e.level); break; }
+      case "heirloom": { const h = D.HEIRLOOMS[e.id]; await heirloom({ ...h, id: e.id }, e.level); break; }
       case "join": toast(`${who} ${e.where === "shelf" ? "waits on the shelf" : "stands on the board"}`, "piece"); T.syncSide(); break;
       case "lose": toast(`${who} is gone`, "skull"); T.syncSide(); break;
       case "die": await U.line(`${who}. ${D.TEXT.lost[0]}`); T.syncSide(); break;
-      case "keepsake": toast(D.KEEPSAKES[e.id].name, D.KEEPSAKES[e.id].icon); break;
-      case "relic": toast(D.RELICS[e.id].name, D.RELICS[e.id].icon); break;
+      case "keepsake": toast(D.KEEPSAKES[e.id].name, D.KEEPSAKES[e.id].icon, e.id); break;
+      case "relic": toast(D.RELICS[e.id].name, D.RELICS[e.id].icon, e.id); break;
       case "head": toast(D.HEADS[e.id]?.name || "A head", "skull"); break;
       case "skill": toast(`${who}: ${D.SKILLS[e.id].name}`, D.SKILLS[e.id].icon); break;
       case "sharpen": toast(`${who}: ${D.SKILLS[e.id].name} sharpened`, D.SKILLS[e.id].icon); break;
@@ -63,7 +64,7 @@ export async function announce(events) {
 export async function heirloom(h, level) {
   if (G.auto) return;
   const gen = G.gen, veil = U.el("div", "veil heirloom"), paper = U.el("div", "paper heirloom__card");
-  paper.append(U.ico(h.icon, "heirloom__icon"), U.el("h3", "", h.name), U.el("p", "", h.effect[level - 1]), U.el("p", "dim", h.text));
+  paper.append(Relics.ico(h.id, h.icon, "heirloom__icon"), U.el("h3", "", h.name), U.el("p", "", h.effect[level - 1]), U.el("p", "dim", h.text));
   veil.append(U.el("h2", "", level > 1 ? "It has got better at it." : "This one stays with you."), paper);
   A.play("musicbox", { gain: 0.12, rate: 0.8, dur: 4 });
   await new Promise((resolve) => {
@@ -118,13 +119,13 @@ async function reward(p) {
     p.options.forEach((o, i) => {
       if (o.kind === "skill") cards.append(card(skillCard(o.id), () => done(i)));
       else if (o.kind === "carve") { const c = D.CARVE[o.stat]; cards.append(card({ icon: c.icon, name: c.name, value: c.text }, () => done(i))); }
-      else { const k = D.KEEPSAKES[o.id]; cards.append(card({ icon: k.icon, name: k.name, value: k.effect, text: k.text }, () => done(i))); }
+      else { const k = D.KEEPSAKES[o.id]; cards.append(card({ icon: k.icon, pic: o.id, name: k.name, value: k.effect, text: k.text }, () => done(i))); }
     });
-    if (R.canReroll(r)) foot.append(plainButton(D.UI.look2, () => done("again")));
+
     foot.append(plainButton(p.free ? D.UI.leave : `${D.UI.skip}  +${D.BUTTONS.skip}`, () => done(-1), true));
   }, { auto: "bot" });
   if (i === "bot") { Bot.step(r, T.meta()); return []; }
-  if (i === "again") { R.rerollReward(r); return []; }
+
   if (i === -1) return R.chooseReward(r, -1);
   const o = p.options[i];
   if (o.kind === "keepsake") return R.chooseReward(r, i);
@@ -138,7 +139,7 @@ async function keepsake(p) {
   const r = run();
   const i = await spread(({ put, cards, foot, done }) => {
     put(D.UI.takeOne, p.text);
-    p.options.forEach((id, i) => { const k = D.KEEPSAKES[id]; cards.append(card({ icon: k.icon, name: k.name, value: k.effect, text: k.text }, () => done(i))); });
+    p.options.forEach((id, i) => { const k = D.KEEPSAKES[id]; cards.append(card({ icon: k.icon, pic: id, name: k.name, value: k.effect, text: k.text }, () => done(i))); });
     foot.append(plainButton(D.UI.leave, () => done(-1), true));
   }, { auto: 0 });
   return R.chooseKeepsake(r, i);
@@ -158,7 +159,7 @@ function sharpenPick(title, cancel) {
     put(title);
     for (const x of R.sharpenable(r)) {
       const now = R.skillDef(x.id, false), then = R.skillDef(x.id, true);
-      const what = then.cd < now.cd ? `Ready every ${then.cd} turns` : then.text !== now.text ? then.text : `${1 + then.base}–${D.DIE + then.base} instead of ${1 + now.base}–${D.DIE + now.base}`;
+      const what = then.cd < now.cd ? `Ready every ${Math.max(D.MIN_CD, then.cd)} turns` : then.text !== now.text ? then.text.replace("{v}", dieText(then.base)) : `die + ${then.base} instead of die + ${now.base}`;
       cards.append(card({ art: face(x.pid), icon: now.icon, name: now.name, value: nameOf(x.pid), text: what, cls: "card--piece card--sharp" }, () => done(x)));
     }
     if (cancel) foot.append(plainButton(D.UI.back, () => done(null), true));
@@ -353,7 +354,7 @@ async function pedlar(p) {
   };
   if (!p.shut) {
     p.skills.forEach((id, i) => id && good("skill" + i, skillCard(id), "skill", i));
-    p.keepsakes.forEach((id, i) => { if (id) { const k = D.KEEPSAKES[id]; good("keepsake" + i, { icon: k.icon, name: k.name, text: k.effect }, "keepsake", i); } });
+    p.keepsakes.forEach((id, i) => { if (id) { const k = D.KEEPSAKES[id]; good("keepsake" + i, { icon: k.icon, pic: id, name: k.name, text: k.effect }, "keepsake", i); } });
     if (p.head) good("head", headCard(p.head), "head");
     if (p.oil) good("oil", { icon: "drop", name: "Oil", text: "All pieces heal 10" }, "oil");
     if (p.knock) good("knock", { icon: "knock", name: "A Knock", text: "One more free knock" }, "knock");
@@ -399,6 +400,30 @@ async function chair() {
   return events;
 }
 
+// ---------- the lectern ----------
+/** Three open pages: learn one, or tear the page out for Buttons. */
+async function book(p) {
+  const r = run(), T0 = D.BOOK_TEXT;
+  if (G.auto) return bot();
+  const fresh = St.on() !== "book", set = await staged("book", p);
+  if (fresh) U.line(T0.intro, { cls: "verse", hold: 3.5 });
+  const spots = p.options.map((id, i) => {
+    const c = skillCard(id);
+    return { id: i, label: c.name, icon: c.icon, tip: [c.value, c.text].join(". "), at: [(i - (p.options.length - 1) / 2) * 0.17, 0.004, 0.13], r: 0.055, h: 0.06, below: true, glow: St.S.pages[i]?.userData.glow };
+  });
+  const i = await St.ask({ spots, foot: [{ id: LEAVE, label: `${T0.tear}  +${D.BUTTONS.tear}`, tip: T0.tearNote }] });
+  if (i === LEAVE) { await set.tear(); return R.bookTear(r); }
+  const id = p.options[i];
+  const pid = await pickPiece(D.UI.whichPiece, canTake(id));
+  if (!pid) return [];
+  const forget = await forgetFor(pid, id);
+  if (forget === null) return [];
+  const events = R.bookLearn(r, i, pid, forget);
+  commit();
+  if (events.length) await set.learn(pid);
+  return events;
+}
+
 // ---------- between boards (part 2 walks the house) ----------
 async function house() {
   const r = run(), h = r.house;
@@ -419,7 +444,7 @@ async function final() {
   return R.finalChoice(r, id);
 }
 
-const HANDLERS = { reward, keepsake, carve, sharpen, piece, event, camp, saw, mouth, pedlar, chair, final };
+const HANDLERS = { reward, keepsake, carve, sharpen, piece, event, camp, saw, mouth, pedlar, chair, book, final };
 /** Runs the open choice until it is off the list. */
 export async function resolve(p, commit) {
   const r = run(), gen = G.gen;

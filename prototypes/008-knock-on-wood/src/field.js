@@ -1,6 +1,8 @@
 // The fight: two rows each on the carved arena, drag or click to place, click for orders, a red thread to aim.
 // The rules hand back events; this plays them one after another. Figures never move on their own.
 import * as W from "./world.js";
+import * as Blood from "./blood.js";
+import * as Dust from "./dust.js";
 import * as M from "./minis.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
@@ -36,7 +38,7 @@ function makeUnit(side, key, info) {
     def = info.type === "piece" ? { ...D.ROLES[info.pid], h: 1, text: "You know this one.", raised: true } : D.ENEMIES[info.type];
     name = def.name;
     h = 0.25 * (def.h || 1);
-    fig = def.raised ? M.figure(info.pid, { h: 0.148, finish: "ebony" }) : M.figure(info.type, { h, finish: def.kind === "paint" ? "paint" : "stone", base: def.kind === "paint" ? "disc" : null });
+    fig = def.raised ? M.figure(info.pid, { h: 0.148, finish: "ebony" }) : M.figure(def.model || info.type, { h, finish: def.finish || (def.kind === "paint" ? "paint" : "stone"), base: def.kind === "paint" ? "disc" : null });
     if (def.raised) h = 0.148;
   }
   g.add(fig);
@@ -54,16 +56,125 @@ function sync() {
   for (const [id, q] of Object.entries(f.pieces)) {
     const u = unit(id) || makeUnit("you", id), p = run().pieces[id];
     Object.assign(u, { hp: p.hp, max: p.max, guard: q.guard, st: { ...q.st }, row: q.row, acted: !!(f.ringing && q.acted), swallowed: !!q.swallowed, cds: q.cds });
+    setCaptive(u, !!q.captive);
   }
   for (const e of f.foes) {
     const u = unit(e.key) || makeUnit("foe", e.key, e);
     Object.assign(u, { hp: e.hp, max: e.max, guard: e.guard, st: { ...e.st }, row: e.row, intent: R.intentOf(run(), e) });
   }
+  syncWaiting();
+}
+/** The one they are holding stands on their side, turned away, with a red cord round it. */
+function setCaptive(u, on) {
+  if (!!u.captive === on) return;
+  u.captive = on;
+  if (on) {
+    u.cord = new THREE.Group();
+    const red = new THREE.MeshStandardMaterial({ color: 0x8c1a10, emissive: 0x3a0603, roughness: 0.8 });
+    for (const [y, r] of [[0.04, 0.036], [0.055, 0.033], [0.07, 0.031]]) { const t = mesh(new THREE.TorusGeometry(r, 0.0025, 6, 24), red, 0, y, 0, false); t.rotation.x = Math.PI / 2 + 0.14; u.cord.add(t); }
+    u.g.add(u.cord);
+  } else { u.cord?.removeFromParent(); u.cord = null; u.placed = true; }
+}
+/** The next group of a waves fight stands at the far edge, in the dark. */
+function syncWaiting() {
+  const next = run().fight?.waves?.[0] || [], key = `${run().fight?.waves?.length}:${next}`;
+  if (F.waitingKey === key) return;
+  F.waitingKey = key;
+  F.waiting?.removeFromParent();
+  F.waiting = new THREE.Group();
+  next.forEach((type, i) => {
+    const def = D.ENEMIES[type], fig = M.figure(def.model || type, { h: 0.2 * (def.h || 1), finish: "stone", base: null, shadow: false, tint: 0x3a342c });
+    fig.position.set((i - (next.length - 1) / 2) * 0.17 + 0.03, T.TOP, -0.47);
+    F.waiting.add(fig);
+  });
+  F.group.add(F.waiting);
+}
+/** A candle that burns down, one mark for each turn still to be held. The lit row, and the number of the rule. */
+function syncRule() {
+  const f = run().fight;
+  if (!f) return;
+  const left = f.hold ? Math.max(0, f.hold - f.turn + 1) : 0;
+  if (f.hold && F.candleLeft !== left) {
+    F.candleLeft = left;
+    F.candle?.removeFromParent();
+    F.candle = new THREE.Group();
+    const h = 0.022 * left + 0.008;
+    F.candle.add(mesh(new THREE.CylinderGeometry(0.019, 0.022, h, 16), W.plain(0xd8cbaa, { roughness: 0.7 }), 0, h / 2, 0));
+    for (let i = 1; i < left; i++) { const t = mesh(new THREE.TorusGeometry(0.0205, 0.0015, 5, 24), W.plain(0x5a1710), 0, 0.022 * i + 0.008, 0, false); t.rotation.x = Math.PI / 2; F.candle.add(t); }
+    const flame = mesh(new THREE.SphereGeometry(0.006, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffc070 }), 0, h + 0.012, 0, false);
+    flame.scale.y = 2;
+    F.candle.add(flame);
+    F.candle.position.set(-0.5, T.TOP, 0.12);
+    F.group.add(F.candle);
+  }
+  // the rows that a plan names are lit: get out of it
+  const named = new Set(f.foes.filter((e) => !e.hidden && !e.st.held).flatMap((e) => e.plan.filter((m) => m.k === "row").map((m) => m.row)));
+  for (const [row, m] of Object.entries(F.lit)) m.visible = named.has(row);
+  // the lamp sinks when a fight goes on too long, and is almost out in the dark
+  W.lights.level = f.rule === "dark" ? 0.4 : f.turn >= D.LATE ? Math.max(0.45, 1 - (f.turn - D.LATE + 1) * 0.12) : 1;
+  ruleIcon(f);
+}
+function ruleIcon(f) {
+  const rule = D.RULE_TEXT[f.rule];
+  let n = f.rule === "waves" ? f.waves.length : f.rule === "hold" ? Math.max(0, f.hold - f.turn + 1) : f.rule === "twins" ? Math.round(D.TRAITS.twinHp * 100) : f.rule === "dark" ? f.foes.filter((e) => !e.hidden).length : 0;
+  if (f.rule === "captive") { const k = f.captive && f.foes.find((e) => e.key === f.keeper); n = k ? k.hp - Math.floor((k.max * 2) / 3) : 0; }
+  const show = rule && !(f.rule === "captive" && !f.captive);
+  const key = show ? f.rule + n : "";
+  if (F.ruleKey === key && (!key || F.ruleEl?.isConnected)) return;
+  F.ruleKey = key;
+  F.ruleEl?.remove();
+  if (!show) return;
+  const b = U.button("", null, "rule"), text = rule.text.replace("{n}", n).replace("{end}", f.hold);
+  b.append(U.ico(rule.icon), U.el("b", "", n));
+  b.setAttribute("aria-label", text);
+  U.tipped(b, () => text);
+  F.ruleEl = b;
+  U.layers.screen.append(b);
+}
+/** The turn's die: thrown by itself beside the bell, its number standing by it until the bell. */
+function turnDie() {
+  const r = run(), f = F, gen = G.gen, fight = r.fight;
+  if (!fight) return;
+  U.unpin("die");
+  const still = fight.shown === fight.turn, extra = Object.values(fight.extra);
+  fight.shown = fight.turn;
+  T.T.pace = 1;
+  T.turnDie(fight.die, extra, { still }).then(() => {
+    if (gen !== G.gen || F !== f || r.fight !== fight || fight.ringing || fight.over) return;
+    const box = U.el("div", "dietag"), v = U.el("span", "paper dietag__value", "+" + fight.die);
+    box.append(v);
+    for (const x of extra) box.append(U.el("span", "paper dietag__bonus", `+${x.value}`));
+    U.pin("die", T.turnDieAt, box, { fixed: true });
+  });
+  T.T.ctx.commit();
+}
+
+// ---------- sums ----------
+/** "5 + 3", with a Breath held or an Inhaler as ×2 and Sharp after it. */
+const sumText = (a) => (a.die === null ? "" : `${a.base} + ${a.die}${a.extra ? " + " + a.extra : ""}${a.mult > 1 ? " ×" + a.mult : ""}${a.sharp ? " +" + a.sharp : ""}`);
+/** The number of an order, large, and what it is made of under it. */
+function sumNode(a, cls) {
+  const box = U.el("span", cls);
+  if (a.die === null) return box;
+  box.append(U.el("b", "", a.value), U.el("small", "", sumText(a)));
+  return box;
+}
+function nails(n) {
+  const box = U.el("span", "orb__nails");
+  for (let i = 0; i < n; i++) box.append(U.el("i"));
+  return box;
+}
+function dropsNode(a) {
+  if (a.uses === undefined) return null;
+  const box = U.el("span", "drops");
+  for (let i = 0; i < D.HEAL_USES; i++) box.append(U.ico("drop", i < a.uses ? "drop" : "drop drop--spent"));
+  return box;
 }
 
 // ---------- places ----------
 function slot(u) {
-  const rowOf = (row) => living(u.side).filter((v) => v.row === row);
+  if (u.captive) return new THREE.Vector3(-0.36, Y, rowZ("foe", "back"));
+  const rowOf = (row) => living(u.side).filter((v) => v.row === row && !v.captive);
   const list = rowOf(u.row), i = list.indexOf(u), n = list.length;
   const other = rowOf(u.row === "front" ? "back" : "front").length;
   // the two rows of a side stand in each other's gaps
@@ -71,7 +182,7 @@ function slot(u) {
   // your pieces stand a little to the left, so that nobody hides straight behind them
   return new THREE.Vector3((i - (n - 1) / 2) * GAP + shift + (u.side === "you" ? -0.045 : 0.025), Y + (u.swallowed ? -0.3 : 0), rowZ(u.side, u.row));
 }
-const restYaw = (u, x) => (u.side === "you" ? (x > 0.01 ? -0.42 : 0.42) * u.turnSign : -x * 0.7);
+const restYaw = (u, x) => (u.captive ? Math.PI : u.side === "you" ? (x > 0.01 ? -0.42 : 0.42) * u.turnSign : -x * 0.7);
 function layout(dur = 0.3) {
   const moves = [];
   for (const u of F.units.values()) {
@@ -98,7 +209,7 @@ function layout(dur = 0.3) {
 }
 
 // ---------- tags ----------
-const CHIP = { sword: "dmg", "sword-all": "dmg", "sword-front": "dmg", "sword-back": "dmg", shield: "guard", shields: "guard", rot: "curse", cracked: "curse", dull: "curse", hold: "curse", swallow: "curse", skull: "curse", heal: "heal", sharp: "heal" };
+const CHIP = { crowd: "dmg", clock: "dmg", sword: "dmg", "sword-all": "dmg", "sword-front": "dmg", "sword-back": "dmg", shield: "guard", shields: "guard", rot: "curse", cracked: "curse", dull: "curse", hold: "curse", swallow: "curse", skull: "curse", heal: "heal", sharp: "heal" };
 function intentNode(u) {
   const box = U.el("div", "intent");
   for (const i of u.intent?.icons || []) {
@@ -108,7 +219,15 @@ function intentNode(u) {
     } else chip.append(U.ico(i.icon));
     if (i.n !== undefined) chip.append(U.el("b", "", i.n));
     if (i.x) chip.append(U.el("small", "", "×" + i.x));
+    if (i.tag === "fuse") chip.classList.add("chip--fuse");
     box.append(chip);
+  }
+  // a rule of its own shows as an icon; the Angel's eye brightens while something is aimed at it
+  if (u.intent?.trait) {
+    const chip = U.el("span", "chip chip--trait");
+    chip.append(U.ico(u.intent.trait));
+    if (u.intent.trait === "eye" && run().fight?.queue.some((o) => o.target === u.key)) chip.classList.add("chip--on");
+    box.prepend(chip);
   }
   box.setAttribute("aria-label", u.intent?.text || "");
   return box;
@@ -117,12 +236,12 @@ function barNode(u, preview) {
   const box = U.el("div", "unit unit--" + u.side + (u.acted ? " unit--acted" : ""));
   if (u.side === "you") {
     const name = U.el("div", "unit__name", u.name.replace(/^The /, "")), o = R.orderOf(run(), u.key);
-    if (o) {
+    if (o && run().fight.pieces[u.key]) {
       const a = R.actionsFor(run(), u.key).find((x) => x.id === o.id), b = U.button("", () => takeBack(u), "order");
-      b.append(U.el("b", "", o.i + 1), U.ico(a.icon));
-      b.setAttribute("aria-label", `${D.UI.order} ${o.i + 1}: ${a.name}. ${D.UI.takeBack}`);
+      b.append(U.el("b", "order__n", o.i + 1), U.ico(a.icon), sumNode(a, "order__sum"), dropsNode(a) || "");
+      b.setAttribute("aria-label", `${D.UI.order} ${o.i + 1}: ${a.name}${a.die === null ? "" : `, ${a.value}, that is ${sumText(a)}`}. ${D.UI.takeBack}`);
       if (run().fight.ringing) b.disabled = true; else U.tipped(b, () => [U.el("strong", "", a.name), D.UI.takeBack]);
-      name.prepend(b);
+      box.append(b);
     }
     box.append(name);
   }
@@ -136,13 +255,25 @@ function barNode(u, preview) {
   const covered = u.row === "back" && living(u.side).some((v) => v.row === "front");
   if (covered) { const half = U.el("span", "half"); half.append(U.ico("shield"), U.ico("shield")); row.append(half); }
   box.append(row);
+  // the two base numbers: what is added to the turn's die
+  if (u.side === "you" && !u.captive && run().fight?.pieces[u.key]) {
+    const acts = R.actionsFor(run(), u.key), base = U.el("div", "unit__base");
+    for (const [i, id, icon] of [[0, "attack", "sword"], [1, "guard", "shield"]]) {
+      const s = U.stat(icon, acts[i].base, "", "base base--" + id);
+      U.tipped(s, () => [U.el("strong", "", `${acts[i].name} ${acts[i].base}, plus the die`), ...R.baseParts(run(), u.key, id).map(([what, n]) => `${what} ${n}`)]);
+      base.append(s);
+    }
+    box.append(base);
+  }
   const marks = U.el("div", "unit__marks");
+  // nothing behind a coffin can be touched
+  if (u.side === "foe" && u.row === "back" && living("foe").some((v) => v.row === "front" && v.def?.trait === "bulwark")) marks.append(U.ico("shield-wall", "pip"));
   for (const [k, n] of Object.entries(u.st)) {
     const s = D.STATUS[k];
     if (s) marks.append(U.stat(s.icon, ["held", "hidden", "focus"].includes(k) ? "" : n, s.name, "mark mark--" + k));
   }
   if (u.side === "you") {
-    for (const a of R.actionsFor(run(), u.key).slice(2)) marks.append(U.ico(a.icon, a.left ? "pip pip--resting" : "pip"));
+    for (const a of R.actionsFor(run(), u.key).slice(2)) marks.append(U.ico(a.icon, a.left || a.uses === 0 ? "pip pip--resting" : "pip"));
   }
   box.append(marks);
   if (preview) box.append(U.el("div", "unit__preview", preview));
@@ -171,6 +302,7 @@ function mark(u) {
 }
 function refresh() {
   if (!F) return;
+  syncRule();
   for (const u of F.units.values()) mark(u);
   threads();
   tags();
@@ -180,7 +312,8 @@ const describeUnit = (u) => {
   if (u.side === "you") {
     const d = R.describe(run(), u.key);
     out.push(U.el("p", "tip__flavour", d.about));
-    out.push(`Attack ${d.atk[0]}–${d.atk[1]}, Guard ${d.guard[0]}–${d.guard[1]}.${d.far ? " Reaches the back row." : ""}`);
+    out.push(`Attack ${d.atk}, Guard ${d.guard}, each plus the die.${d.far ? " Reaches the back row." : ""}`);
+    if (u.captive) out.push("It is held on their side.");
   } else {
     out.push(U.el("p", "tip__flavour", u.def.text), u.intent?.text || "");
   }
@@ -205,6 +338,16 @@ function rowPlanes() {
   F.group.add(ghost);
   F.rows = out;
   F.ghost = ghost;
+  // the row that is about to be struck
+  F.lit = {};
+  for (const row of ["front", "back"]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.115), new THREE.MeshBasicMaterial({ color: 0xff6a20, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(0, Y + 0.003, rowZ("you", row));
+    m.visible = false;
+    F.group.add(m);
+    F.lit[row] = m;
+  }
 }
 function lightRows(on, at) {
   for (const [row, m] of Object.entries(F.rows)) m.material.opacity = on ? (at === row ? 0.14 : 0.05) : 0;
@@ -222,14 +365,14 @@ function actionArc(u) {
   const set = R.orderOf(run(), u.key);
   list.forEach((a, i) => {
     const b = U.button("", () => (F.aim?.id === a.id ? unaim() : choose(a)), "orb" + (a.ready ? "" : " orb--off") + (F.aim?.id === a.id ? " orb--on" : F.aim ? " orb--aside" : "") + (set?.id === a.id ? " orb--set" : ""));
-    b.append(U.ico(a.icon), U.el("span", "orb__value", a.left ? `${a.left}` : a.max ? `${a.min}–${a.max}` : ""), U.el("kbd", "", i + 1));
+    b.append(U.ico(a.icon), a.left ? nails(a.left) : sumNode(a, "orb__sum"), dropsNode(a) || "", U.el("kbd", "", i + 1));
     if (a.left) b.classList.add("orb--resting");
-    b.setAttribute("aria-label", `${a.name}. ${a.text} ${a.why}`);
+    b.setAttribute("aria-label", `${a.name}. ${a.text}${a.die === null ? "" : ` That is ${sumText(a)}.`}${a.uses === undefined ? "" : ` ${a.uses} uses left.`} ${a.why}`);
     b.setAttribute("aria-disabled", String(!a.ready));
-    U.tipped(b, () => [U.el("strong", "", a.name), a.text, a.cd ? U.el("p", "tip__flavour", `Rests ${a.cd - 1} turns after use.`) : null, a.why]);
+    U.tipped(b, () => [U.el("strong", "", a.name), a.text, a.cd ? U.el("p", "tip__flavour", `Rests ${a.cd - 1} ${a.cd === 2 ? "turn" : "turns"} after use.${a.uses === undefined ? "" : ` ${a.uses} of ${D.HEAL_USES} uses left.`}`) : null, a.why]);
     b.addEventListener("pointerdown", () => { if (a.ready && a.target !== "none") { F.pull = a; choose(a); } });
-    const angle = (-90 + (i - (n - 1) / 2) * 38) * (Math.PI / 180);
-    b.style.transform = `translate(${Math.round(Math.cos(angle) * 100) - 29}px, ${Math.round(Math.sin(angle) * 82) - 29}px)`;
+    const angle = (-90 + (i - (n - 1) / 2) * 40) * (Math.PI / 180);
+    b.style.transform = `translate(${Math.round(Math.cos(angle) * 108) - 35}px, ${Math.round(Math.sin(angle) * 90) - 35}px)`;
     arc.append(b);
   });
   U.pin("arc", () => u.g.position.clone().setY(u.g.position.y + u.h * 0.72), arc, { fixed: true, below: true }).classList.add("pin--top");
@@ -246,19 +389,32 @@ function lift(u) {
   refresh();
 }
 /** Strings from each piece to what it has been told to go for. */
+/** A string from one figure to another, sagging a little. */
+function string(a, b, mat) {
+  const m = a.clone().lerp(b, 0.5);
+  m.y += 0.02;
+  const line = mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, 0.0023, 5), mat, 0, 0, 0, false);
+  F.group.add(line);
+  F.threads.push(line);
+}
 function threads() {
   clearThreads();
-  if (G.auto || run().fight.ringing) return;
+  const f = run().fight;
+  if (G.auto || !f) return;
+  // theirs: the Old Doll's to the one she has picked, and the one between twins
+  F.pale ??= new THREE.MeshStandardMaterial({ color: 0xd8cfb8, roughness: 0.9, emissive: 0x4a4436 });
+  F.string ??= new THREE.MeshStandardMaterial({ color: 0x8c1a10, roughness: 0.9, emissive: 0x3a0603 });
+  const at = (v, z = 0) => slot(v).add(new THREE.Vector3(0, v.h * 0.55, z));
+  for (const u of living("foe")) for (const i of u.intent?.icons || []) if (i.pid && unit(i.pid)) string(at(u), at(unit(i.pid)), F.pale);
+  const pair = (f.twins || []).map(unit).filter((v) => v && !v.dead);
+  if (pair.length === 2) string(at(pair[0]), at(pair[1]), F.string);
+  if (f.ringing) return;
   for (const u of living("you")) {
     const o = R.orderOf(run(), u.key);
     if (!o?.target || o.target === u.key || u === F.lifted) continue;
     const row = living("foe").filter((v) => v.row === o.target), t = unit(o.target);
     for (const v of t ? [t] : row) {
-      const a = slot(u).add(new THREE.Vector3(0, 0.012, -0.03)), b = slot(v).add(new THREE.Vector3(0, 0.012, v.side === "foe" ? 0.045 : 0)), m = a.clone().lerp(b, 0.5);
-      m.y += 0.02;
-      const line = mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, 0.0016, 5), F.string ??= new THREE.MeshStandardMaterial({ color: 0x8c1a10, roughness: 0.9, emissive: 0x3a0603 }), 0, 0, 0, false);
-      F.group.add(line);
-      F.threads.push(line);
+      string(slot(u).add(new THREE.Vector3(0, 0.012, -0.03)), slot(v).add(new THREE.Vector3(0, 0.012, v.side === "foe" ? 0.045 : 0)), F.string);
     }
   }
 }
@@ -268,6 +424,7 @@ function takeBack(u) {
   putDown(false);
   A.play("wooden_02", { gain: 0.25, rate: 1.4 });
   T.T.ctx.commit();
+  sync();
   layout(0.18);
   refresh();
 }
@@ -315,21 +472,19 @@ function previewFor(key) {
   const a = F.aim, me = F.lifted, t = unit(key);
   if (!a || !t) return null;
   if (t.side !== "foe") return { [key]: a.text };
+  if (a.die === null) return { [key]: a.name };
   const skill = a.id === "attack" ? null : R.skillDef(a.id, R.skillsOf(run().pieces[me.key]).find((s) => s.id === a.id).up);
   const ops = skill ? skill.ops.filter((o) => o.dmg) : [{}];
   if (!ops.length) return { [key]: a.name };
   const hit = a.target === "enemyRow" ? living("foe").filter((v) => v.row === t.row) : [t];
   const out = {};
   for (const e of hit) {
-    const after = (v) => {
-      const op = ops[0];
-      let n = v * (op.times || 1) + (op.missing ? Math.ceil((e.max - e.hp) * op.missing) : 0) + (op.ownGuard ? me.guard : 0) + (me.st.sharp || 0);
-      if (me.st.dull) n *= D.DULL;
-      if (e.st.cracked) n *= D.CRACK;
-      if (D.ENEMIES[e.type]?.trait === "shy" && !run().fight.foes.find((x) => x.key === e.key)?.flags.shy) n *= 0.5;
-      return Math.max(0, Math.ceil(n - 1e-9) - e.guard);
-    };
-    out[e.key] = `−${after(a.min)}…−${after(a.max)}${ops[0].hits ? ` ×${ops[0].hits}` : ""}`;
+    const op = ops[0];
+    let n = (a.value - a.sharp) * (op.times || 1) + (op.missing ? Math.ceil((e.max - e.hp) * op.missing) : 0) + (op.ownGuard ? me.guard : 0) + a.sharp;
+    if (me.st.dull) n *= D.DULL;
+    if (e.st.cracked) n *= D.CRACK;
+    if (D.ENEMIES[e.type]?.trait === "shy" && !run().fight.foes.find((x) => x.key === e.key)?.flags.shy) n *= 0.5;
+    out[e.key] = `−${Math.max(0, Math.ceil(n - 1e-9) - e.guard)}${op.hits ? ` ×${op.hits}` : ""}`;
   }
   return out;
 }
@@ -349,9 +504,10 @@ function give(order) {
     if (!R.setOrder(run(), order.pid, order.id, order.target)) { layout(0.18); refresh(); return false; }
     A.clack(unit(order.pid).g.position.toArray(), 0.35);
     T.T.ctx.commit();
+    sync();
     layout(0.22);
     refresh();
-    if (living("you").filter((u) => !u.swallowed).every((u) => R.orderOf(run(), u.key) || u.st.held) && R.hint(T.meta(), "bell")) U.hint(D.HINTS.bell);
+    if (living("you").filter((u) => !u.swallowed && !u.captive).every((u) => R.orderOf(run(), u.key) || u.st.held) && R.hint(T.meta(), "bell")) U.hint(D.HINTS.bell);
     return true;
   }
   F.ready = null;
@@ -364,7 +520,7 @@ const canOrder = () => !!F?.ready;
 const handlers = {
   cursor: (hit) => (hit.kind === "piece" || hit.kind === "bell" ? canOrder() : !!F?.targets?.includes(hit.key)),
   down(hit, ev) {
-    if (!canOrder() || F.aim || hit?.kind !== "piece") return;
+    if (!canOrder() || F.aim || hit?.kind !== "piece" || unit(hit.key)?.captive) return;
     F.press = { u: unit(hit.key), x: ev.clientX, y: ev.clientY };
   },
   move(hit, ev) {
@@ -468,10 +624,18 @@ export function key(e) {
 }
 
 // ---------- playing what happened ----------
-function chips(at, red) {
+/** What a figure is made of: stone, plaster under paint, or wood. */
+const stuff = (u) => (u.side === "you" || u.def?.raised || ["stump", "coffin", "deadtree"].includes(u.type) ? "wood" : u.def?.kind === "paint" || u.def?.finish === "paint" ? "paint" : "stone");
+const CHIPS = { wood: 0xc99a62, paint: 0xd8d0bd, stone: 0x8f877a };
+let chipGeo = null;
+/** Splinters of whatever it is made of. */
+function chips(u) {
   if (G.auto) return;
+  const at = chest(u);
+  chipGeo ??= new THREE.TetrahedronGeometry(0.0042);
   for (let i = 0; i < 9; i++) {
-    const d = mesh(new THREE.BoxGeometry(0.006, 0.003, 0.004), W.plain(red ? 0x4a0d0b : 0xc99a62), at.x, at.y, at.z, false);
+    const d = mesh(chipGeo, W.plain(CHIPS[stuff(u)]), at.x, at.y, at.z, false);
+    d.scale.set(0.6 + Math.random(), 0.4 + Math.random() * 0.4, 0.5 + Math.random() * 0.8);
     F.group.add(d);
     const vx = (Math.random() - 0.5) * 0.14, vz = (Math.random() - 0.3) * 0.1, vy = Math.random() * 0.05;
     tween(0.45 + Math.random() * 0.25, (k) => {
@@ -514,15 +678,31 @@ async function die(u) {
   U.unpin("i:" + u.key);
   U.unpin("b:" + u.key);
   T.unpickable(u.hit);
+  const mine = u.side === "you", big = !!(u.def?.elite || u.def?.boss);
   A.clack(u.g.position.toArray(), 0.6);
-  A.play("break1", { gain: 0.4, pos: u.g.position.toArray() });
-  shake(1.1, 0.5);
+  A.play("break1", { gain: mine || big ? 0.4 : 0.22, rate: mine ? 1 : 0.7, pos: u.g.position.toArray() });
+  shake(mine || big ? 1.1 : 0.4, 0.5);
+  if (!mine) {
+    // theirs go to dust: nothing splits, nothing bleeds
+    u.fig.userData.glow(0x000000);
+    A.play("noise_01", { gain: 0.18, rate: 0.5, dur: big ? 2.4 : 0.8, pos: u.g.position.toArray() });
+    await Dust.crumble(u.fig, F.group, { stone: stuff(u) === "stone", floor: Y, big, speed: F.fast ? 0.5 : 1 });
+    u.g.visible = false;
+    return;
+  }
   { const x = u.g.rotation.x, z = u.g.rotation.z, n = (u.rock = (u.rock || 0) + 1); await move(0.3, (k) => { if (u.rock === n) { u.g.rotation.x = x * (1 - k); u.g.rotation.z = z * (1 - k) + Math.sin(k * 38) * 0.05 * k; } }); }
   u.g.rotation.set(0, 0, 0);
   u.fig.userData.glow(0x000000);
   const s = M.split(u.fig);
   u.g.add(s.left, s.right);
-  chips(chest(u), true);
+  chips(u);
+  A.play("wet1", { gain: 0.35, rate: 0.8, pos: u.g.position.toArray() });
+  if (!G.auto) {
+    // the pool runs out under the halves
+    const { x, y, z } = u.g.position;
+    Blood.pool(F.group, x, y + 0.0015, z, 0.05, { dur: 1.3 });
+    for (const side of [-1, 1]) Blood.pool(F.group, x + side * (0.035 + 0.02 * Math.random()), y + 0.002, z + (Math.random() - 0.5) * 0.04, 0.022, { dur: 0.8 });
+  }
   await move(0.7, (t) => {
     // falls open, and rocks once where it lies
     const k = t < 0.72 ? (t / 0.72) ** 2 : 1 - 0.05 * Math.sin(((t - 0.72) / 0.28) * Math.PI);
@@ -547,11 +727,11 @@ async function play(events) {
           const k = Math.min(1.5, 0.45 + e.n / 14);
           rock(u, k, by !== u ? by : null);
           if (by && by !== u) shake(k * 0.9, 0.35);
-          chips(chest(u), false);
+          chips(u);
           A.hop(u.g.position.toArray());
           A.clack(u.g.position.toArray(), 0.55);
           const icon = e.by === "rot" ? "rot" : e.by === "doom" ? "skull" : "sword";
-          U.floater(over(u), [U.ico(icon), "−" + e.n], "hurt");
+          U.floater(over(u), [U.ico(icon), "−" + e.n, ...(e.mul || []).flatMap(([i, t]) => [U.ico(i), t])], "hurt");
         }
         tag(u);
         await beat(0.3);
@@ -587,18 +767,24 @@ async function play(events) {
         const t = unit(e.target);
         const yaw0 = u.fig.rotation.y, yaw1 = t && t.side === "foe" ? Math.atan2(t.g.position.x - u.g.position.x, t.g.position.z - u.g.position.z) : Math.PI;
         await move(0.18, (k) => { u.fig.rotation.y = yaw0 + Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0)) * k; });
-        if (skill) { U.floater(over(u), [U.ico(skill.icon), skill.name], "name"); await beat(0.25); }
+        if (skill) { U.floater(over(u), [U.ico(skill.icon), skill.name], "name"); await beat(0.3); }
+        if (e.die !== null && e.parts) { U.floater(over(u), sumText({ ...e.parts, die: e.parts.die }), "sum"); await beat(0.4); }
         break;
       }
       case "act": await home(); if (u) { u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); } break;
-      case "skip": if (u) { U.floater(over(u), [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
+      case "skip": if (u) { U.floater(over(u), e.why === "watched" ? [U.ico("eye"), "Still"] : [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
+      case "throw": turnDie(); break;
+      case "buttons": if (e.n) U.floater(new THREE.Vector3(0.45, Y + 0.08, 0.1), [U.ico("button"), (e.n > 0 ? "+" : "−") + Math.abs(e.n)], "heal"); break;
+      case "freed": if (u) { setCaptive(u, false); await layout(0.6); refresh(); } break;
+      case "flee": if (u && !u.dead) { await home(); await flee(u); } break;
       case "wake": if (u) { U.floater(over(u), "It wakes", "curse"); rock(u, 0.5); await beat(0.35); } break;
       case "row": await home(); if (u) { u.row = e.row; await layout(0.25); refresh(); } break;
       case "call": {
         if (u) break;
         const foe = run().fight?.foes.find((x) => x.key === e.who);
         const n = makeUnit("foe", e.who, foe || { type: e.type });
-        n.row = e.row; n.hp = n.max = e.hp;
+        n.row = e.row; n.hp = e.hp; n.max = foe?.max || e.hp;
+        syncWaiting();
         n.g.position.copy(slot(n)).setY(Y + 0.4);
         n.placed = true;
         await layout(0.4);
@@ -622,6 +808,28 @@ async function play(events) {
   await home();
 }
 
+/** It steps back into the dark. */
+async function flee(u) {
+  u.dead = true;
+  U.unpin("b:" + u.key);
+  T.unpickable(u.hit);
+  const z = u.g.position.z, y = u.g.position.y;
+  await move(0.6, (k) => { u.g.position.z = z - 0.22 * k; u.g.position.y = y - 0.06 * k * k; u.fig.userData.tint.setScalar(0.8 * (1 - k)); });
+  u.g.removeFromParent();
+}
+/** A plain fight pays in Buttons: they roll across the table to you. */
+async function rollButtons() {
+  if (G.auto) return;
+  const list = Array.from({ length: 7 }, (_, i) => {
+    const b = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 16), W.plain([0x8a6a3a, 0x5a2a1a, 0xb0a080][i % 3], { roughness: 0.35 }), (i - 3) * 0.035, Y + 0.012, -0.18, false);
+    b.rotation.z = Math.PI / 2;
+    F.group.add(b);
+    return b;
+  });
+  A.play("keys", { gain: 0.25, dur: 0.5 });
+  await move(0.8, (k) => list.forEach((b, i) => { b.position.z = -0.18 + (0.55 + 0.02 * i) * k; b.position.x = (i - 3) * (0.035 + 0.02 * k); b.rotation.x = k * (9 + i); }), (k) => k);
+}
+
 // ---------- the flow ----------
 /** Orders are given and taken back until the bell is rung. Resolves with the bell. */
 function planning() {
@@ -629,9 +837,10 @@ function planning() {
   F.fast = false;
   return new Promise((resolve) => { F.ready = (o) => { if (gen === G.gen) resolve(o); }; });
 }
-/** The bell has been rung: your pieces act in the order you chose, each with its own throw, then theirs. */
+/** The bell has been rung: your pieces act in the order you chose, all with the turn's die, then theirs. */
 async function ring() {
   const r = run(), f = F, gen = G.gen, commit = T.T.ctx.commit, gone = () => gen !== G.gen || F !== f || !r.fight;
+  U.unpin("die");
   if (!r.fight.ringing) {
     A.play("bell1", { gain: 0.5, pos: [0.53, 0.85, 0.09] });
     const bell = T.T.bell;
@@ -642,7 +851,6 @@ async function ring() {
     refresh();
     await beat(0.55);
   }
-  let first = true, away = false;
   for (;;) {
     if (gone()) return;
     if (!r.fight.over && (r.roll?.kind === "fight" || R.nextOrder(r))) {
@@ -650,26 +858,11 @@ async function ring() {
       const roll = r.roll, u = unit(roll.pid);
       F.acting = u;
       A.clack(u.g.position.toArray(), 0.18);
-      await layout(0.32);
+      await layout(0.3);
       refresh();
-      if (roll.die !== null) {
-        T.T.pace = F.fast ? 0.42 : first ? 1 : 0.8;
-        u.fig.userData.glow(0xffa850, 0.35);
-        await T.throwDie(roll.die, { bonus: roll.bonus, short: !first });
-        first = false;
-        away = true;
-        if (gone()) return;
-        const tag = U.el("div", "dietag"), v = U.el("span", "paper dietag__value", roll.value);
-        tag.append(v);
-        if (roll.bonus) tag.append(U.el("span", "paper dietag__bonus", `${roll.die} + ${roll.bonus.value}`));
-        U.pin("die", () => T.T.die.position.clone().setY(T.T.die.position.y + 0.055), tag, { fixed: true });
-        await beat(0.5);
-      }
+      u.fig.userData.glow(0xffa850, 0.35);
       const events = R.applyAction(r);
       commit();
-      if (away) T.dieBack(0.5);
-      away = false;
-      U.unpin("die");
       await play(events);
       F.acting = null;
       if (gone()) return;
@@ -681,7 +874,6 @@ async function ring() {
     }
     break;
   }
-  T.T.pace = 1;
   if (gone() || r.fight.over) return;
   await beat(0.25);
   const events = R.endTurn(r);
@@ -700,7 +892,7 @@ export async function fight({ policy, hud }) {
   const r = run(), act = D.ACTS[r.act];
   if (!F || F.run !== r || F.fight !== r.fight || F.gen !== G.gen) {
     await T.toArena(act.key, 1.3);
-    F = { run: r, fight: r.fight, gen: G.gen, units: new Map(), group: new THREE.Group(), markers: [], threads: [], fast: false };
+    F = { run: r, fight: r.fight, gen: G.gen, units: new Map(), group: new THREE.Group(), markers: [], threads: [], fast: false, hud };
     T.T.field.add(F.group);
     rowPlanes();
     sync();
@@ -710,6 +902,8 @@ export async function fight({ policy, hud }) {
       await layout(0.3);
       A.clack([0, Y, 0], 0.6);
     }
+    if (r.fight.title && r.fight.turn === 1 && !r.fight.shown) U.line(r.fight.title, { cls: "verse", hold: 3 });
+    turnDie();
   }
   T.handle(handlers);
   refresh();
@@ -731,6 +925,8 @@ export async function fight({ policy, hud }) {
   }
   unframe();
   U.thread(null);
+  F.ruleEl?.remove();
+  W.lights.level = 1;
   U.unpin("arc");
   U.unpin("die");
   U.unpinAll("i:");
@@ -740,9 +936,10 @@ export async function fight({ policy, hud }) {
   T.T.bell.userData.brass.emissive.setRGB(0, 0, 0);
   if (!r.fight) return [];
   const won = r.fight.over === "won";
-  if (won) { await beat(0.7); }
+  if (won) { await beat(0.4); if (r.fight.kind === "fight") await rollButtons(); else await beat(0.3); }
   else await wait(1.2);
   U.unpinAll("b:");
+  Blood.release(F.group);
   F = null;
   return R.finishFight(r);
 }
@@ -752,12 +949,13 @@ export function forget() { F = null; }
 function frame() {
   if (!F) return;
   for (const m of F.markers) m.rotation.y = G.time * 2;
+  for (const m of Object.values(F.lit)) m.material.opacity = G.reducedFlicker ? 0.2 : 0.17 + 0.07 * Math.sin(G.time * 2.4);
   if (F.aim && F.lifted) {
     const from = W.project(chest(F.lifted));
     const to = unit(F.over) ? W.project(chest(unit(F.over))) : U.mouse;
     U.thread(from, to);
   } else U.thread(null);
-  const spent = canOrder() && living("you").every((u) => u.swallowed || R.orderOf(run(), u.key) || u.st.held);
+  const spent = canOrder() && living("you").every((u) => u.swallowed || u.captive || R.orderOf(run(), u.key) || u.st.held);
   T.T.bell.userData.brass.emissive.setRGB(1, 0.6, 0.2).multiplyScalar(spent ? 0.07 + 0.05 * Math.sin(G.time * 3) : 0);
 }
 /** For the thumbnail and tests: a piece lifted with its orders, optionally aiming. */

@@ -6,8 +6,8 @@ import * as M from "./minis.js";
 import * as U from "./ui.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
-import * as People from "./people.js";
-import { lightning } from "./screens.js";
+import * as Film from "./film.js";
+import * as Opening from "./opening.js";
 import * as T from "./table.js";
 import * as C from "./choices.js";
 import * as Screens from "./screens.js";
@@ -279,156 +279,20 @@ function toChair(meta) {
 }
 
 // ---------- the opening ----------
-const SIT = { y: 0, back: 0.02 };
-/** One line of the prologue: a click or Space moves on. */
-const say = (l, hold) => U.line(l.text, { who: l.who, cls: l.far ? "far" : "talk", hold });
-
-/** The table, the three of them, one throw, the dark, the lantern, the chair. setTable() lays the board. */
+/** The table, the film of that night, the dark, the lantern, the chair. setTable() lays the board. */
 export async function opening(meta, setTable) {
   if (G.auto) { setTable(); return; }
-  const gen = G.gen, gone = () => gen !== G.gen;
+  const gen = G.gen;
   setOuter(0);
   W.uniforms().black.value = 1;
-  await People.load();
-  if (gone()) return;
-  lampOn(true);
-  P.door.set(1.5);
   P.tall.visible = true;
   T.T.board.visible = T.T.side.visible = false;
-  const die = T.T.die, half = die.size / 2;
-  die.position.set(-0.3, T.TOP + half, 0.12);
-  const group = new THREE.Group();
-  W.scene.add(group);
-  cleanup.push(() => W.scene.remove(group));
-  const slab = M.board("wood", 0.9);
-  slab.position.y = T.BOARD_Y;
-  group.add(slab);
-  const cast = {}, seat = async (name, at) => {
-    const s = W.FRIEND_SEATS[name], p = cast[name] = await People.person(name, "sit", at);
-    p.root.position.set(s.pos[0] - Math.sin(s.turn) * SIT.back, SIT.y, s.pos[2] - Math.cos(s.turn) * SIT.back);
-    p.root.rotation.y = s.turn;
-    group.add(p.root);
-    cleanup.push(() => p.dispose());
-  };
-  await seat("tobias", 2); await seat("ines", 8); await seat("wren", 5);
-  const { ines, wren, tobias } = cast, you = V(0, 1.3, 1.05), middle = V(0, 0.82, 0.05);
-  const headOf = (p) => () => p.bones.Head.getWorldPosition(new THREE.Vector3());
-  ines.look = middle; wren.look = middle; tobias.look = headOf(ines);
-  Object.assign(W.rig, { fov: 52, manual: false, sway: true });
-  W.rig.pos.set(0, 1.34, 1.16);
-  W.rig.look.set(0, 0.98, -0.4);
-  W.lights.cold.intensity = 5;
-  W.lights.hemi.intensity = 0.8;
-  A.scene({ rain: 0.34 });
-  const sky = async () => { while (!gone() && group.parent) { await lightning((k) => { P.window.state.flash = k; W.lights.cold.intensity = 5 + k * 16; }, 0.2); await wait(9 + Math.random() * 10); } };
-  sky();
-  // your eyes follow whoever speaks, slowly
-  const eyes = W.rig.look.clone(), target = eyes.clone(), lens = { fov: 52, to: 52 };
-  const stopEyes = W.onFrame((dt) => {
-    if (gone() || !group.parent) return stopEyes();
-    const k = 1 - Math.exp(-2.1 * dt);
-    eyes.lerp(target, k);
-    lens.fov += (lens.to - lens.fov) * k * 0.7;
-    W.rig.look.copy(eyes);
-    W.rig.fov = lens.fov;
-  });
-  const see = (v, fov = 46) => { target.copy(v); lens.to = fov; };
-  await fade(0, 2.5);
-
-  const spots = { Ines: V(0.62, 1.03, -0.12), Tobias: V(-0.62, 1.05, -0.1), Wren: V(-0.42, 1.0, -0.6) };
-  const three = [ines, wren, tobias], byName = { Ines: ines, Tobias: tobias, Wren: wren };
-  let left = false, away = null;
-  for (const l of D.PROLOGUE) {
-    if (gone()) return;
-    if (l.act === "throw") break;
-    const who = byName[l.who];
-    for (const p of three) { p.calm = p === who ? 1 : 0.35; if (p !== who && !(p === ines && left)) p.look = left && who === ines ? V(-3, 1.3, -0.4) : headOf(who); }
-    if (!l.far) see(spots[l.who]);
-    if (l.act === "reach") {
-      // he picks the die up and shakes it
-      see(V(-0.34, 0.92, 0.0), 42);
-      tobias.look = () => die.getWorldPosition(new THREE.Vector3());
-      tobias.reach = V(die.position.x, T.TOP + 0.075, die.position.z);
-      (async () => {
-        await wait(1.15);
-        tobias.gripTo = 1;
-        A.play("woodhit1", { gain: 0.12, pos: [-0.3, 0.8, 0.1] });
-        const palm = new THREE.Vector3(), up = tobias.reach.clone();
-        const held = W.onFrame((dt) => { if (gone() || tobias.thrown) return held(); die.position.lerp(tobias.palm(palm), Math.min(1, dt * 16)); });
-        await tween(1, (k) => { tobias.reach = V(up.x + 0.06 * k, up.y + 0.17 * k, up.z + 0.04 * k); });
-        const base = tobias.reach.clone();
-        tobias.haste = 14;
-        for (let i = 0; i < 3; i++) A.play("dice" + (1 + (i % 4)), { gain: 0.16, rate: 1.5, delay: i * 0.28, dur: 0.2, pos: [-0.3, 1, 0.1] });
-        await tween(1.1, (k) => { if (!tobias.thrown) { tobias.reach = V(base.x + Math.sin(k * 40) * 0.018, base.y + Math.cos(k * 47) * 0.014, base.z); die.rotation.set(k * 21, k * 17, k * 9); } }, (k) => k);
-      })();
-      await wait(0.4);
-    }
-    if (l.act === "leaves") {
-      // she gets up, comes round behind you and goes out into the hall
-      ines.look = null;
-      ines.calm = 0.8;
-      ines.play("stand", 1.3, 1);
-      const from = ines.root.position.clone(), turn = ines.root.rotation.y;
-      A.play("creak", { gain: 0.2, pos: [1, 0.5, 0] });
-      tween(1.4, (k) => { ines.root.position.set(from.x + 0.02 * k, SIT.y * (1 - k), from.z + 0.1 * k); ines.root.rotation.y = turn + 0.9 * k; });
-      see(V(0.72, 1.32, 0.05), 50);
-      const line = say(l);
-      await wait(1.5);
-      left = true;
-      let n = 0;
-      away = ines.walk([[1.05, 0.55], [1.0, 1.35], [0.45, 1.85], [-0.75, 1.75], [-1.65, 0.75], [-2.35, -0.28], [-3.5, -0.4], [-4.6, -0.35]], { speed: 1.18, onStep: (at) => A.play("step" + (1 + (n++ % 4)), { gain: 0.3, pos: [at.x, 0.1, at.z] }) });
-      wren.look = tobias.look = headOf(ines);
-      await line;
-      await wait(1.1);
-      see(V(-1.5, 1.2, 0.2), 54);
-      await wait(1.4);
-      see(V(-2.4, 1.2, -0.35), 44);
-      await away;
-      ines.root.visible = false;
-    } else await say(l, l.act ? 4.5 : undefined);
-    if (l.act === "handle") {
-      for (const [n, delay] of [["lock", 0], ["metal1", 0.45], ["lock", 0.9]]) A.play(n, { gain: 0.3, pos: [-5, 1, -0.3], low: 900, delay });
-      await wait(1.2);
-    }
-  }
-  if (gone()) return;
-  // the die leaves the hand, the lamp sinks while it is still turning, she is cut off
-  const last = D.PROLOGUE.find((l) => l.act === "throw");
-  see(V(-0.02, 0.84, 0.05), 38);
-  wren.look = tobias.look = () => die.getWorldPosition(new THREE.Vector3());
-  tobias.haste = 9;
-  tobias.reach = V(-0.42, 1.06, 0.16);
-  await wait(0.35);
-  tobias.haste = 16;
-  tobias.reach = V(-0.14, 0.99, 0.09);
-  await wait(0.2);
-  tobias.thrown = true;
-  tobias.gripTo = 0;
-  const fall = T.flight(die, 4, V(0.06, 0, 0.05), { from: die.position.clone(), power: 0.8 });
-  wait(0.5).then(() => { tobias.haste = 3; tobias.reach = null; });
-  await wait(0.5);
-  say(last, 9);
-  await tween(1.8, (k) => { W.lights.level = 1 - k; W.lights.cold.intensity = 5 * (1 - k); W.lights.hemi.intensity = 0.8 - 0.45 * k; });
-  await fall;
-  if (gone()) return;
-  U.layers.lines.textContent = "";
-  W.uniforms().black.value = 1;
-  P.window.state.flash = 0;
-  A.scene({});
-
-  // black: something is dragged along the hall floor, towards you
-  await wait(1.2);
-  for (let i = 0; i < 4; i++) {
-    A.play(i % 2 ? "noise_02" : "noise_01", { gain: 0.25 + i * 0.14, rate: 0.55, low: 700 + i * 300, pos: [-6 + i * 1.6, 0.1, -0.3 + i * 0.2], dur: 1.4 });
-    await wait(1.7);
-  }
-  await wait(1);
-  for (const text of D.AFTER) { if (gone()) return; await U.line(text, { cls: "talk", hold: 2.6 }); await wait(0.6); }
-  if (gone()) return;
-  W.scene.remove(group);
-  for (const p of three) p.dispose();
+  cleanup.push(Film.end);
+  await Opening.play({ P, outer, chairs });
+  if (gen !== G.gen) return;
   setTable();
   T.restDie();
+  T.T.die.visible = true;
   T.T.board.visible = T.T.side.visible = true;
   await darkRoom(meta);
 }
@@ -499,19 +363,6 @@ async function darkRoom(meta) {
 }
 
 // ---------- after a loss ----------
-/** The view sinks to the table's edge, the lamp goes out, a door closes. */
-export async function sink() {
-  if (G.auto) return;
-  A.scene({});
-  U.unpinAll();
-  await W.camTo([0, 0.87, 0.78], [0, 0.82, -0.4], 2.2, 50);
-  await tween(1.4, (k) => (W.lights.level = 1 - k));
-  T.lampOn(false);
-  A.play("doorclose", { gain: 0.45, pos: [-3, 1, -0.3], low: 900 });
-  await fade(1, 0.8);
-  await wait(1.2);
-}
-
 /** The pencil marks on the doorframe, and a notch cut for everything bought. */
 function frameTexture(meta) {
   return canvasTex(256, 1024, (g) => {

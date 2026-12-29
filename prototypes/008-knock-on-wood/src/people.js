@@ -47,10 +47,11 @@ export async function person(name, clip = "sit", at = 0) {
   const fingers = Object.keys(bones).filter((n) => /^RightHand(Index|Middle|Ring|Pinky)\d/.test(n)), reachAt = V(0, 0, 0);
   let known = false;
 
-  p.update = (dt) => {
+  p.update = (dt, snap = false) => {
+    const damp = snap ? () => 1 : (rate, d) => 1 - Math.exp(-rate * d);
     p.energy += (p.calm - p.energy) * damp(2.2, dt);
     mixer.timeScale = p.playing === "walk" ? p.pace || 1 : p.energy;
-    mixer.update(dt);
+    mixer.update(snap ? 0 : dt);
     root.updateWorldMatrix(true, true);
     // the head follows what it is told to look at, the chest a little
     p.lookK += ((p.look ? 1 : 0) - p.lookK) * damp(2.4, dt);
@@ -100,6 +101,23 @@ export async function person(name, clip = "sit", at = 0) {
     const t = G.time * 1.5 + name.length;
     bones.Spine1.quaternion.multiply(q0.setFromAxisAngle(a.set(1, 0, 0), Math.sin(t) * 0.012));
   };
+  /** For a cut: that clip at that moment, and everything already where it is told to be. */
+  p.pose = (clip, at = 0) => {
+    mixer.stopAllAction();
+    const act = acts[clip];
+    act.reset().play();
+    act.time = at;
+    act.setEffectiveWeight(1);
+    p.playing = clip;
+    turned.identity();
+    p.lookK = 0;
+    p.reachK = 0;
+    known = false;
+    p.grip = p.gripTo;
+    p.energy = p.calm;
+    mixer.update(0);
+  };
+  p.snap = () => p.update(0, true);
   /** The palm, in the world. */
   p.palm = (out = V(0, 0, 0)) => { const m = bones.RightHandMiddle1 || arm[2]; m.getWorldPosition(out); arm[2].getWorldPosition(a); return out.lerp(a, 0.25).addScaledVector(b.set(0, -1, 0), 0.028); };
   /** Walks along points [x, z], turning into every bend. Resolves at the end. */

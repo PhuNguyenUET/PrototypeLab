@@ -76,7 +76,7 @@ export function simulate({ sides = 6, half, from, vel, spin, turn, floor, walls 
 }
 
 /** The best of many throws: flat, near `target`, not leaning on a post, neither too short nor too long. */
-export function plan({ sides = 6, half, from, target, floor, walls, posts = [], power = 1, tries = 46 }) {
+export function plan({ sides = 6, half, from, target, floor, walls, posts = [], power = 1, ideal = 1.35, tries = 46 }) {
   let best = null;
   for (let i = 0; i < tries; i++) {
     const aim = V(target.x - from.x, 0, target.z - from.z), far = aim.length();
@@ -89,7 +89,7 @@ export function plan({ sides = 6, half, from, target, floor, walls, posts = [], 
     const s = simulate({ sides, half, from, vel, spin, turn, floor, walls, posts });
     if (!s.calm || s.flat < 0.985) continue;
     const near = posts.reduce((a, o) => Math.max(a, o.r + half * 1.5 - Math.hypot(s.end.x - o.x, s.end.z - o.z)), 0);
-    const score = Math.hypot(s.end.x - target.x, s.end.z - target.z) * 2 + near * 14 + Math.abs(s.length - 1.35) * 0.16 - Math.min(5, s.hits.length) * 0.012;
+    const score = Math.hypot(s.end.x - target.x, s.end.z - target.z) * 2 + near * 14 + Math.abs(s.length - ideal) * 0.16 - Math.min(5, s.hits.length) * 0.012;
     if (!best || score < best.score) best = Object.assign(s, { score });
     if (i > 14 && best.score < 0.09) break;
   }

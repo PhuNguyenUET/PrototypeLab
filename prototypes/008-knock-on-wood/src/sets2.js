@@ -497,6 +497,57 @@ export const MORE = {
     async lay(i) { const g = S().lying[i], q0 = g.quaternion.clone(), a = g.position.clone(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)); await tween(0.8, (k) => { g.position.lerpVectors(a, V(0, 0.026, 0.05), k); g.position.y += 0.06 * Math.sin(k * Math.PI); g.quaternion.copy(q0).slerp(q1, k); }); },
   },
 
+  // ------------------------------------------------ the lectern: a book left open
+  book: {
+    cam: { pos: [0, 1.4, 0.94], look: [0, 0.86, -0.03], fov: 38 }, lamp: 0.22, glow: 1.3, color: 0xffb468, at: [-0.3, 0.3, -0.02], flick: 0.7,
+    build(d) {
+      const s = S();
+      add(Kit.cloth(0.74, 0.46, 0x2c241c), 0, -0.02);
+      // a small stand, tipped towards you, and the open book on it
+      const stand = new THREE.Group();
+      stand.add(mesh(new THREE.BoxGeometry(0.3, 0.008, 0.19), Kit.wood(), 0, -0.006, 0), mesh(new THREE.BoxGeometry(0.3, 0.014, 0.012), Kit.wood(), 0, 0.004, 0.094));
+      const page = (seed) => new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide, map: W.canvasTex(256, 320, (c) => {
+        c.fillStyle = "#cdbb90"; c.fillRect(0, 0, 256, 320);
+        for (let y = 34; y < 296; y += 15) { c.fillStyle = "rgba(46,26,12,.7)"; for (let x = 24; x < 224; ) { const w = 6 + ((x * 13 + y * 7 + seed * 31) % 23); if ((x + y + seed) % 11) c.fillRect(x, y, Math.min(w, 228 - x), 3); x += w + 6; } }
+        c.strokeStyle = "#5a1610"; c.lineWidth = 3; c.beginPath(); c.arc(128, 70 + seed * 40, 26, 0, 7); c.moveTo(128, 30 + seed * 40); c.lineTo(128, 112 + seed * 40); c.stroke();
+      }) });
+      const leaf = (side, seed, y) => {
+        const geo = new THREE.PlaneGeometry(0.135, 0.17, 16, 1).rotateX(-Math.PI / 2).translate(0.0675, 0, 0), p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) p.setY(i, y + 0.016 * Math.sin(Math.min(1, p.getX(i) / 0.135) * Math.PI) ** 0.7);
+        geo.computeVertexNormals();
+        const m = mesh(geo, page(seed), 0, 0, 0, false);
+        m.receiveShadow = true;
+        if (side < 0) m.rotation.z = Math.PI;
+        if (side < 0) { for (let i = 0; i < p.count; i++) p.setY(i, -p.getY(i)); geo.computeVertexNormals(); }
+        return m;
+      };
+      stand.add(leaf(1, 1, 0.004), leaf(-1, 0, 0.004), mesh(new THREE.BoxGeometry(0.286, 0.006, 0.18), plain(0x3b100c, { roughness: 0.6 }), 0, 0.001, 0));
+      s.leaf = leaf(1, 2, 0.008);
+      stand.add(s.leaf);
+      stand.position.set(0, 0.055, -0.06);
+      stand.rotation.x = 0.42;
+      s.g.add(stand, mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), Kit.wood(), 0, 0.025, -0.11));
+      s.g.add(candle("tall", 0.13, -0.3, -0.04), candle("low", 0.09, 0.31, -0.1));
+      // the three pages laid out in front, to be chosen
+      s.pages = d.options.map((id, i) => { const g = Kit.gift("skill"); s.g.add(g); g.position.set((i - (d.options.length - 1) / 2) * 0.17, 0.004, 0.1); return g; });
+      s.pages.forEach((g) => { g.userData.glow = () => {}; });
+    },
+    /** A leaf goes over. */
+    async turn() {
+      const m = S().leaf;
+      A.play("paper3", { gain: 0.3, rate: 0.9 });
+      await tween(0.7, (k) => { m.rotation.z = Math.PI * k; m.position.y = 0.012 * Math.sin(k * Math.PI); });
+      m.rotation.z = 0;
+    },
+    async learn(pid) { await this.turn(); await tremble(man(pid)?.g || S().g, 1, 0.5); },
+    async tear() {
+      const m = S().leaf, a = m.position.clone();
+      A.play("paper3", { gain: 0.5, rate: 0.6 });
+      await tween(0.8, (k) => { m.position.set(a.x + 0.1 * k, a.y + 0.12 * k, a.z + 0.1 * k); m.rotation.y = k * 0.7; });
+      m.visible = false;
+    },
+  },
+
   // ------------------------------------------------ somebody in the chair
   chair: {
     cam: { pos: [0, 1.42, 1.08], look: [0, 1.0, -0.3], fov: 45 }, lamp: 0.16, glow: 1.5, color: 0xffa050, at: [0, 0.34, -0.1], flick: 0.6,

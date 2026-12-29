@@ -4,6 +4,7 @@
 import * as W from "./world.js";
 import * as M from "./minis.js";
 import * as A from "./audio.js";
+import * as Blood from "./blood.js";
 import * as U from "./ui.js";
 import * as T from "./table.js";
 import * as R from "./rules.js";
@@ -74,35 +75,16 @@ export function burst(at, { n = 14, color = 0x3a2a1c, size = 0.005, spread = 0.1
       .then(() => wait(stay)).then(() => d.removeFromParent());
   }
 }
-let splats = null;
-const splatTex = () => (splats ??= [0, 1, 2].map((s) => W.canvasTex(256, 256, (x) => {
-  x.clearRect(0, 0, 256, 256);
-  let q = 91 + s * 37;
-  const r = () => ((q = (q * 16807) % 2147483647) / 2147483647);
-  x.fillStyle = "#fff";
-  x.beginPath();
-  for (let a = 0; a <= 40; a++) { const t = (a / 40) * Math.PI * 2, d = 58 + 13 * Math.sin(t * 3 + s) + 8 * Math.sin(t * 7 + s * 2) + 5 * Math.sin(t * 13); x.lineTo(128 + Math.cos(t) * d, 128 + Math.sin(t) * d); }
-  x.fill();
-  for (let i = 0; i < 26; i++) { const t = r() * 6.3, d = 62 + r() * 56, w = 1.5 + r() * 6 * (1 - (d - 62) / 70); x.beginPath(); x.ellipse(128 + Math.cos(t) * d, 128 + Math.sin(t) * d, w * 1.6, w, t, 0, 7); x.fill(); }
-})));
-/** Blood on something flat. Grows over dur. */
-export function blood(x, z, r = 0.05, { y = 0.0012, dur = 0.8, parent = S?.g, dark: deep = false } = {}) {
-  const tex = splatTex()[Math.floor(Math.random() * 3)];
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: deep ? 0x1c0403 : 0x3d0505, roughness: 0.16, metalness: 0.05, transparent: true, alphaMap: tex, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  m.rotation.set(-Math.PI / 2, 0, rnd(0, 6));
-  m.position.set(x, y + Math.random() * 0.0006, z);
-  m.receiveShadow = true;
-  parent.add(m);
-  tween(dur, (k) => m.scale.setScalar(r * 4.2 * (0.35 + 0.65 * k)), (k) => 1 - (1 - k) ** 3);
-  return m;
+/** Blood on something flat. It runs out over dur; dark: it has been there a while. */
+export function blood(x, z, r = 0.05, { y = 0.0012, dur = 0.8, parent = S?.g, dark: old = false } = {}) {
+  return Blood.pool(parent, x, y, z, r, { dur, old });
 }
 /** Drops falling from a point, n of them, each leaving a spot. */
 export async function drip(at, n = 4, gap = 0.35, floor = 0) {
   for (let i = 0; i < n; i++) {
-    const d = mesh(new THREE.SphereGeometry(0.0032, 8, 6), plain(0x4a0705, { roughness: 0.15 }), at.x, at.y, at.z, false);
-    S.g.add(d);
+    const d = Blood.drop(S.g, at);
     const x = at.x + rnd(-0.006, 0.006), z = at.z + rnd(-0.006, 0.006);
-    tween(0.24, (k) => { d.position.set(x, at.y - (at.y - floor) * k * k, z); d.scale.y = 1 + k; }, (k) => k).then(() => { d.removeFromParent(); if (S) blood(x, z, 0.006 + 0.002 * i, { y: floor + 0.0014, dur: 0.15 }); A.play("tick3", { gain: 0.06, rate: 0.5 }); });
+    tween(0.24, (k) => { d.position.set(x, at.y - (at.y - floor) * k * k, z); d.scale.y = 1 + 0.6 * k; }, (k) => k).then(() => { d.removeFromParent(); if (S) blood(x, z, 0.006 + 0.002 * i, { y: floor + 0.0014, dur: 0.15 }); A.play("tick3", { gain: 0.06, rate: 0.5 }); });
     await wait(gap * rnd(0.7, 1.3));
   }
 }
@@ -339,6 +321,7 @@ export async function close(next = false) {
 }
 function drop() {
   for (const off of S.offs) off();
+  Blood.release(S.g);
   S.g.removeFromParent();
   S = null;
   U.root.classList.remove("ui--stage");

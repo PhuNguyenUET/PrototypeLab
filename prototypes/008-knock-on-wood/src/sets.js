@@ -6,6 +6,7 @@ import * as A from "./audio.js";
 import * as T from "./table.js";
 import * as U from "./ui.js";
 import * as St from "./stage.js";
+import * as Relics from "./relics.js";
 import * as D from "./data.js";
 import { MORE } from "./sets2.js";
 
@@ -395,12 +396,20 @@ export const SETS = {
       await wait(0.8);
     },
     taken(id) {
-      const g = new THREE.Group(), skin = plain(0xb08a70, { roughness: 0.55 }), red = plain(0x5a0b08, { roughness: 0.2 });
-      if (id === "eye") { const e = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 28, 20), new THREE.MeshStandardMaterial({ roughness: 0.12, map: W.canvasTex(256, 128, (x) => { x.fillStyle = "#d9d2c4"; x.fillRect(0, 0, 256, 128); x.strokeStyle = "rgba(140,20,12,.6)"; for (let i = 0; i < 16; i++) { x.lineWidth = 0.6 + Math.random(); x.beginPath(); x.moveTo(Math.random() * 256, 128); x.quadraticCurveTo(Math.random() * 256, 90, Math.random() * 256, 70); x.stroke(); } x.fillStyle = "#3f5a4a"; x.beginPath(); x.arc(64, 50, 17, 0, 7); x.fill(); x.fillStyle = "#050404"; x.beginPath(); x.arc(64, 50, 8, 0, 7); x.fill(); }) })); e.position.y = 0.0125; e.rotation.y = -0.2; e.castShadow = true; g.add(e); }
-      else if (id === "finger") { const f = mesh(new THREE.CapsuleGeometry(0.0055, 0.032, 6, 14), skin, 0, 0.0055, 0); f.rotation.z = Math.PI / 2; g.add(f, mesh(new THREE.SphereGeometry(0.0052, 12, 8), red, -0.018, 0.0055, 0)); }
-      else if (id === "tooth") { g.add(mesh(new THREE.CapsuleGeometry(0.0055, 0.006, 6, 12), plain(0xd8cfb4, { roughness: 0.25 }), 0, 0.0055, 0), mesh(new THREE.ConeGeometry(0.0035, 0.012, 8), red, 0.002, 0.004, 0.011)); }
-      else if (id === "voice") { const j = turned([[0, 0], [0.017, 0], [0.018, 0.03], [0.013, 0.037], [0.013, 0.042]], new THREE.MeshStandardMaterial({ color: 0x9ab0a8, transparent: true, opacity: 0.35, roughness: 0.08, side: THREE.DoubleSide })); g.add(j, mesh(new THREE.CylinderGeometry(0.0135, 0.0135, 0.007, 20), plain(0x5a3a1c), 0, 0.044, 0)); const m = mesh(new THREE.SphereGeometry(0.004, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffb070 }), 0, 0.018, 0, false); g.add(m); S().offs.push(W.onFrame(() => { m.position.set(Math.sin(G.time * 3) * 0.007, 0.018 + Math.sin(G.time * 4.1) * 0.007, Math.cos(G.time * 2.3) * 0.006); })); }
-      else if (id === "shadow") { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.1), new THREE.MeshBasicMaterial({ map: W.canvasTex(64, 128, (x) => { x.filter = "blur(2px)"; x.fillStyle = "#000"; x.beginPath(); x.arc(32, 26, 13, 0, 7); x.fill(); x.beginPath(); x.moveTo(8, 126); x.quadraticCurveTo(12, 42, 32, 42); x.quadraticCurveTo(52, 42, 56, 126); x.fill(); }), transparent: true })); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; g.add(m); }
+      const g = new THREE.Group();
+      if (Relics.has(id)) {
+        // lifelike, and a little larger than life so that it reads across the table
+        const it = Relics.model(id);
+        it.scale.setScalar(id === "voice" ? 1.25 : 1.5);
+        if (id === "tooth") { it.rotation.z = 1.25; it.position.set(0.02, 0.012, 0); }
+        if (id === "eye") it.rotation.set(-0.25, -0.2, 0);
+        if (id === "finger") it.rotation.y = 0.75; // the torn end towards you
+        g.add(it);
+        if (it.userData.update) S().offs.push(W.onFrame(() => it.userData.update(G.time)));
+        blood(it.position.x, 0.004, 0.022, { y: 0.0006, parent: g });
+        return g;
+      }
+      if (id === "shadow") { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.1), new THREE.MeshBasicMaterial({ map: W.canvasTex(64, 128, (x) => { x.filter = "blur(2px)"; x.fillStyle = "#000"; x.beginPath(); x.arc(32, 26, 13, 0, 7); x.fill(); x.beginPath(); x.moveTo(8, 126); x.quadraticCurveTo(12, 42, 32, 42); x.quadraticCurveTo(52, 42, 56, 126); x.fill(); }), transparent: true })); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; g.add(m); }
       else { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.045), new THREE.MeshStandardMaterial({ map: W.canvasTex(140, 90, (x) => { x.fillStyle = "#c9b993"; x.fillRect(0, 0, 140, 90); if (id === "name") { x.fillStyle = "#c9b993"; x.fillRect(0, 0, 140, 90); x.strokeStyle = "#3b0d08"; x.lineWidth = 2; x.beginPath(); x.moveTo(14, 58); x.lineTo(126, 58); x.stroke(); x.lineWidth = 14; x.beginPath(); x.moveTo(20, 44); x.lineTo(118, 40); x.stroke(); } else { x.fillStyle = "#8a7a58"; x.fillRect(6, 6, 128, 78); x.fillStyle = "#e8dcb8"; for (const a of [36, 62, 88, 108]) { x.beginPath(); x.arc(a, 40, 8, 0, 7); x.fill(); x.fillRect(a - 9, 48, 18, 30); } x.fillStyle = "#1a0f0a"; x.fillRect(80, 30, 18, 20); } }), roughness: 0.9 })); p.rotation.x = -Math.PI / 2; p.position.y = 0.0015; g.add(p); }
       return g;
     },

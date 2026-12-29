@@ -40,6 +40,13 @@ export function headInfo(p) {
 }
 export const headName = (id) => (D.ROLES[id] || D.HEADS[id]).name;
 
+/** Does it give HP back? Such a skill is used HEAL_USES times a fight and is never made ready early. */
+export const isHeal = (def) => !!def?.ops.some((o) => o.heal !== undefined || o.drain);
+/** How long a skill rests, in the one place that decides it. cut: turns taken off by the Watch or the Bell. */
+export function cdOf(run, def, cut = 0) {
+  if (isHeal(def)) return Math.max(D.HEAL_CD, def.cd);
+  return Math.max(D.MIN_CD, def.cd - cut - (has(run, "whistle") || relic(run, "whistle") ? 1 : 0) - (relic(run, "finger") ? 1 : 0));
+}
 export function skillDef(id, sharpened) {
   const s = D.SKILLS[id];
   if (!sharpened) return s;
@@ -202,7 +209,7 @@ export function omen(run, id, events) {
 export function losePiece(run, pid, how, events) {
   const p = run.pieces[pid];
   p.status = how === "died" ? "dead" : how === "fed" ? "fed" : "sold";
-  if (how === "died") p.hp = 0;
+  if (how === "died") { p.hp = 0; run.lastDead = pid; } // the loss scene lays this one in the middle
   run.party = run.party.filter((x) => x !== pid);
   run.shelf = run.shelf.filter((x) => x !== pid);
   deed(run, pid, how);

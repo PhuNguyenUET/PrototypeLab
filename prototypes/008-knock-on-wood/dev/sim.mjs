@@ -24,7 +24,7 @@ function playRun(seed, meta, policy, out, heir = "earn") {
   while (guard++ < 6000 && !(run.over && !run.fight)) {
     if (run.fight && !fight) {
       const sumMax = R.party(run).reduce((a, p) => a + p.max, 0);
-      fight = { act: run.act, kind: run.fight.kind, type: run.fight.types[0], turns: 0, max: sumMax,
+      fight = { act: run.act, kind: run.fight.kind, type: run.fight.types[0], id: run.fight.id, turns: 0, max: sumMax,
         start: Object.fromEntries(R.party(run).map((p) => [p.id, p.hp])), lost: 0 };
     }
     if (fight && run.fight) {
@@ -38,7 +38,7 @@ function playRun(seed, meta, policy, out, heir = "earn") {
     if (fight && (!run.fight || run.fight.over)) {
       fight.won = run.fight?.over !== "lost" && !(run.over && !run.over.won);
       fight.lost = Object.entries(fight.start).reduce((a, [id, hp]) => a + Math.max(0, hp - run.pieces[id].hp), 0);
-      out.fights.push([fight.act, fight.kind === "again" ? "fight" : fight.kind, fight.type, fight.turns, fight.lost / fight.max, fight.won ? 1 : 0]);
+      out.fights.push([fight.act, fight.kind === "again" ? "fight" : fight.kind, fight.type, fight.turns, fight.lost / fight.max, fight.won ? 1 : 0, fight.id]);
       if (run.fight) R.finishFight(run);
       fight = null;
     }
@@ -49,11 +49,12 @@ function playRun(seed, meta, policy, out, heir = "earn") {
   if (!run.over) { run.over = { won: false, act: run.act, by: ["stuck"] }; out.stuck++; }
   for (const f of out.fights.slice(mine)) { const a = acts[f[0]] ||= [0, 0]; a[1]++; }
   acts.forEach((a, i) => { if (a && (run.act > i || run.over.won)) out.acts.push([i, a[0], a[1]]); });
+  out.learnt.push([run.over.won ? 3 : run.act, skills.size]);
   return { run, skills: [...skills] };
 }
 
 function work({ policy, from, to, full, heir }) {
-  const out = { fights: [], deaths: [], runs: [], camps: [], acts: [], stuck: 0, stuckAt: {} };
+  const out = { fights: [], deaths: [], runs: [], camps: [], acts: [], learnt: [], stuck: 0, stuckAt: {} };
   for (let c = from; c < to; c++) {
     const meta = R.freshMeta();
     if (full) {
@@ -107,9 +108,9 @@ else {
 
 function report(policies, results, N) {
   const merge = (policy, full, heir = "earn") => {
-    const out = { fights: [], deaths: [], runs: [], camps: [], acts: [], stuck: 0, stuckAt: {} };
+    const out = { fights: [], deaths: [], runs: [], camps: [], acts: [], learnt: [], stuck: 0, stuckAt: {} };
     for (const [j, r] of results) if (j.policy === policy && j.full === full && j.heir === heir) {
-      for (const k of ["fights", "deaths", "runs", "camps", "acts"]) out[k].push(...r[k]);
+      for (const k of ["fights", "deaths", "runs", "camps", "acts", "learnt"]) out[k].push(...r[k]);
       out.stuck += r.stuck;
       for (const k in r.stuckAt) out.stuckAt[k] = (out.stuckAt[k] || 0) + r.stuckAt[k];
     }
@@ -131,19 +132,32 @@ function report(policies, results, N) {
   row("run 1 ends in act 1/2/3/4", (o) => [0, 1, 2, 3].map((a) => Math.round(100 * o.camps.filter((c) => c.act1 === a).length / o.camps.length)).join("/"), "act 1 or early 2");
   console.log(`won with everything bought`.padEnd(34) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + " ".repeat(14 * (policies.length - 3)) + pct(bare.runs.filter((r) => r[0]).length, bare.runs.length).padStart(14) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + "   45-65%");
   row("run 1 ends in act 1", (o) => pct(o.camps.filter((c) => c.act1 === 0).length, o.camps.length), "");
-  for (const a of [0, 1, 2]) row(`act ${a + 1} cleared: landings / fights`, (o) => { const x = o.acts.filter((y) => y[0] === a); return `${avg(x.map((y) => y[1])).toFixed(1)} / ${avg(x.map((y) => y[2])).toFixed(1)}`; }, a ? "" : "fights 7-10 with boss");
-  row("HP lost per plain fight", (o) => (100 * avg(o.fights.filter((f) => f[1] === "fight").map((f) => f[4]))).toFixed(1) + "%", "8-15%");
+  for (const a of [0, 1, 2]) row(`act ${a + 1} cleared: landings / fights`, (o) => { const x = o.acts.filter((y) => y[0] === a); return `${avg(x.map((y) => y[1])).toFixed(1)} / ${avg(x.map((y) => y[2])).toFixed(1)}`; }, a === 2 ? "fights 5-6 with elite and boss" : "");
+  row("HP lost per plain fight", (o) => (100 * avg(o.fights.filter((f) => f[1] === "fight").map((f) => f[4]))).toFixed(1) + "%", "14-24%");
   row("stuck", (o) => o.stuck, "0");
   if (full.stuck || all.some((o) => o.stuck)) console.log("stuck at", JSON.stringify([full.stuckAt, ...all.map((o) => o.stuckAt)]));
 
   const c = all[0];
-  console.log(`\n${policies[0]}: per act   fights  turns plain/elite/boss (3-5 / 5-8 / 8-12)   HP lost/plain   deaths`);
+  console.log(`\n${policies[0]}: per act   fights  turns plain/elite/boss (3-5 / - / -)   HP lost/plain   deaths`);
   for (let a = 0; a < 4; a++) {
     const fs = c.fights.filter((f) => f[0] === a);
     const t = (k) => avg(fs.filter((f) => f[1] === k && f[5]).map((f) => f[3])).toFixed(1);
     console.log(`  act ${a + 1}${String(fs.length).padStart(10)}   ${t("fight")} / ${t("elite")} / ${t("boss")}`.padEnd(64)
       + `${(100 * avg(fs.filter((f) => f[1] === "fight").map((f) => f[4]))).toFixed(1)}%`.padEnd(12) + c.deaths.filter((d) => d[0] === a).length);
   }
+  // skills learnt by the runs that got to the third board, and every encounter on its own
+  const reached = c.learnt.filter((x) => x[0] >= 2);
+  console.log(`skills learnt in a run that reaches act 3: ${avg(reached.map((x) => x[1])).toFixed(1)} (4-6); act 4 fights per clear: ${avg(c.acts.filter((y) => y[0] === 3).map((y) => y[2])).toFixed(1)} (3)`);
+  console.log("encounter  rung  n   HP lost  won   turns");
+  const spread = {};
+  D.ACTS.forEach((act, a) => act.fights.forEach((x, i) => {
+    const fs = c.fights.filter((f) => f[6] === a + ":" + i);
+    if (!fs.length) return;
+    const lost = avg(fs.map((f) => f[4]));
+    (spread[a + " rung " + x.rung] ||= []).push(lost);
+    console.log(`  ${a}:${i}`.padEnd(8) + String(x.rung).padStart(4) + String(fs.length).padStart(6) + (100 * lost).toFixed(0).padStart(6) + "%" + pct(fs.filter((f) => f[5]).length, fs.length).padStart(6) + avg(fs.map((f) => f[3])).toFixed(1).padStart(6) + "  " + x.foes.join("+") + (x.rule ? " [" + x.rule + "]" : ""));
+  }));
+  console.log("spread, hardest/easiest per rung (<=2.5):", Object.entries(spread).map(([k, v]) => `act ${k}: ${(Math.max(...v) / Math.max(0.001, Math.min(...v))).toFixed(1)}`).join(", "));
   const by = {};
   for (const [, k] of c.deaths) by[k] = (by[k] || 0) + 1;
   console.log("runs die to:", Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, n]) => `${k} ${n}`).join(", "));
@@ -163,5 +177,5 @@ function report(policies, results, N) {
 /** For tuning scripts: JSON_OUT=1 prints these. */
 function metrics(results) {
   const pick = (policy, full, k) => results.filter(([j]) => j.policy === policy && j.full === full && j.heir === (full ? "all" : "earn")).flatMap(([, r]) => r[k]);
-  return { camps: pick("careful", false, "camps"), cruel: pick("cruel", false, "camps"), fights: pick("careful", false, "fights"), full: pick("careful", true, "runs").map((r) => [r[0], r[1]]) };
+  return { camps: pick("careful", false, "camps"), cruel: pick("cruel", false, "camps"), fights: pick("careful", false, "fights"), full: pick("careful", true, "runs").map((r) => [r[0], r[1]]), fullFights: pick("careful", true, "fights") };
 }

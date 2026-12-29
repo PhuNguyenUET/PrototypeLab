@@ -1,0 +1,107 @@
+/* The skin: burnt wood, iron, wax and vellum. The pictures are drawn by src/skin.js. */
+.stage { --char: #ecdfc0; }
+
+/* ---------- strips of charred wood ---------- */
+.ui .tagbtn, .title .tagbtn, .ui .order, .settings .lab-btn, .ui .paper.dietag__value, .ui .paper.dietag__bonus {
+  position: relative; background: none; color: var(--char); border: solid transparent; border-width: 0;
+  border-image: var(--skin-wood0) 14 48 fill / 6px 20px; box-shadow: none; border-radius: 0; clip-path: none;
+  text-shadow: 0 -1px 0 #000, 0 1px 1px #000; filter: drop-shadow(0 3px 4px #000c);
+}
+.ui .tagbtn { padding: 0.5em 1.5em 0.55em; min-height: 34px; transition: transform 0.08s, color 0.15s, text-shadow 0.15s; }
+.ui .tagbtn:nth-of-type(4n+2) { border-image-source: var(--skin-wood1); }
+.ui .tagbtn:nth-of-type(4n+3) { border-image-source: var(--skin-wood2); }
+.ui .tagbtn:nth-of-type(4n) { border-image-source: var(--skin-wood3); }
+.ui .tagbtn--big, .title .tagbtn--big { border-image: var(--skin-big) 16 54 fill / 9px 30px; padding: 0.55em 2em; }
+/* the cut glows from below, and blood starts from the nail */
+.ui .tagbtn:hover:not(:disabled):not([aria-disabled]), .title .tagbtn:hover, .settings .lab-btn:hover, .ui .order:hover:not(:disabled), .ui .tagbtn:focus-visible {
+  color: #ffd9a0; transform: translateY(-1px); text-shadow: 0 0 5px #ff6a1a, 0 0 14px #d63c0a, 0 1px 1px #000;
+}
+.ui .tagbtn::after { content: ""; position: absolute; left: 10px; top: 45%; width: 3px; height: 0; border-radius: 0 0 3px 3px; background: linear-gradient(#3a0302, #8c0d08 70%, #b3170d); transition: height 0.9s ease-in; pointer-events: none; }
+.ui .tagbtn:nth-of-type(even)::after { left: auto; right: 10px; }
+.ui .tagbtn:hover:not(:disabled)::after { height: 72%; }
+.ui .tagbtn:active:not(:disabled), .title .tagbtn:active, .settings .lab-btn:active, .ui .order:active:not(:disabled) { transform: translateY(2px) scale(0.98); filter: drop-shadow(0 1px 1px #000) brightness(0.75); }
+.ui .tagbtn:disabled, .ui .tagbtn[aria-disabled="true"], .ui .tagbtn.spot--off { border-image-source: var(--skin-off); color: #ddd6ca; opacity: 1; cursor: default; text-shadow: 0 1px 2px #000; }
+.ui .tagbtn:focus-visible, .title .tagbtn:focus-visible, .settings .lab-btn:focus-visible { outline: 2px solid #ffd58a; outline-offset: 3px; }
+.ui .tagbtn kbd { border-color: #ecdfc066; }
+.ui .push__bar { background: #d63c0a; box-shadow: 0 0 8px #ff6a1a; bottom: 3px; }
+.ui .price { color: #ffb59a; }
+
+/* the title's: planks nailed over an opening, light behind the gaps */
+.title__menu { position: relative; gap: 7px; padding: 10px 14px; isolation: isolate; }
+.title__menu::before { content: ""; position: absolute; inset: 4px 10px; z-index: -1; background: radial-gradient(60% 55% at 45% 50%, #ffb45a, #a8500f66 55%, #2a0e0200 75%); }
+.title .title__menu .tagbtn { border-image: var(--skin-plank0) 16 56 fill / 11px 32px; min-height: 54px; }
+.title .title__menu .tagbtn:nth-child(2) { border-image-source: var(--skin-plank1); transform: rotate(-0.9deg); }
+.title .title__menu .tagbtn:nth-child(3) { border-image-source: var(--skin-plank2); transform: rotate(0.7deg); }
+.title .title__menu .tagbtn:active { transform: translateY(2px); }
+
+/* the orders given, the die's number */
+.ui .order { padding: 2px 16px 2px 18px; margin: 0 0 2px; font-size: 15px; border-image-width: 4px 14px; }
+.ui .order .order__n { background: #8a1a10; box-shadow: inset 0 0 0 1px #e2685033, 0 1px 2px #000; }
+.ui .order:disabled { color: var(--char); }
+.ui .paper.dietag__value { padding: 2px 20px 3px; }
+.ui .paper.dietag__bonus { padding: 1px 14px; border-image-width: 4px 12px; }
+
+/* ---------- discs ---------- */
+.pin .arc .orb, .ui .orb, .ui .cornerbtn, .settings-open {
+  background: var(--skin-disc0) center / cover no-repeat; border: 0; box-shadow: none; color: var(--char); filter: drop-shadow(0 4px 5px #000c); text-shadow: 0 1px 2px #000;
+}
+.pin .arc .orb:nth-child(3n+2) { background-image: var(--skin-disc1); }
+.pin .arc .orb:nth-child(3n) { background-image: var(--skin-disc2); }
+.pin .arc .orb { width: 74px; height: 74px; }
+.pin .arc .orb .ic { color: #efe3c4; filter: drop-shadow(0 1px 0 #000); }
+.pin .arc .orb:hover { color: #ffd9a0; filter: drop-shadow(0 0 9px #ff6a1a); }
+.pin .arc .orb:hover .ic { color: #ffd9a0; }
+.pin .arc .orb:active:not(.orb--off) { translate: 0 2px; filter: brightness(0.75); }
+.pin .arc .orb.orb--on { background-image: var(--skin-wax); color: #fff0d8; }
+.pin .arc .orb.orb--set { box-shadow: 0 0 0 2px #c24a30; border-radius: 50%; }
+.pin .arc .orb.orb--off { filter: saturate(0.2) brightness(0.8); }
+.pin .arc .orb:focus-visible { outline: 3px solid #ffd58a; outline-offset: 1px; }
+.orb__sum small { color: #e3d2a8; }
+.orb--on .orb__sum small { color: #ffeccc; }
+.orb kbd { box-shadow: 0 0 0 1px #8d847a; }
+.ui .orb .drops { background: #e8d8b0; }
+/* resting: sealed with a nail for each turn left */
+.orb__nails { display: flex; gap: 3px; height: 16px; }
+.orb__nails i { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #efe6d6, #857a6e 45%, #2a2420); box-shadow: 1px 2px 1px #000; position: relative; }
+.orb__nails i::after { content: ""; position: absolute; left: 3.5px; top: 8px; width: 2px; height: 7px; background: #857a6e; transform: rotate(-18deg); }
+.ui .cornerbtn, .settings-open { opacity: 1; width: 42px; height: 42px; border-radius: 50%; }
+.ui .cornerbtn:hover, .settings-open:hover { color: #ffd9a0; filter: drop-shadow(0 0 8px #ff6a1a); }
+.ui .cornerbtn:active, .settings-open:active { translate: 0 2px; filter: brightness(0.75); }
+
+/* ---------- vellum ---------- */
+.ui .paper, .title .paper {
+  color: #170b04; background: none; box-shadow: none; clip-path: none; border-radius: 0; text-shadow: none;
+  border: solid transparent; border-width: 0; border-image: var(--skin-vellum0) 36 fill / 14px; filter: drop-shadow(0 4px 7px #000c);
+}
+.ui .paper:nth-of-type(3n+2) { border-image-source: var(--skin-vellum1); }
+.ui .paper:nth-of-type(3n) { border-image-source: var(--skin-vellum2); }
+.ui button.card { padding: 16px 15px 18px; }
+.ui .card__value, .ui .card__why, .ui .card__note .price, .ui .card .price { color: #5c0d06; }
+.ui .card__icon { color: #2a1206; }
+.ui button.card:hover:not(.card--off), .ui button.card:focus-visible { filter: drop-shadow(0 0 3px #ff8a2a) drop-shadow(0 0 14px #c2400c99); }
+.ui button.card:active:not(.card--off) { transform: translateY(-2px) scale(0.98); filter: brightness(0.82); }
+.ui button.card:focus-visible { outline: 3px solid #ffd58a; outline-offset: 2px; }
+.ui .card--off { filter: grayscale(0.85) brightness(0.72) !important; }
+.ui .card--rare::before { content: ""; position: absolute; inset: 9px; border: 2px solid #6d120acc; border-radius: 3px; pointer-events: none; }
+.ui .paper.toast { border-image-width: 9px; padding: 8px 16px; }
+.ui .paper.tip { padding: 13px 18px; }
+.relicpic { width: 1.6em; height: 1.6em; object-fit: contain; vertical-align: -0.45em; }
+.card__icon.relicpic { width: 92px; height: 92px; filter: drop-shadow(0 5px 4px #0008); }
+.thing__icon.relicpic { width: 54px; height: 54px; }
+.heirloom__icon.relicpic { width: 130px; height: 130px; }
+.notch__icon.relicpic { width: 40px; height: 40px; }
+
+/* ---------- settings ---------- */
+.settings { color: var(--char, #ecdfc0); border: 3px solid #3a2c22; border-radius: 4px; box-shadow: inset 0 0 40px #000d, 0 14px 40px #000; }
+.settings { background: linear-gradient(#120b07f2, #1d120bf2), var(--skin-plank1); }
+.settings a, .settings p { color: #ecdfc0; }
+.settings .lab-btn { padding: 0.45em 1.4em; cursor: pointer; }
+
+/* numbers under a piece: backed like its health, so that the carving does not eat them */
+.unit__base { gap: 8px; padding: 0 7px; background: #140b06e6; border: 1px solid #6e5a3e; border-radius: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui .tagbtn, .ui .tagbtn::after, .ui .card { transition: none; }
+  .ui .tagbtn:hover, .title .tagbtn:hover, .ui .order:hover { transform: none; }
+}
+.settings input { accent-color: #c2401a; }

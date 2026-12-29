@@ -16,9 +16,19 @@ for (let seed = 1; seed <= 500; seed++) for (let act = 0; act < 3; act++) {
   if (act) R.layBoard(run, act);
   const nodes = run.nodes, L = nodes.length, at = `seed ${seed} act ${act + 1}`, n = {};
   for (const x of nodes) n[x.kind] = (n[x.kind] || 0) + 1;
-  for (const k in n) if (!["start", "fight", "elite", "boss", "event", "camp", "saw", "mouth", "pedlar", "chair"].includes(k)) wrong(`${at}: kind ${k}`);
-  if (n.fight < (L - 2) * 0.5) wrong(`${at}: only ${n.fight} fights of ${L - 2}`);
-  if ((n.chair || 0) > 1 || n.mouth !== 1 || n.pedlar !== 1 || n.camp !== 2 || !(n.saw >= 1 && n.saw <= 2) || !n.elite) wrong(`${at}: ${JSON.stringify(n)}`);
+  for (const k in n) if (!["start", "fight", "elite", "boss", "event", "camp", "saw", "mouth", "pedlar", "chair", "book"].includes(k)) wrong(`${at}: kind ${k}`);
+  if (nodes.some((x) => !x.kind)) wrong(`${at}: an empty square`);
+  if (n.fight < (L - 2) * D.BOARD.fights - 1) wrong(`${at}: only ${n.fight} fights of ${L - 2}`);
+  if ((n.chair || 0) > 1 || n.mouth !== 1 || n.pedlar !== 1 || n.camp !== 2 || !(n.saw >= 1 && n.saw <= 2) || !n.elite || !n.book) wrong(`${at}: ${JSON.stringify(n)}`);
+  // about twenty squares to the boss, two on each side of a fork, and no way past without a book
+  let way = 0;
+  for (let x = nodes[0]; x.next.length; x = nodes[x.next[0]]) way++;
+  if (way < 15 || way > 24) wrong(`${at}: ${way} squares to the boss`);
+  for (let k = 0; k < 3; k++) for (const lane of ["L", "R"]) if (nodes.filter((x) => x.fork === k && x.lane === lane).length !== 2) wrong(`${at}: fork ${k}${lane}`);
+  const without = [true];
+  for (const x of nodes) if (without[x.id] && x.kind !== "book") for (const m of x.next) without[m] = true;
+  if (without[L - 1]) wrong(`${at}: a way with no book`);
+  for (const x of nodes) if (x.via.length !== x.next.length) wrong(`${at}: via at ${x.id}`);
   const prev = nodes.map(() => []), dist = nodes.map(() => 0);
   for (const x of nodes) for (const m of x.next) { prev[m].push(x.id); dist[m] = dist[x.id] + 1; }
   const quiet = [], loud = [];
@@ -28,15 +38,62 @@ for (let seed = 1; seed <= 500; seed++) for (let act = 0; act < 3; act++) {
     loud[x.id] = fight ? 1 + Math.max(0, ...prev[x.id].map((a) => loud[a])) : 0;
     const campAt = L - 1 - D.CAMP_BEFORE;
     if (quiet[x.id] > 2 && !(x.id >= campAt && x.id <= campAt + 1)) wrong(`${at}: quiet stretch at ${x.id}`);
-    if (loud[x.id] > 3 && x.kind !== "boss") wrong(`${at}: too many fights in a row at ${x.id}`);
+    if (loud[x.id] > D.BOARD.maxFights && x.kind !== "boss" && !(x.id > campAt)) wrong(`${at}: too many fights in a row at ${x.id}`);
   }
   const gates = nodes.filter((x) => x.stop);
-  if (gates.length !== 3 || gates.some((g) => g.lane !== "main" || g.kind !== "fight")) wrong(`${at}: gates ${gates.map((g) => g.id)}`);
+  if (gates.length !== D.BOARD.gates.length || gates.some((g) => g.lane !== "main" || g.kind !== "fight")) wrong(`${at}: gates ${gates.map((g) => g.id)}`);
   if (nodes.some((x) => x.kind === "elite" && dist[x.id] <= dist[gates[0].id])) wrong(`${at}: an elite before the first gate`);
-  if (act === 0 && run.firstRun && D.FIRST_SQUARES.some((k, i) => nodes[i + 1].kind !== k || !!nodes[i + 1].stop !== (i === 5))) wrong(`${at}: first squares`);
+  if (act === 0 && run.firstRun && D.FIRST_SQUARES.some((k, i) => nodes[i + 1].kind !== k || !!nodes[i + 1].stop !== (i === D.FIRST_SQUARES.length - 1))) wrong(`${at}: first squares`);
   tally[act] = (tally[act] || 0) + n.fight / (L - 2) / 500;
 }
 console.log("boards OK; share of fight squares by act:", Object.values(tally).map((x) => (100 * x).toFixed(0) + "%").join(" "));
+{
+  const house = R.newRun(3, R.freshMeta());
+  R.layBoard(house, 3);
+  if (house.nodes.length < 8 || house.nodes.length > 11 || house.nodes.some((x) => !x.kind)) wrong("the last board: " + house.nodes.map((x) => x.kind));
+}
+
+// ---------- the encounters: all there, and none twice in a run or with one tag twice running ----------
+D.ACTS.forEach((act, a) => {
+  if (act.fights.length !== (a < 3 ? 11 : 4)) wrong(`act ${a + 1}: ${act.fights.length} encounters`);
+  for (const x of act.fights) for (const t of [...x.foes, ...(x.waves || []).flat(), ...(x.more || [])]) if (!D.ENEMIES[t]) wrong("no such enemy " + t);
+});
+for (let seed = 1; seed <= 300; seed++) {
+  const run = R.newRun(seed, R.freshMeta());
+  const seenIds = [];
+  for (let act = 0; act < 3; act++) {
+    R.layBoard(run, act);
+    for (let k = 0; k < 4; k++) {
+      const x = R.pickEncounter(run), last = run.lastTag;
+      if (seenIds.includes(x.id)) wrong(`seed ${seed}: ${x.id} twice`);
+      if (x.tag === last) wrong(`seed ${seed}: tag ${x.tag} twice running`);
+      if (x.rung !== Math.min(k + 1, 3)) wrong(`seed ${seed}: rung ${x.rung} as fight ${k + 1}`);
+      seenIds.push(x.id);
+      run.fight = null;
+      R.startFight(run, "fight", null, x);
+    }
+  }
+}
+console.log("encounters OK");
+// every encounter is fought through by the bot, a few times each
+{
+  const rules = new Set();
+  D.ACTS.forEach((act, a) => act.fights.forEach((x, i) => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const meta = R.freshMeta(), run = R.newRun(seed, meta);
+      R.layBoard(run, a);
+      R.startEncounter(run, a, i);
+      rules.add(run.fight.rule);
+      let steps = 0;
+      while (run.fight && !run.fight.over) {
+        for (const e of run.fight.foes) R.intentOf(run, e);
+        if (++steps > 600 || !Bot.step(run, meta, "careful")) wrong(`encounter ${a}:${i} seed ${seed} never ends (turn ${run.fight.turn}: ${run.fight.foes.map((e) => e.type)})`);
+      }
+    }
+  }));
+  for (const k in D.RULE_TEXT) if (!rules.has(k)) wrong("no encounter with the rule " + k);
+}
+console.log("every encounter fought OK");
 
 // ---------- kept between runs ----------
 {
@@ -61,7 +118,9 @@ const SECONDS = Number(process.argv[2] || 60);
 let s = 12345;
 const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647);
 const any = (a) => a[Math.floor(rnd() * a.length)];
-const seen = { skill: new Set(), trait: new Set(), act: new Set(), pending: new Set(), move: new Set(), ending: new Set(), omen: new Set(), relic: new Set(), heirloom: new Set(), bonus: new Set() };
+const seen = { skill: new Set(), trait: new Set(), act: new Set(), pending: new Set(), move: new Set(), ending: new Set(), omen: new Set(), relic: new Set(), heirloom: new Set(), bonus: new Set(), };
+// the turn on which each skill was last used, to see that none is ever ready on the next
+const used = new WeakMap();
 const count = { games: 0, steps: 0, saves: 0, knocks: 0, won: 0, ringingSaves: 0, repeats: 0 };
 let game = 0;
 
@@ -91,6 +150,15 @@ function invariants(run) {
   if (f) for (const e of f.foes) if (!(e.hp > 0 && e.hp <= e.max && e.guard >= 0)) fail("foe hp " + e.type, run);
   if (run.knocks < 0 || run.buttons < 0 || run.omens.blood > D.OMEN_BLOOD) fail("negative", run);
   if (run.roll?.kind === "fight" && !f?.ringing) fail("a die before the bell", run);
+  if (f && !f.over) {
+    if (!used.has(f)) used.set(f, {});
+    const last = used.get(f);
+    for (const [pid, q] of Object.entries(f.pieces)) {
+      for (const k in q.cds) if (q.cds[k] >= D.MIN_CD && !(q.cds[k] < (last[pid + k]?.cd || 0))) last[pid + k] = { turn: f.turn, cd: q.cds[k] };
+      for (const a of R.actionsFor(run, pid)) if (a.ready && last[pid + a.id] && f.turn === last[pid + a.id].turn + 1) fail(`${a.id} is ready the turn after it was used`, run);
+      for (const [k, n] of Object.entries(q.heals || {})) if (n > D.HEAL_USES) fail(`${k} healed ${n} times`, run);
+    }
+  }
   for (const k in run.omens) if (run.omens[k]) seen.omen.add(k);
   for (const k of run.relics) seen.relic.add(k);
   for (const k in run.heirlooms) seen.heirloom.add(k + run.heirlooms[k]);
@@ -108,6 +176,7 @@ function choices(run) {
       if (!run.roll) { add("next", (r) => { if (!R.nextOrder(r)) R.endTurn(r); }); return out; }
       add("apply", (r) => {
         seen.skill.add(r.roll.id);
+        if (r.roll.die !== null && r.roll.die !== r.fight.die) fail("a die that is not the turn's", r);
         if (r.roll.bonus) seen.bonus.add(r.roll.bonus.from + r.roll.bonus.die);
         if (r.roll.rep) count.repeats++;
         R.applyAction(r);
@@ -154,9 +223,9 @@ function choices(run) {
       case "reward":
         p.options.forEach((o, i) => { if (o.kind === "keepsake") add("reward", (r) => R.chooseReward(r, i)); else for (const id of everyone) if (o.kind !== "skill" || R.canLearn(run.pieces[id], o.id)) add("reward", (r) => R.chooseReward(r, i, id, r.pieces[id].learnt.find((s) => !s.extra)?.id)); });
         add("skip", (r) => R.chooseReward(r, -1));
-        if (R.canReroll(run)) add("reroll", (r) => R.rerollReward(r));
         break;
       case "keepsake": p.options.forEach((_, i) => add("keep", (r) => R.chooseKeepsake(r, i))); add("keep", (r) => R.chooseKeepsake(r, -1)); break;
+      case "book": p.options.forEach((o, i) => { for (const id of everyone) if (R.canLearn(run.pieces[id], o)) add("learn", (r) => R.bookLearn(r, i, id, r.pieces[id].learnt.find((s) => !s.extra)?.id)); }); add("tear", (r) => R.bookTear(r)); break;
       case "carve": for (const id of everyone) for (const k in D.CARVE) add("carve", (r) => R.chooseCarve(r, id, k)); break;
       case "sharpen": for (const x of R.sharpenable(run)) add("sharpen", (r) => R.chooseSharpen(r, x.pid, x.id)); if (!R.sharpenable(run).length) fail("nothing to sharpen", run); break;
       case "piece": p.options.forEach((_, i) => { for (const id of everyone) add("piece", (r) => R.takePiece(r, i, id)); }); add("piece", (r) => R.takePiece(r, -1)); break;
@@ -198,6 +267,7 @@ const end = Date.now() + SECONDS * 1000;
 const meta = R.freshMeta();
 const events = Object.keys(D.EVENTS), skills = Object.keys(D.SKILLS).filter((k) => !D.SKILLS[k].own);
 const enemies = Object.keys(D.ENEMIES).filter((k) => !D.ENEMIES[k].minion);
+const encounters = D.ACTS.flatMap((a, i) => a.fights.map((_, j) => [i, j]));
 while (Date.now() < end) {
   game++;
   count.games++;
@@ -218,12 +288,13 @@ while (Date.now() < end) {
     if (tough) for (const id of [...run.party, ...run.shelf]) { const p = run.pieces[id]; if (p.max < 300) p.max += 300; if (p.hp < 100) p.hp = p.max; }
     if (!forced && !run.fight && !run.pending.length && !run.house && step > 3) {
       forced = true;
-      if (game % 2) R.queueEvent(run, [], events[(game >> 1) % events.length]);
+      if (game % 3 === 0) { const [a, i] = encounters[(game / 3) % encounters.length]; R.startEncounter(run, a, i); }
+      else if (game % 2) R.queueEvent(run, [], events[(game >> 1) % events.length]);
       else R.startFight(run, "elite", [enemies[(game / 2) % enemies.length]]);
     }
     if (run.fight) {
       for (const e of run.fight.foes) { const t = D.ENEMIES[e.type]?.trait; if (t) seen.trait.add(t); for (const m of e.plan) seen.move.add(m.k); R.intentOf(run, e); }
-      if (run.fight.turn > 30) for (const e of run.fight.foes) { e.hp = 1; e.guard = 0; }
+      if (run.fight.turn > 30) for (const e of run.fight.foes) { e.hp = 1; e.guard = 0; delete e.flags.sleep; }
       if (run.fight.turn > 60) fail("a fight that does not end", run);
     }
     for (const id of [...run.party, ...run.shelf]) R.describe(run, id);
@@ -266,7 +337,7 @@ const gaps = {
   relics: missing(Object.keys(D.RELICS), seen.relic),
   heirlooms: missing(Object.entries(D.HEIRLOOMS).flatMap(([id, h]) => Array.from({ length: h.levels }, (_, i) => id + (i + 1))), seen.heirloom),
   dice: missing(["milktooth4", "milktooth6", "knuckle4", "knuckle6"], seen.bonus),
-  squares: missing(["fork", "event", "reward", "keepsake", "carve", "sharpen", "piece", "camp", "saw", "mouth", "pedlar", "chair", "house", "final"], seen.pending),
+  squares: missing(["book", "fork", "event", "reward", "keepsake", "carve", "sharpen", "piece", "camp", "saw", "mouth", "pedlar", "chair", "house", "final"], seen.pending),
   moves: missing([...new Set(Object.values(D.ENEMIES).flatMap((e) => e.moves.flat().map((m) => m.k)))], seen.move),
 };
 console.log(`${count.games} games, ${count.steps} choices, ${count.saves} save/load checks (${count.ringingSaves} while ringing), ${count.repeats} repeated orders, ${count.knocks} knocks, ${count.won} finished; endings ${[...seen.ending].sort().join("")}`);
