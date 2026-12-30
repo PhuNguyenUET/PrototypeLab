@@ -99,7 +99,10 @@ async function light(to, dur = 1.6) {
 }
 
 // ---------- A: the box goes into the ground, in the wood behind the lane ----------
-async function buried() {
+/** b.friends: who is there, and who isn't, because of you. */
+const NAME = { tobias: "Tobias", ines: "Ines", wren: "Wren" };
+async function buried({ how = "", friends = [] } = {}) {
+  const cold_ = how === "cold", of = (f) => ["ines", "tobias", "wren"].filter((who) => (friends.find((x) => x.who === who)?.fate || "here") === f), given = cold_ ? of("given") : [], fell = of("fell"), there = ["ines", "wren", "tobias"].filter((n) => !given.includes(n));
   await Promise.all([Forest.load(), People.load()]);
   outdoors(0x262c34, 0.105);
   W.lights.hemi.color.set(0x8fa0b8);
@@ -119,9 +122,10 @@ async function buried() {
   kist.rotation.y = 0.25;
   g.add(wood.group, kist, spade);
   undo.push(W.onFrame(() => wood.tick(G.time)), () => sun.shadow.map?.dispose());
-  // the three of them, looking at the box
-  const chestAt = V(0, -0.1, 0.15);
-  for (const [i, [n, x, z, ry]] of [["ines", -0.98, -0.3, 1.2], ["wren", -0.12, -1.0, 0.1], ["tobias", 1.3, -0.85, -0.95]].entries()) {
+  // the three of them, looking at the box; or those who are left, close together on the far side of it
+  const chestAt = V(0, -0.1, 0.15), them = {};
+  const stands = cold_ ? (there.length > 1 ? [[there[0], -0.42, -1.25, 0.2], [there[1], 0.3, -1.36, -0.12]] : [[there[0], -0.1, -1.4, 0.05]]) : [["ines", -0.98, -0.3, 1.2], ["wren", -0.12, -1.0, 0.1], ["tobias", 1.3, -0.85, -0.95]];
+  for (const [i, [n, x, z, ry]] of stands.entries()) {
     const p = await People.person(n, "stand", i * 0.12); // the still beginning of the clip: arms down
     p.root.position.set(x, wood.height(x, z), z);
     p.root.rotation.y = ry;
@@ -129,6 +133,7 @@ async function buried() {
     p.look = chestAt;
     p.lookK = 1;
     g.add(p.root);
+    them[n] = p;
     undo.push(() => p.dispose());
   }
   // a lantern on the ground, for the digging
@@ -139,18 +144,38 @@ async function buried() {
   rain(g, 900);
   // filmed: cuts, a line under each, no buttons
   const at = (pos, look, fov, to) => () => ({ pos: V(...pos), look: V(...look), fov, to: V(...(to || pos)) });
-  const [door, sleeve, dug, pieces, cold] = D.SLIDES.A.map((l) => ({ text: l.text }));
+  const say = (text) => ({ text }), [door, sleeve, dug, pieces, cold] = D.SLIDES.A.map(say);
   const shot = (id, line, cam, more) => ({ id, line, cam, dur: line ? 3.5 + line.text.length * 0.05 : 6, shake: 0.6, ...more });
-  A.scene({ rain: 0.12, music: "end" }, { up: 5 });
+  A.scene({ rain: 0.12, music: cold_ ? null : "end" }, { up: 5 });
+  const reset = () => (W.uniforms().black.value = 0);
+  // very far down, one knock
+  const under = (line = null) => shot("under", line, at([0.1, 1.62, 2.5], [0, 0.62, -0.1], 50, [0.08, 1.45, 2.2]), { enter: () => { wood.shape(1); kist.visible = false; if (cold_) for (const p of Object.values(them)) p.root.visible = false; A.scene({ rain: 0.04, dull: true, music: null }); }, cues: [[line ? 3.6 : 2.6, () => A.knocks(1, { muffled: true, gain: 0.35 })]] });
+  if (cold_) {
+    const [a, b] = [there[0], there[1] || there[0]], t = D.SLIDES.cold(NAME[a], NAME[b], given.map((n) => NAME[n])).map(say), pa = them[a], pb = them[b];
+    // they look at the box, or at you: you are where the camera is
+    const at_ = (you) => ({ frame: () => { for (const p of Object.values(them)) p.look = you ? W.camera.position : chestAt; } });
+    const face = (p, side, near, fov) => { const x = p.root.position.x, z = p.root.position.z, y = p === them.tobias ? 1.52 : 1.37; return at([x + side, y + 0.05, z + near], [x, y, z], fov, [x + side * 0.9, y + 0.05, z + near * 0.9]); };
+    return Film.play([
+      shot("field", t[0], at([0.1, 1.62, 2.3], [0, 0.95, -0.9], 44, [0.08, 1.6, 2.15]), { ...at_(true), cues: [[0.2, () => A.play("crow", { gain: 0.12 })]] }),
+      shot("behind", t[1], at([0.55, 1.35, 0.6], [-0.08, 1.2, -1.3], 34, [0.5, 1.35, 0.52]), at_(true)),
+      shot("dug", t[2], at([-0.62, 1.3, 1.45], [0.2, -0.22, 0.12], 46, [-0.58, 1.24, 1.38]), at_(false)),
+      shot("pieces", t[3], at([0.1, 0.72, 0.98], [0, -0.36, 0.12], 40, [0.08, 0.62, 0.9]), at_(false)),
+      shot("hand", t[4], face(pb, 0.28, 1.05, 27), at_(true)),
+      shot("game", t[5], at([0.35, 1.52, 1.5], [-0.05, 1.05, -1.2], 40, [0.33, 1.52, 1.55]), at_(true)),
+      shot("killed", t[6], face(pa, -0.16, 0.9, 25), at_(true)),
+      under(t[7]),
+    ], { reset });
+  }
   await Film.play([
     shot("field", door, at([0.1, 1.7, 2.6], [0, 0.72, -0.2], 50, [0.1, 1.68, 2.52]), { cues: [[0.2, () => A.play("birds", { gain: 0.14 })]] }),
     shot("sleeve", sleeve, at([0.35, 1.3, 0.25], [-0.14, 1.08, -1.15], 36, [0.31, 1.3, 0.21])),
     shot("dug", dug, at([-0.62, 1.3, 1.45], [0.2, -0.22, 0.12], 46, [-0.58, 1.24, 1.38])),
     shot("pieces", pieces, at([0.1, 0.72, 0.98], [0, -0.36, 0.12], 40, [0.08, 0.62, 0.9])),
     shot("cold", cold, at([-0.55, 1.36, 0.05], [-0.12, 1.31, -1.15], 26, [-0.52, 1.36, 0])),
-    // the field again, and then, very far down, one knock
-    shot("under", null, at([0.1, 1.62, 2.5], [0, 0.62, -0.1], 50, [0.08, 1.45, 2.2]), { enter: () => { wood.shape(1); kist.visible = false; A.scene({ rain: 0.04, dull: true, music: null }); }, cues: [[2.6, () => A.knocks(1, { muffled: true, gain: 0.35 })]] }),
-  ], { reset: () => (W.uniforms().black.value = 0) });
+    ...(fell.length ? [shot("fell", say(D.FELL(fell.map((n) => NAME[n]))), (() => { const p = them[fell[0]].root.position; return at([p.x * 0.72 + 0.1, 1.34, p.z + 1.25], [p.x, 1.2, p.z], 34, [p.x * 0.72 + 0.09, 1.33, p.z + 1.17]); })())] : []),
+    // the field again
+    under(),
+  ], { reset });
 }
 
 /** A wet grey morning behind an open door: bare trees in the haze, and rain in three depths, too fine to be counted. */
@@ -278,8 +303,8 @@ async function nothingHappened() {
 }
 
 // ---------- D: a poster, and a board in an attic ----------
-async function poster() {
-  const gen = G.gen, P_ = D.POSTER, c = await Prints.poster(["tobias", "ines", "wren", "you"], P_);
+async function poster(nameless) {
+  const gen = G.gen, P_ = { ...D.POSTER, names: D.POSTER.names.map((n, i) => (i === 3 && nameless ? "?, 16" : n)) }, c = await Prints.poster(["tobias", "ines", "wren", "you"], P_);
   if (gen !== G.gen) return;
   c.className = "poster__sheet";
   c.setAttribute("role", "img");
@@ -320,7 +345,7 @@ function small() {
   undo.push(gone);
   return { light() { at = G.time; }, gone() { undo.splice(undo.indexOf(gone), 1); gone(); } };
 }
-async function missing() {
+async function missing({ nameless } = {}) {
   const gen = G.gen, me = small();
   A.scene({ rain: 0.05, dull: true, music: null });
   light(0, 3.5);
@@ -337,7 +362,7 @@ async function missing() {
   A.scene({ rain: 0.3, music: "end" }, { up: 6 });
   await Goods.need(ATTIC);
   await W.loadModels(null, ["vintage_wooden_drawer_01", "vintage_suitcase", "book_encyclopedia_set_01"]);
-  await poster();
+  await poster(nameless);
   outdoors(0x040303, 0.14);
   W.lights.hemi.intensity = 0.5;
   const g = stage();
@@ -374,7 +399,7 @@ async function missing() {
 }
 
 // ---------- E: out by the side door, alone ----------
-async function runAway() {
+async function runAway({ how = "" } = {}) {
   await Promise.all([Forest.load(), People.load(), W.loadModels(null, ["old_bed_frame", "alarm_clock_01", "ClassicNightstand_01", "WoodenChair_01"]), W.texturesReady(["dark_wooden_planks", "worn_plaster_wall", "wood_floor_worn"])]);
   outdoors(0x05070a, 0.13);
   W.lights.hemi.color.set(0x7f93b4);
@@ -403,7 +428,7 @@ async function runAway() {
   for (let i = 0; i < 17; i++) { const b = box(0.2, 1.9 + ((i * 37) % 11) * 0.012, 0.028, planks, -1.68 + i * 0.21, 0.95, ((i * 53) % 7) * 0.0022, 1.3); b.rotation.z = (((i * 29) % 9) - 4) * 0.0022; fence.add(b); }
   const sheets = [];
   for (const [i, n] of ["ines", "tobias", "wren"].entries()) {
-    const c = await Prints.poster([n], { head: D.POSTER.head, foot: D.POSTER.foot, ...D.RUN.posters[n] }), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const c = await Prints.poster([n], { head: D.POSTER.head, foot: D.POSTER.foot, ...D.RUN.posters[n], strange: how === "strange" }), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const geo = new THREE.PlaneGeometry(0.42, 0.56, 24, 30), p = geo.attributes.position;
     for (let k = 0; k < p.count; k++) { const x = p.getX(k) / 0.21, y = p.getY(k) / 0.28; p.setZ(k, 0.004 + 0.003 * Math.sin(x * 4 + y * 3 + i) + 0.028 * Math.max(0, x * (i % 2 ? 1 : -1) * 0.6 - y * 0.6 - 0.55) ** 1.5 * 4); }
     geo.computeVertexNormals();
@@ -447,7 +472,7 @@ async function runAway() {
   const bolt = (t, at) => { const k = t - at; return k < 0 ? 0 : Math.exp(-k * 7) + (k > 0.22 ? 0.9 * Math.exp(-(k - 0.22) * 3.6) : 0); };
   const pillow = (more) => () => ({ pos: V(0.03, 1.02, 1.16), look: V(0.0, 0.98, -1.4), fov: 62, ...more });
   const step = (t, i) => [t, () => A.play("step" + (1 + (i % 4)), { gain: 0.32, rate: 1.2, low: 1800 })];
-  const [ran, monday, some, first, second, long, notAngry, forget] = D.SLIDES.E, len = (l) => 3.2 + l.text.length * 0.052;
+  const own = D.SLIDES[how] || [], [ran, monday, some, first, second, long, notAngry, forget] = D.SLIDES.E.map((l, i) => ({ text: own[i] || l })), len = (l) => 3.2 + l.text.length * 0.052;
   const nights = (where, shown, line, at, extra) => ({ line, dur: len(line) + 0.8, shake: 0.35, cam: pillow(extra), enter() { only(room); chair.visible = !!where; if (where) { chair.position.set(where[0], 0, where[1]); chair.rotation.y = where[2]; } three.forEach((p) => (p.root.visible = shown)); lampNear.intensity = 0; dim.intensity = shown ? 0.5 : 1.3; },
     cues: [[at + 0.5, () => A.play("thunder", { gain: 0.3, rate: 0.8 })]], frame(t) { const k = bolt(t, at); flash.intensity = 34 * k; wall.intensity = shown ? 0.1 + 5 * k : 1.2 * k; } });
   A.scene({ rain: 0.4, music: null }, { up: 0.5 });
@@ -478,18 +503,20 @@ function card(name) {
   });
 }
 
-/** which: "A" | "B" | "C" | "D" | "E". */
-export async function ending(which) {
+/** which: "A" | "B" | "C" | "D" | "E". b: { how, friends, nameless } (core.lastly). */
+export async function ending(which, b = {}) {
   if (G.auto) return;
   const gen = G.gen;
   end();
   U.layers.hud.textContent = "";
   W.uniforms().black.value = 1;
-  await ({ A: buried, B: onlyYou, C: nothingHappened, D: missing, E: runAway })[which]();
+  await ({ A: buried, B: onlyYou, C: nothingHappened, D: missing, E: runAway })[which](b);
   if (gen !== G.gen) return;
   await light(1, 2);
   app.querySelectorAll(".photo").forEach((e) => e.remove());
-  await card(D.ENDINGS[which]);
+  // you gave your name away: that is said last, whatever it was that happened
+  if (b.nameless) { await wait(0.6); await lines([D.NAMELESS[b.how] || D.NAMELESS[which]], 5.5); if (gen !== G.gen) return; }
+  await card(D.ENDINGS[b.how] || D.ENDINGS[which]);
   end();
   T.reset();
   W.uniforms().black.value = 1;

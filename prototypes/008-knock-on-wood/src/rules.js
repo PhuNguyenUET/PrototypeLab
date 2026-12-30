@@ -45,7 +45,7 @@ export function newRun(seed, meta, picks) {
   const perks = { hp: 0, knocks: 0, roll: 0 };
   for (const [id, z] of Object.entries(D.PUZZLES)) if (solved[id]) for (const k in z.reward) perks[k] += z.reward[k];
   const run = {
-    v: D.VERSION, seed: seed >>> 0, rng: seed >>> 0, act: 0, nodes: [], pos: 0, visited: [], trail: [], party: [], shelf: [], pieces: {}, heads: [],
+    v: D.VERSION, first: [...three], named: !!meta.found.card, seed: seed >>> 0, rng: seed >>> 0, act: 0, nodes: [], pos: 0, visited: [], trail: [], party: [], shelf: [], pieces: {}, heads: [],
     relics: [], keepsakes: [], buttons: 20 * (u.pocket || 0), knocks: 0, sanity: D.SANITY.start, usedEvents: [], pending: [], fight: null, house: null,
     roll: null, over: null, up: u, perks, found, puzzles: { ...solved }, firstRun: !meta.runs, about: { ...meta.about }, marked: { ...meta.marked },
     seen: { ...meta.seen?.kinds }, seenKeeps: {}, deeds: {}, fought: [], raised: [], met: [], lastTag: null, plain: 0, lastEvent: null, foesNext: {}, omens: C.freshOmens(), warmed: {},
@@ -299,7 +299,8 @@ export function bookTear(run) {
 
 // ---------------------------------------------------------------- events: a set on the table, worked by hand
 /** Whether this one lets you walk away. */
-const bind = (run, id) => (D.BOUND[id] && rand(run) < D.BOUND[id].p * (run.firstRun ? 0.5 : 1) ? { bound: true } : {});
+// on the back of the board only what your friends left holds on to you: what you give up there, you give up freely
+const bind = (run, id) => (D.BOUND[id] && (run.act !== D.LAST.act || id === "friends") && rand(run) < D.BOUND[id].p * (run.firstRun ? 0.5 : 1) ? { bound: true } : {});
 export function queueEvent(run, events, forced) {
   const all = run.act === D.LAST.act ? D.LAST.events : Object.keys(D.EVENTS).filter((id) => !D.EVENTS[id].last && !Object.values(D.OWN_SQUARE).includes(id));
   let list = all.filter((id) => !run.usedEvents.includes(id));
@@ -307,9 +308,10 @@ export function queueEvent(run, events, forced) {
   if (list.length > 1) list = list.filter((id) => id !== run.lastEvent);
   // whoever has lost one comes to the grave next, whoever has a gap and somebody to fill it to the laid table
   const owed = run.act === D.LAST.act ? null : canReturn(run).some((p) => !p.offered) ? "grave" : run.party.length < D.PARTY_MAX && run.shelf.length && list.includes("dinner") ? "dinner" : null;
-  const id = forced || (owed && owed !== run.lastEvent ? owed : pick(run, list));
+  const id = forced || (run.act === D.LAST.act ? all.find((x) => list.includes(x)) : owed && owed !== run.lastEvent ? owed : pick(run, list));
   run.usedEvents.push(id);
   run.lastEvent = id;
+  if (D.DOORS[id] && !run.seen["door-" + id]) { run.seen["door-" + id] = true; events?.push({ t: "verse", kind: id, text: D.DOORS[id] }); }
   push(run, { type: "event", id, ...eventState(run, id), ...bind(run, id) });
   events?.push({ t: "event", id });
 }
@@ -384,7 +386,7 @@ const ACTS_OF = {
   boxes(run, p, e, add) { for (const id of ["small", "middle", "large"]) add(id, e[id].label, fillIn(e[id].note, D.DARES[id])); },
   camera(run, p, e, add) {
     add("all", e.all.label, fillIn(e.all.note, e.all), undefined, run.foesNext.held && "done");
-    add("develop", e.develop.label, fillIn(e.develop.note, e.develop), undefined, relic(run, "finger") && "knocks");
+    add("develop", e.develop.label, fillIn(e.develop.note, e.develop));
   },
   friends(run, p, e, add) { for (const id of ["tobias", "ines", "wren"]) add(id, e[id].label, fillIn(e[id].note, e[id])); },
   tv(run, p, e, add) {
@@ -500,6 +502,10 @@ const DO = {
       C.addSanity(run, D.SANITY.self);
       C.omen(run, "blood", events);
       say(events, e.take.say);
+      say(events, D.SELF_HINT[p.tools[act.i]]);
+      // and what it adds up to
+      const n = C.selfGiven(run), was = n - (p.tools[act.i] === "name" ? 2 : 1), less = D.SELF_LESS.findLast(([k]) => was < k && n >= k);
+      if (less) say(events, less[1]);
       return true;
     },
     cut(run, p, e, act, events) {
@@ -804,7 +810,16 @@ export function finishFight(run) {
       return events;
     }
     if (run.act >= 3) {
-      if (run.act === D.LAST.act) { push(run, { type: "final" }); return events; }
+      if (run.act === D.LAST.act) {
+        C.mark(run, "boss4");
+        if (run.named) { push(run, { type: "final" }); return events; }
+        // nobody called her by her name: she sits down again
+        C.mark(run, "wins");
+        say(events, D.FINAL.unnamed);
+        run.over = { won: true, shut: true, her: true, ending: null, act: run.act };
+        events.push({ t: "over", won: true, shut: true });
+        return events;
+      }
       // the front door is still nailed up: he has fallen, and there is nowhere to go
       C.mark(run, "wins");
       run.over = { won: true, shut: true, ending: null, act: run.act, short: !run.nails, line: run.nails ? D.NIGHT.shut[2] : D.NIGHT.short };
@@ -1021,7 +1036,7 @@ export const price = (run, item) => Math.round(D.PEDLAR[item] * (has(run, "bill"
 function pedlarStock(run) {
   const oil = rand(run) < 0.5;
   const left = Object.keys(D.HEADS).filter((h) => !run.heads.includes(h) && !Object.values(run.pieces).some((p) => p.head === h));
-  return { type: "pedlar", shut: relic(run, "shadow"), skills: skillOptions(run, D.PEDLAR.stock.skills), keepsakes: C.keepsakeOptions(run, D.PEDLAR.stock.relics), head: left.length ? pick(run, left) : null, oil, knock: !oil };
+  return { type: "pedlar", skills: skillOptions(run, D.PEDLAR.stock.skills), keepsakes: C.keepsakeOptions(run, D.PEDLAR.stock.relics), head: left.length ? pick(run, left) : null, oil, knock: !oil };
 }
 export function pedlarPrice(run, item, i = 0) {
   const p = top(run, "pedlar");
@@ -1032,7 +1047,7 @@ export function pedlarPrice(run, item, i = 0) {
 /** item: "skill" (i, pid, forget) | "keepsake" (i) | "head" | "oil" | "knock" */
 export function pedlarBuy(run, item, i = 0, pid, forget) {
   const events = [], p = top(run, "pedlar");
-  if (!p || p.shut) return events;
+  if (!p) return events;
   const cost = pedlarPrice(run, item, i);
   if (run.buttons < cost) return events;
   if (item === "skill") {
@@ -1053,7 +1068,7 @@ export function pedlarBuy(run, item, i = 0, pid, forget) {
     for (const id of [...run.party, ...run.shelf]) C.healPiece(run, id, 10, events);
     p.oil = false;
   } else if (item === "knock") {
-    if (!p.knock || relic(run, "finger")) return events;
+    if (!p.knock) return events;
     C.addKnocks(run, 1, events);
     p.knock = false;
   } else return events;
@@ -1062,7 +1077,7 @@ export function pedlarBuy(run, item, i = 0, pid, forget) {
 }
 export function pedlarSell(run, pid) {
   const events = [], p = top(run, "pedlar");
-  if (!p || p.shut || !(run.party.includes(pid) || run.shelf.includes(pid)) || run.party.length + run.shelf.length < 2) return events;
+  if (!p || !(run.party.includes(pid) || run.shelf.includes(pid)) || run.party.length + run.shelf.length < 2) return events;
   C.losePiece(run, pid, "sold", events);
   C.standIn(run, events);
   C.addButtons(run, D.PEDLAR.sell, events);
@@ -1075,7 +1090,6 @@ export function pedlarLeave(run) { const p = top(run, "pedlar"); if (p) done(run
 export function canStake(run, i) {
   const s = D.CHAIR.stakes[i];
   if (!s || (s.needs && run.buttons < s.needs)) return false;
-  if (!s.none && relic(run, "voice")) return false;
   if (i === 2 && run.party.length + run.shelf.length < 2) return false;
   return true;
 }
@@ -1146,24 +1160,22 @@ export function leaveHouse(run) {
 }
 
 // ---------------------------------------------------------------- the last choice
+/** The door is open. Who can be taken along: everybody of the three you sat down with that you didn't give away yourself. */
 export function finalOptions(run) {
-  const starters = D.STARTERS.filter((id) => ["party", "shelf"].includes(run.pieces[id]?.status));
-  if (run.sanity < D.SANITY.lowEnding || (relic(run, "name") && run.sanity < 55)) return [{ id: "low", label: D.FINAL.go.label, note: "" }];
-  const out = [];
-  if (starters.length === D.STARTERS.length && !relic(run, "day")) out.push({ id: "all", ...D.FINAL.all });
-  out.push({ id: "go", ...D.FINAL.go });
-  if (starters.length) out.push({ id: "leave", ...D.FINAL.leave });
-  return out;
+  if (run.peace) return [{ id: "forget", ...D.FINAL.forget }];
+  if (relic(run, "day")) return [{ id: "strange", ...D.FINAL.strange }];
+  const who = C.friends(run), here = who.filter((x) => x.fate !== "given");
+  if (!here.length) return [{ id: "go", ...D.FINAL.go }];
+  return [{ id: "all", ...D.FINAL.all, ...(here.length < who.length && { note: D.FINAL.some }) }, { id: "leave", ...D.FINAL.leave }];
 }
 export function finalChoice(run, id) {
   const events = [], p = top(run, "final");
   if (!p || !finalOptions(run).some((o) => o.id === id)) return events;
   done(run, p);
-  const ending = { all: "A", go: "B", leave: "C", low: "D" }[id];
-  if (ending !== "A") for (const x of C.held(run)) if (C.isStarter(x.id)) C.deed(run, x.id, "left");
-  if (ending === "D") events.push({ t: "say", text: D.FINAL.low });
+  const [ending, how] = { all: ["A", C.friends(run).some((x) => x.fate === "given") ? "cold" : ""], go: ["B", ""], forget: ["C", ""], leave: ["E", "left"], strange: ["E", "strange"] }[id];
+  if (ending !== "A") for (const x of C.friends(run)) if (x.fate === "here") C.deed(run, x.pid, "left");
   C.mark(run, "wins");
-  run.over = { won: true, ending, act: run.act };
+  run.over = { won: true, ...C.lastly(run, ending, how) };
   events.push({ t: "over", won: true, ending });
   return events;
 }

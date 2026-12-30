@@ -518,7 +518,6 @@ export const MORE = {
       const s = S();
       for (const o of Object.values(s.goods || {})) o.g.removeFromParent();
       s.goods = {};
-      if (p.shut) return;
       const list = [];
       p.skills.forEach((id, i) => id && list.push(["skill" + i, () => Kit.gift("skill", 0, id)]));
       p.keepsakes.forEach((id, i) => id && list.push(["keepsake" + i, () => Kit.gift("keepsake", 0, id)]));

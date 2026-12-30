@@ -39,6 +39,14 @@ export const reachable = (meta, id) => { const w = D.LOOT[id].when; return !w ||
 export const complete = (meta) => nailsLeft(meta) === 0 && !!meta.found.tile;
 /** What still lies in a place. */
 export const lootIn = (meta, place) => [...Object.keys(D.LOOT).filter((id) => D.LOOT[id].place === place && reachable(meta, id)), ...meta.drift.filter((d) => d.place === place).map((d) => d.id)].filter((id) => !meta.found[id]);
+/** The letters of her name that have been found. */
+export const letters = (meta) => D.HER.filter((_, i) => meta.found[D.HER_LETTERS[i]]);
+/** She has been beaten, and nobody has called her by her name yet: what is said about that. "" if there is nothing to say. */
+export function nameHint(meta) {
+  if (!meta.tally.boss4 || meta.found.card) return "";
+  const n = letters(meta).length;
+  return n >= D.HER.length ? D.NIGHT.spell : n ? D.NIGHT.someLetters(n) : D.NIGHT.noLetters;
+}
 /** Finds something. Returns its entry in D.LOOT, or null if it was found before. */
 export function find(meta, id) {
   const x = D.LOOT[id];
@@ -59,8 +67,10 @@ export function hang(meta, id) {
 }
 /** After a game: at most one new place; if none is due, something small lies in one you know. Returns {place} or {drift}. */
 export function changeHouse(meta) {
-  const due = Object.keys(D.PLACES).find((id) => !meta.rooms.includes(id) && Object.entries(D.PLACES[id].when).some(([k, n]) => meta.tally[k] >= n));
-  if (due) { meta.rooms.push(due); return { place: due }; }
+  const due = Object.keys(D.PLACES).filter((id) => !meta.rooms.includes(id) && Object.entries(D.PLACES[id].when).some(([k, n]) => meta.tally[k] >= n));
+  // once she has been beaten her name can be looked for: the attic comes first, and with it whatever else is still shut
+  if (due.includes("attic")) { meta.rooms.push(...due); return { place: "attic" }; }
+  if (due[0]) { meta.rooms.push(due[0]); return { place: due[0] }; }
   const next = Object.keys(D.LOOT).find((id) => D.LOOT[id].drift && !meta.found[id] && !meta.drift.some((d) => d.id === id));
   const rooms = meta.rooms.filter((id) => placeOpen(meta, id));
   if (!next || !rooms.length) return {};

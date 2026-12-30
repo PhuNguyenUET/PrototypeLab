@@ -10,11 +10,12 @@ import * as Goods from "./goods.js";
 import { hall, cabinet } from "./hall.js";
 import { PLACES, ready as carved } from "./places.js";
 import { UPSTAIRS } from "./upstairs.js";
+import { ATTIC, letterIn } from "./attic.js";
 import { haunt } from "./haunt.js";
 
 const { THREE, G, wait, tween } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const BUILD = { hall, cabinet, ...PLACES, ...UPSTAIRS };
+const BUILD = { hall, cabinet, ...PLACES, ...UPSTAIRS, ...ATTIC };
 let api = null, now = null, ctx = null, before = null, sat = null, offs = [];
 export const state = () => now;
 export const devGo = (id) => go(id, now?.id);
@@ -74,6 +75,7 @@ async function go(id, from = null, { dur = 0.7, quiet = false } = {}) {
   if (gen !== G.gen) return;
   const r = (now = BUILD[id](ctx));
   r.id = id;
+  letterIn(ctx, r);
   W.scene.add(r.group);
   r.group.traverse((o) => { if (o.userData.moon) { r.pane = o.userData; r.pane.moon.intensity = r.pane.level; r.pane.state.flash = 0; } });
   const s = r.start?.(from) || { x: 0, z: 0, yaw: 0 };
@@ -107,8 +109,10 @@ export async function play(meta, told, commit, a) {
     house(dt);
   }));
   const place = meta.between?.changed?.place, home = new Promise((resolve) => (sat = resolve));
-  if (told) await U.line(told, { hold: 3.4 });
-  if (gen !== G.gen) return;
+  for (const l of [told].flat()) {
+    if (l) await U.line(l, { hold: 3.4 });
+    if (gen !== G.gen) return;
+  }
   const news = place ? D.PLACES[place].line : meta.between?.changed?.drift ? D.NIGHT.drift : "";
   if (news) await U.line(news, { hold: 3.4 });
   if (gen !== G.gen) return;
@@ -215,7 +219,7 @@ async function lift(obj, { name, icon, effect, note, text, statue = false, take:
   dim.append(button);
   U.layers.screen.append(dim);
   button.focus({ preventScroll: true });
-  const key = (e) => { if (["e", "E", "Escape"].includes(e.key) && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); done(); } };
+  const key = (e) => { if ((["e", "E", "ê", "Ê", "Escape"].includes(e.key) || e.code === "KeyE") && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); done(); } };
   let turn = 0, tip = 0, k = 0, gone = 0;
   const move = (e) => { turn += e.movementX * 0.006; tip = Math.max(-0.6, Math.min(0.9, tip + e.movementY * 0.004)); };
   if (document.pointerLockElement) document.exitPointerLock();

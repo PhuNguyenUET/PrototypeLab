@@ -9,7 +9,8 @@ returns `[]`, `false` or `null` and changes nothing.
 
 ## Order of business (UI)
 1. `run.fight`: fight view. `run.fight.over` ("won"|"lost") -> `finishFight(run)`.
-2. else `run.over` (`{won, ending?, act, by?, line?}`): `endRun(meta, run)` once.
+   `run.fight.offer`: she waits for an answer. `offers(run)` -> ids (`peace`, `salvation`, `refuse` unless `cannotRefuse(run)`), `answer(run, id)`; nothing else in the fight goes on.
+2. else `run.over` (`{won, ending?, how?, friends?, nameless?, her?, act, by?, line?}`): `endRun(meta, run)` once. `how`: `cold`, `left`, `strange`. `her`: beaten without her place card, no ending.
 3. else `run.pending[0]`: the open choice.
 4. else `run.house`: walking (`takeFind`, `solvePuzzle`, `leaveHouse`).
 5. else `rollBoard(run)` (knock allowed), then `move(run)`.
@@ -64,6 +65,7 @@ Board roll: `{kind:"board", die, value, fixed}`.
 - Heirlooms: `heirlooms(meta|run) -> [{id,level}]`; data `HEIRLOOMS {id:{name,icon,levels,effect:[per level],text}}`,
   `EXTRA_DIE`, `MILESTONES`. `endRun(meta,run)` also returns `heirlooms: [{id,level}]` earned by counting runs (the thimble
   by the fifth run); those earned in play come as `{t:"heirloom",id,level}` from `finishFight`/`finalChoice`.
+- The end: `finalOptions(run)`, `finalChoice(run, id)`; `friends(run) -> [{pid, who, fate: here|fell|given}]`, `selfGiven(run)`, `letters(meta)`, `nameHint(meta)`; `run.named` (the card is found), `run.first` (who you sat down with).
 - `skillOptions(run, n, only?: "one"|"all")` (rare).
 
 ## The events
@@ -88,14 +90,14 @@ An act's sub-choice (reward, sharpen, keepsake, carve, piece) is pushed BEFORE t
 
 ## Events (`{t, ...}`)
 Fight: `turn{n}` `plan{who,icons,text}` `use{who,id,die,n,target,rep?}` `again{who,by}` (who will act twice; by pid or "spareKey")
-`act{who}` `skip{who}` `hit{who,by,n,hp,guard}` `block` `miss{who,by}` `heal{who,n,hp}` `guard{who,n,guard}` `status{who,st,n}`
+`act{who}` `skip{who}` `toll{id,who}` (what a part of you costs, by relic) `hit{who,by,n,hp,guard}` `block` `miss{who,by}` `heal{who,n,hp}` `guard{who,n,guard}` `status{who,st,n}`
 `row{who,row}` `call{who,type,row,hp}` `die{who}` `wake{who}` `swallow{who,by}` `release{who}` `won`. A lost fight ends with `over{won:false}`.
-Board and choices: `move{who:"statue",from,to}` `land{node,kind}` `verse{kind,text}` `event{id}` `say{text}` `dice{mine,theirs}`
+Board and choices: `move{who:"statue",from,to}` `land{node,kind}` `verse{kind,text}` (kind: the square's, or the event's behind a door) `event{id}` `say{text}` `dice{mine,theirs}`
 `omen{id: blood|red|soil|doll|tv}` `bundle{i,got}` `taken{who}` (then `lose`) `heirloom{id,level}`
 `join{who,where}` `lose{who,how}` `die{who}` `carve{who,stat,n}` `max{who,n,hp,max}` `saw{who,head,from,hp,max}`
 `skill{who,id}` `sharpen{who,id}` `keepsake{id}` `relic{id}` `head{id}` `buttons{n,total}` `knocks{n,total}` `puzzle{id,text}` `page{i,text}` `board{act}` `over{won,ending?}`.
 Removed: `nailed`. Sanity never appears in events.
 
 ## Other changes the view will meet
-`D.EVENTS` is new; `D.BLANK`, `D.TRAPS`, `D.HAND_TEXT`, `D.SHARES` are gone (`D.BOARD` instead). The relic `voice` now means
-nobody will play dice with you (`canStake` false except "Not now"). Keepsake `hinge`: a Held piece may still change row.
+`D.EVENTS` is new; `D.BLANK`, `D.TRAPS`, `D.HAND_TEXT`, `D.SHARES` are gone (`D.BOARD` instead). What was cut from you costs something by chance (`D.TOLL`):
+`ringBell` may drop one order (voice), `run.roll.slip` is a die that slipped (finger). Keepsake `hinge`: a Held piece may still change row.

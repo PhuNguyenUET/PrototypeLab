@@ -230,6 +230,34 @@ const MADE = {
   tape: () => { const g = new THREE.Group(), shell = gloss(0x191a1c, { roughness: 0.4 }), label = drawn("tapelabel", 512, 256, (x) => { x.fillStyle = "#cbbb95"; x.fillRect(0, 0, 512, 256); x.fillStyle = "#7a2a20"; x.fillRect(0, 200, 512, 56); x.strokeStyle = "rgba(40,30,20,.4)"; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(24, 48 + i * 30); x.lineTo(488, 48 + i * 30); x.stroke(); } x.fillStyle = "#1c2440"; x.font = "italic 42px 'IM Fell', Georgia, serif"; x.fillText("us, friday", 34, 44); x.fillStyle = "#141210"; x.beginPath(); x.roundRect(120, 112, 272, 74, 20); x.fill(); }, { roughness: 0.8 });
     put(g, rbox(0.1, 0.0105, 0.063, 0.0022, 6), shell, 0, 0.0055, 0); put(g, rbox(0.07, 0.0128, 0.013, 0.002, 5), shell, 0, 0.0064, 0.026); put(g, new THREE.PlaneGeometry(0.088, 0.042).rotateX(-Math.PI / 2), label, 0, 0.0109, -0.006).castShadow = false; for (const s of [-1, 1]) { put(g, new THREE.TorusGeometry(0.0052, 0.0011, 14, 50).rotateX(Math.PI / 2), gloss(0xd0cabb), s * 0.0205, 0.0113, -0.0045); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; put(g, rbox(0.0018, 0.001, 0.0012, 0.0003, 2), gloss(0xd0cabb), s * 0.0205 + Math.cos(a) * 0.0042, 0.0113, -0.0045 + Math.sin(a) * 0.0042, 0, -a, 0); } } return g; },
 };
+/** An alphabet block: its letter on five sides, burnt in and painted; pale wood, and corners that have been bitten. */
+function block(l) {
+  const g = new THREE.Group(), S = 0.055, edge = { A: "#7a231c", G: "#2f4a3c", N: "#34425e", E: "#8a5a1e", S: "#4f2b52" }[l];
+  const face = drawn("block" + l, 256, 256, (x) => {
+    x.fillStyle = "#b8946a"; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 240; i++) { x.strokeStyle = `rgba(${i % 2 ? "88,54,26" : "236,208,160"},${0.05 + Math.random() * 0.1})`; x.lineWidth = 1 + Math.random() * 2; const y = Math.random() * 256; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(90, y + 5, 160, y - 5, 256, y + 2); x.stroke(); }
+    x.strokeStyle = edge; x.lineWidth = 10; x.strokeRect(19, 19, 218, 218); x.lineWidth = 3; x.strokeRect(33, 33, 190, 190);
+    x.font = "bold 176px 'IM Fell', Georgia, serif"; x.textAlign = "center"; x.fillStyle = "rgba(24,12,6,.8)"; x.fillText(l, 130, 190); x.fillStyle = edge; x.fillText(l, 128, 187);
+    for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(${i % 3 ? "184,148,106" : "40,24,12"},${Math.random() * 0.5})`; x.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+  }, { roughness: 0.7 });
+  put(g, wrap(rbox(S, S, S, 0.0045, 6), 6), wood(0xb08a5e), 0, S / 2, 0);
+  const side = () => new THREE.PlaneGeometry(S * 0.88, S * 0.88), h = S / 2 + 0.0002;
+  put(g, side().rotateX(-Math.PI / 2), face, 0, S + 0.0002, 0).castShadow = false;
+  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; put(g, side().rotateY(a), face, Math.sin(a) * h, S / 2, Math.cos(a) * h).castShadow = false; }
+  return g;
+}
+for (const l of D.HER) MADE["letter" + l] = () => block(l);
+/** Her place card: folded once, so that it stands. */
+MADE.card = () => {
+  const g = new THREE.Group(), draw = (name) => (x) => {
+    x.fillStyle = "#d9ccaa"; x.fillRect(0, 0, 512, 300);
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(110,80,40,${Math.random() * 0.08})`; x.beginPath(); x.ellipse(Math.random() * 512, Math.random() * 300, Math.random() * 60, Math.random() * 40, 0, 0, 7); x.fill(); }
+    x.strokeStyle = "#6d1f1a"; x.lineWidth = 4; x.strokeRect(22, 22, 468, 256); x.lineWidth = 1.5; x.strokeRect(32, 32, 448, 236);
+    if (name) { x.fillStyle = "#24140c"; x.textAlign = "center"; x.font = "italic 128px 'IM Fell', Georgia, serif"; x.fillText("Agnes", 256, 188); }
+  };
+  for (const [k, name] of [[0, true], [1, false]]) { const p = put(g, new THREE.PlaneGeometry(0.12, 0.07, 12, 8), drawn("placecard" + k, 512, 300, draw(name), { roughness: 0.95 }), 0, 0.0325, k ? -0.013 : 0.013); p.rotation.set(k ? 0.36 : -0.36, k ? Math.PI : 0, 0, "YXZ"); if (k) p.rotation.x = -0.36; }
+  return g;
+};
 /** Tobias's jacket: the arms hang, as they do on a hook. */
 function jacket(h = 0.78) {
   const g = good("jacket", { w: 1.28, mat: (m) => { m.color.setScalar(3.4); m.emissive.set(0x0b0a0a); } }), v = V(0, 0, 0);
@@ -281,9 +309,10 @@ export function find(id, h = 0.34) {
 export const longNail = () => { const g = new THREE.Group(), n = nail(0.4); n.scale.setScalar(3.4); g.add(n); return g; };
 /** What the finds and places ask for from assets/house. */
 export const NEED = {
+  attic: ["rocker", "mannequin", "wheelchair", "birdcage", "crib"],
   hall: ["doorout", "knocker", "jacket", "umbrella", "pliers", "jewel", "candelabra"], dining: ["chandelier", "dtable", "holders", "teaset", "candelabra2"], nursery: ["crib", "rigg", "rocker", "train"],
   cellar: ["diver", "barrel", "bucket", "stool"], garden: ["trunk", "quiver", "fern", "pot", "plant", "gate", "birdcage", "ladder", "wheelchair", "stool"], study: ["armchair", "stool", "teaset"], bedroom: ["candelabra"], workshop: ["workbench", "vice", "plane", "chisels", "mannequin", "stool"],
 };
 /** Models of the parlour's kind (assets/models) that only one room asks for. */
-export const MODELS = { study: ["vintage_wooden_drawer_01", "book_encyclopedia_set_01"], bedroom: ["vintage_suitcase", "book_encyclopedia_set_01"] };
+export const MODELS = { study: ["vintage_wooden_drawer_01", "book_encyclopedia_set_01"], bedroom: ["vintage_suitcase", "book_encyclopedia_set_01"], attic: ["vintage_suitcase"] };
 export const MINIS = ["teddy", "woodpecker", "tongs"];

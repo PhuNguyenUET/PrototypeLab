@@ -226,7 +226,7 @@ async function play() {
       Unease.scene("fight" + run.act + ":" + run.stats.fights);
       hud();
       if (run.fight.kind !== "boss") W.loadModels(null, [run.fight.kind === "elite" ? "treasure_chest" : "wooden_crate_01"]).catch(() => {}); // there may be one afterwards
-      const events = await F.fight({ policy: G.autoPolicy || "careful", hud });
+      const events = await F.fight({ policy: G.autoPolicy || "careful", hud, offer: C.offer });
       if (stale()) return;
       S.commit(meta, run);
       hud();
@@ -389,7 +389,8 @@ async function finish() {
   A.clock.on = false;
   const done = run;
   const changed = R.endRun(meta, done), shut = done.over.won && !done.over.ending;
-  if (done.over.ending) meta.between = { ending: done.over.ending, changed };
+  if (done.over.ending) meta.between = { ending: done.over.ending, how: done.over.how, nameless: done.over.nameless, friends: done.over.friends, changed };
+  else if (done.over.her) meta.between = { her: true, changed };
   else if (shut) meta.between = { shut: true, changed };
   else {
     const line = ["fed", "sold", "left", "head"].includes(meta.greet) && D.GREET[meta.greet] ? D.GREET[meta.greet] : D.DEATHS[(meta.deaths - 1) % D.DEATHS.length];
@@ -407,7 +408,7 @@ async function between() {
   W.uniforms().black.value = 1;
   U.layers.hud.textContent = "";
   if (b.ending) {
-    await Story.ending(b.ending);
+    await Story.ending(b.ending, b);
     if (gen !== G.gen) return;
     // the house has changed all the same: it is waiting for the next time you go on
     delete b.ending;
@@ -422,8 +423,14 @@ async function between() {
     b.line = D.NIGHT.shut[3];
     S.commit(meta, null);
   }
+  if (b.her && !G.auto) { // she has the last word, for now
+    await U.line(D.NIGHT.her[Math.min(1, (meta.tally.boss4 || 1) - 1)], { cls: "talk", hold: 5 });
+    if (gen !== G.gen) return;
+  }
+  // until somebody can say her name, every waking says where to look
+  const about = R.nameHint(meta);
   if (G.auto) Bot.search(meta);
-  else await House.wake(meta, b.line || "", () => S.commit(meta, null));
+  else await House.wake(meta, [b.line, about], () => S.commit(meta, null));
   if (gen !== G.gen) return;
   if (b.ending) { House.discard(); T.reset(); W.uniforms().black.value = 1; return; } // out by the side door
   delete meta.between;
@@ -576,7 +583,11 @@ const dev = {
   relic: (id) => change((r) => R.gainRelic(r, id, [])),
   keepsake: (id) => change((r) => { if (!r.keepsakes.includes(id)) r.keepsakes.push(id); }),
   skill: (id, pid) => change((r) => { const p = r.pieces[pid || r.party[0]]; R.learn(r, p.id, id, p.learnt[0]?.id, []); }),
-  end: (e) => change((r) => { calm(r); r.over = { won: true, ending: e, act: r.act }; }),
+  /** An ending. o: { how, given: ["ines"], fell: [...], nameless } */
+  end: (e, { how = "", given = [], fell = [], nameless = false } = {}) => change((r) => { calm(r); r.over = { won: true, ending: e, how, nameless, act: r.act, friends: Object.values(D.FRIEND).map((who) => ({ who, fate: given.includes(who) ? "given" : fell.includes(who) ? "fell" : "here" })) }; }),
+  /** The back of the board, or at once whoever sits at the end of it. named: her card has been found. */
+  last: ({ boss = false, foe = "host", named = true, relics = [], given = [] } = {}) => change((r) => { calm(r); r.named = named; for (const id of relics) R.gainRelic(r, id, []); for (const id of given) R.losePiece(r, id, "fed", []); r.pending = []; R.layBoard(r, D.LAST.act); if (boss) R.startFight(r, "boss", [foe]); }),
+  final: ({ peace = false, relics = [], given = [] } = {}) => change((r) => { calm(r); if (peace) r.peace = true; for (const id of relics) R.gainRelic(r, id, []); for (const id of given) R.losePiece(r, id, "fed", []); r.pending = [{ type: "final" }]; }),
   opening: () => { stop(); meta = R.freshMeta(); run = null; A.start(); play(); },
   /** A filmed scene from its shot `shot` (from 1); `hold`: its clock stands at that second. */
   strike: (k) => Unease.strike(k),

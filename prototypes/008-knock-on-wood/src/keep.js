@@ -133,6 +133,14 @@ function relics(fresh) {
     }
   });
 }
+/** What was taken from you makes itself felt: it jumps where it lies. */
+export function stir(id) {
+  const t = things.get("r:" + id);
+  if (!t || G.auto) return;
+  const turn = t.g.rotation.y;
+  W.tween(0.7, (k) => { t.g.position.y = T.TOP + 0.045 * Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k); t.g.rotation.y = turn + 0.35 * Math.sin(k * Math.PI * 5) * (1 - k); }, (x) => x);
+  A.play("knock2", { gain: 0.22, low: 600, rate: 0.8, pos: [-0.55, 0.8, 0] });
+}
 /** Everything as the run has it. Drops what is new, unless the run itself is new. */
 export function sync() {
   const r = T.run();

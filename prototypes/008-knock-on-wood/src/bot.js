@@ -205,6 +205,7 @@ function fightStep(run, policy) {
   const f = run.fight;
   if (f.over) { R.finishFight(run); return { type: "finish" }; }
   if (f.turn > 40) { if (globalThis.process?.env.DBG) console.log("stall", f.foes.map((e) => `${e.type} ${e.hp} ${e.st.sharp||0}`).join(), Object.keys(f.pieces).map((id) => `${id} ${run.pieces[id].hp} ${run.pieces[id].head}`).join(), run.relics.join()); run.over = { won: false, act: run.act, by: ["stall"], line: "" }; run.fight = null; return { type: "stuck" }; }
+  if (f.offer) { R.answer(run, R.offers(run).includes("refuse") ? "refuse" : "peace"); return { type: "answer" }; }
   if (f.ringing) {
     if (run.roll) { const id = run.roll.id; R.applyAction(run); return { type: "act", id }; }
     if (R.nextOrder(run)) return { type: "roll" };
@@ -352,14 +353,12 @@ function pendingStep(run, policy) {
       break;
     }
     case "pedlar": {
-      if (!p.shut) {
-        if (cruel && run.shelf.length) R.pedlarSell(run, run.shelf[run.shelf.length - 1]);
-        if (R.carried(run) < R.relicRoom(run)) R.pedlarBuy(run, "keepsake", 0);
-        const i = p.skills.findIndex(Boolean);
-        if (i >= 0 && policy !== "noskills") { const who = learner(run, p.skills[i]); if (who && !R.learnFull(who)) R.pedlarBuy(run, "skill", i, who.id); }
-        if (hpShare(run) < 0.7) R.pedlarBuy(run, "oil");
-        R.pedlarBuy(run, "knock");
-      }
+      if (cruel && run.shelf.length) R.pedlarSell(run, run.shelf[run.shelf.length - 1]);
+      if (R.carried(run) < R.relicRoom(run)) R.pedlarBuy(run, "keepsake", 0);
+      const i = p.skills.findIndex(Boolean);
+      if (i >= 0 && policy !== "noskills") { const who = learner(run, p.skills[i]); if (who && !R.learnFull(who)) R.pedlarBuy(run, "skill", i, who.id); }
+      if (hpShare(run) < 0.7) R.pedlarBuy(run, "oil");
+      R.pedlarBuy(run, "knock");
       R.pedlarLeave(run);
       break;
     }
@@ -389,7 +388,7 @@ function pendingStep(run, policy) {
     case "chair": R.chairPlay(run, cruel && run.shelf.length && R.canStake(run, 2) ? 2 : R.canStake(run, 0) && chance(run, 3) < 0.5 ? 0 : R.chairHolds(run) ? (R.canStake(run, 0) ? 0 : 1) : 3); break;
     case "house": R.enterHouse(run); break;
     case "turn": R.turnBoard(run); break;
-    case "final": { const o = R.finalOptions(run); R.finalChoice(run, (o.find((x) => x.id === "all") || o[0]).id); break; }
+    case "final": { const o = R.finalOptions(run); R.finalChoice(run, o[0].id); break; }
     default: return { type: "stuck" };
   }
   return { type: p.type };

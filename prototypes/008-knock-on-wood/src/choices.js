@@ -23,6 +23,7 @@ const run = () => T.run();
 
 // ---------- telling what happened ----------
 const nameOf = (id) => D.ROLES[id]?.name || "";
+let door = null; // the line about what is behind a door, while it is being read
 export function toast(text, icon, id) {
   if (G.auto) return;
   let list = U.layers.lines.parentElement.querySelector(".toasts");
@@ -39,7 +40,7 @@ export async function announce(events, { won = false } = {}) {
     const who = nameOf(e.who);
     switch (e.t) {
       case "say": await U.line(e.text); break;
-      case "verse": U.line(e.text, { cls: "verse", hold: 4 }); break;
+      case "verse": { const l = U.line(e.text, { cls: "verse", hold: 4 }); if (D.DOORS[e.kind]) door = l; break; }
       case "move": await T.hop(e.from, e.to); break;
       case "heal": if (e.n > 0) toast(`${who} +${e.n}`, "heart"); break;
       case "hit": if (e.n > 0) { toast(`${who} −${e.n}`, "heart"); A.clack(undefined, 0.5); } break;
@@ -243,7 +244,9 @@ async function event(p) {
   const r = run();
   if (G.auto) return bot();
   const info = R.eventInfo(r), fresh = St.on() !== info.id, set = await staged(info.id, info), leave = info.acts.find((a) => a.do === "leave");
-  if (fresh) U.line(info.bound ? `${info.text} ${info.bound}` : info.text, { cls: "verse", hold: info.bound ? 7 : 4.5 });
+  const say = () => U.line(info.bound ? `${info.text} ${info.bound}` : info.text, { cls: "verse", hold: info.bound ? 7 : 4.5 });
+  // after the line about the door, if nothing has been done or said meanwhile
+  if (fresh) { const first = door, gen = G.gen; door = null; if (first) first.then(() => { if (gen === G.gen && St.on() === info.id && !U.layers.lines.querySelector(".print:not(.hint)")) say(); }); else say(); }
   const spots = [];
   info.acts.forEach((a, i) => {
     if (a === leave || (a.off && a.why === D.EVENT_WHY.done)) return;
@@ -384,7 +387,7 @@ async function pedlar(p) {
   const r = run();
   if (G.auto) return bot();
   const fresh = St.on() !== "pedlar", set = await staged("pedlar", p);
-  if (fresh) U.line(p.shut ? D.PEDLAR_TEXT.shut : D.PEDLAR_TEXT.greet, { cls: "verse", hold: 4 });
+  if (fresh) U.line(D.PEDLAR_TEXT.greet, { cls: "verse", hold: 4 });
   const spots = [], pay = {};
   const good = (id, c, item, i = 0) => {
     const g = St.S.goods[id], cost = R.pedlarPrice(r, item, i);
@@ -392,15 +395,13 @@ async function pedlar(p) {
     pay[id] = { item, i };
     spots.push({ id, label: c.name, name: c.name, bare: true, below: true, icon: c.icon, tip: [c.value, c.text].filter((x) => typeof x === "string" && x).join(". "), cost, off: r.buttons < cost, why: r.buttons < cost ? D.EVENT_WHY.buttons : "", at: [g.x, 0.004, g.z + 0.045], r: 0.055, h: 0.07, glow: g.g.userData.glow });
   };
-  if (!p.shut) {
-    p.skills.forEach((id, i) => id && good("skill" + i, skillCard(id), "skill", i));
-    p.keepsakes.forEach((id, i) => { if (id) { const k = D.KEEPSAKES[id]; good("keepsake" + i, { icon: k.icon, pic: id, name: k.name, text: k.effect }, "keepsake", i); } });
-    if (p.head) good("head", headCard(p.head), "head");
-    if (p.oil) good("oil", { icon: "drop", name: "Oil", text: "All pieces heal 10" }, "oil");
-    if (p.knock) good("knock", { icon: "knock", name: "A Knock", text: "One more free knock" }, "knock");
-  }
+  p.skills.forEach((id, i) => id && good("skill" + i, skillCard(id), "skill", i));
+  p.keepsakes.forEach((id, i) => { if (id) { const k = D.KEEPSAKES[id]; good("keepsake" + i, { icon: k.icon, pic: id, name: k.name, text: k.effect }, "keepsake", i); } });
+  if (p.head) good("head", headCard(p.head), "head");
+  if (p.oil) good("oil", { icon: "drop", name: "Oil", text: "All pieces heal 10" }, "oil");
+  if (p.knock) good("knock", { icon: "knock", name: "A Knock", text: "One more free knock" }, "knock");
   const foot = [{ id: LEAVE, label: D.UI.leave, back: true }];
-  if (!p.shut && held().length > 1) foot.unshift({ id: "sell", label: "Sell a piece", tip: `For ${D.PEDLAR.sell} Buttons` });
+  if (held().length > 1) foot.unshift({ id: "sell", label: "Sell a piece", tip: `For ${D.PEDLAR.sell} Buttons` });
   const id = await St.ask({ spots, foot });
   if (id === LEAVE) { await U.line(D.PEDLAR_TEXT.bye, { hold: 1.4 }); return R.pedlarLeave(r); }
   if (id === "sell") {
@@ -434,7 +435,7 @@ async function chair() {
   const holds = R.chairHolds(r);
   U.line(holds ? `${D.CHAIR.text} ${D.BOUND.chair.text}` : D.CHAIR.text, { cls: "verse", hold: holds ? 7 : 4.5 });
   const i = await St.ask({ foot: holds ? [] : [{ id: none, label: D.CHAIR.stakes[none].label, back: true }],
-    spots: D.CHAIR.stakes.slice(0, none).map((s, i) => ({ id: i, label: s.label, tip: s.note, off: !R.canStake(r, i), why: R.canStake(r, i) ? "" : R.relic(r, "voice") ? "You have no voice to call it with." : "Not enough to put down.", at: set.AT[i], r: 0.06, h: 0.08, glow: St.S.stakes[i].userData.glow })) });
+    spots: D.CHAIR.stakes.slice(0, none).map((s, i) => ({ id: i, label: s.label, tip: s.note, off: !R.canStake(r, i), why: R.canStake(r, i) ? "" : "Not enough to put down.", at: set.AT[i], r: 0.06, h: 0.08, glow: St.S.stakes[i].userData.glow })) });
   const events = R.chairPlay(r, i), dice = events.find((e) => e.t === "dice");
   commit();
   if (dice) await set.dice(dice.theirs, dice.mine);
@@ -486,10 +487,24 @@ async function turn() {
   await U.line(D.FINAL.turned);
   return events;
 }
+/** She has been called by her name, and offers you something. Afterwards she gets up, or it is over. Returns the events. */
+export async function offer(r) {
+  if (G.auto) return R.answer(r, R.offers(r).includes("refuse") ? "refuse" : "peace");
+  const gen = G.gen, O = D.OFFER, can = R.offers(r);
+  for (const l of O.say) { await U.line(l, { cls: "talk", hold: 1.8 + l.length * 0.03 }); if (gen !== G.gen) return []; }
+  if (!can.includes("refuse")) { await U.line(O.lost, { hold: 3.6 }); if (gen !== G.gen) return []; }
+  const id = await spread(({ cards, done }) => {
+    for (const k of can) { const o = O[k]; cards.append(card({ icon: o.icon, name: o.label, value: o.value, text: o.note }, () => done(k))); }
+  }, { cls: "spread--offer" });
+  if (gen !== G.gen) return [];
+  A.play("toll", { gain: 0.16 });
+  await U.line(O[id].say, { cls: "talk", hold: 4 });
+  return gen === G.gen ? R.answer(r, id) : [];
+}
 async function final() {
   const r = run(), options = R.finalOptions(r);
   const id = await spread(({ put, cards, done }) => {
-    put("", D.FINAL.text);
+    put("", options[0].text || D.FINAL.text);
     for (const o of options) cards.append(card({ name: o.label, note: o.note, cls: "card--choice" }, () => done(o.id)));
   }, { auto: options[0].id });
   return R.finalChoice(r, id);

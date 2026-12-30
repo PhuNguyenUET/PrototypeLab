@@ -39,7 +39,8 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
 - Losing is a scene: somebody sits down across the table and carves a new piece. Win or lose, you wake by the front door, and **the house has
   changed**: a longer hall, a room on its ceiling, a flooded cellar. What you find there is kept for good: statues, small advantages, keys, clues.
 - No skill tree and no shop between games. Rooms, keys, drawers and puzzles open each other over many games, and only then is there a last
-  board, eight squares long, with somebody else at the end of it. Five endings; one is running away.
+  board, eight squares long, with somebody else at the end of it. Beating her once isn't enough: the house opens its attic, and she only
+  offers you a way out once you know her name. Five endings, two of them in darker versions, depending on what you gave up and whom you take along.
 - Texts change with what you did to the pieces in earlier games. Somebody's shadow sits in the empty chair.
 - A piece of music for each board, boss and kind of room, over rain that never stops. Nobody speaks: a line appears a syllable at a time, and begins with a few low croaks without words.
 - Smoke in the lamplight, the moon on the floors, a light of its own for every board, and somebody walking about upstairs.
@@ -108,7 +109,9 @@ jumps to any board, fight, house visit or ending. `node dev/sim.mjs` runs the ba
   13% health lost in a plain fight, and with everything found it wins 61% of its games.
 - **About half of all orders are still an Attack:** 60% before there were cards from chests, 55% with them, 52% since skills rest one turn less. A piece has no skill ready in 18% of its turns (28% before).
   Shorter rests alone don't change that much, so every statue now has an Attack of its own, with an effect that depends on who acts when and who is hit. Whether that makes fights feel different has to be played.
-- **Fights were slow because of pauses, not animation.** A turn with three orders took 15.9 seconds from the bell to the next turn; it is 10.5 now, with nothing left out.
+- **The walking keys failed next to UniKey.** In Telex it swaps W, A, S, D for ư, ă, á, đ, so presses were lost and a key could stay down for good. Keys are now read by their place.
+- **Fights were slow because of pauses, not animation.** A turn with three orders took 15.9 seconds from the bell to the next turn; at 10.5 the attacks felt rushed when it was
+  played, so most of the pauses are back (about 14 seconds), and a click still speeds it up.
 - Without what the house gives, the same bot has won after 15 runs in only 10% of campaigns.
 - Speed on an Intel Iris Xe laptop at 1280x720: 57 to 60 fps at the title, on a board, in a fight and in the hall.
 

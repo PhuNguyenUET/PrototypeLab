@@ -72,7 +72,7 @@ act 1 or early act 2.
   middle) and the last camp are fixed. Forks have a *hard* side (an elite) and a *kind* side (events, a pedlar, a book). Every route
   passes at least one `book`.
 - Squares show a carved, inlaid picture and never their name. A kind that has never been landed on shows nothing
-  on hover; after that, its one-word name. The first landing on a kind ever shows its `VERSES` line.
+  on hover; after that, its one-word name. The first landing on a kind ever shows its `VERSES` line; behind a door, every event has a line of its own (`DOORS`) that says what can be done there.
 
 | Kind | What happens |
 |---|---|
@@ -194,7 +194,7 @@ small jolt of the view, which follows it for a moment. A six rings the bell by i
 2. Each of your pieces may be **moved between your two rows freely until the bell**, and is given **one order**: Attack, Guard, or a
    skill that is ready. A number on each piece shows its place in the order, a line of moving dots what it goes for: **red** deals damage, **green** heals, **blue** is any other help
    for one of yours, **purple** only leaves something bad on them. The chosen order and whoever it can reach glow in the same colour; once the pointer moves on, the order's button lets clicks through to whoever stands behind it. Orders can be changed or taken back.
-3. The bell, then the throw. **Your pieces act in the order you chose,** without another pause: name and sum in one, a short step, the blow. A turn with three orders takes about 10 seconds with the enemies' answer. A target that has fallen is replaced by the next.
+3. The bell, then the throw. **Your pieces act in the order you chose,** without another pause: name and sum in one, a step, the blow. A turn with three orders takes about 14 seconds with the enemies' answer; a click makes it faster. A target that has fallen is replaced by the next.
    Then enemies act front row first, left to right. Then statuses tick, cooldowns go down by one, Guard goes.
 
 **Every statue has an Attack of its own** (`BASIC`, by head). It never rests, uses the die, and does one small thing besides its damage. Its name and icon stand on the order; relics and
@@ -373,19 +373,24 @@ guard. The extra die is a real one on the table. The balance counts on them: wit
 **The Mouth.** A piece goes in: its own relic, and the others heal `MOUTH_HEAL`. A head goes in: the others get +2 on all
 rolls, that piece is bare. **Yourself:** the tray offers a part of you for a relic.
 
-| Relic | How it is felt |
-|---|---|
-| Your Left Eye | Half the enemy plans, chosen each turn, show only an empty socket icon. The left edge of the view is dark and wet red |
-| Little Finger | A small red print where you last clicked the table |
-| Voice | Nobody plays dice with you |
-| Name | The last scene |
-| Shadow | The lamp throws no shadow on your side; the pedlar is closed |
-| The Day You Met | A random starter; the ending where everyone leaves is closed. Its label loses its name |
+**Every part of you costs something, by chance** (`TOLL`; the card says how often). When it happens the thing stirs on the table and the one it hits says so.
+
+| Given | What you get | What it costs, now and then | Also |
+|---|---|---|---|
+| Your Left Eye | Everything your pieces do +1 | 50% for each enemy, each turn: its plan shows only an empty socket | The left edge of the view is dark and wet red |
+| Little Finger | Skills +2, one turn less rest | 20%, each order: the die slips and shows its lowest | A small red print where you last clicked the table |
+| Voice | First two turns: enemies deal half damage | 20%, each turn, at the bell: one piece doesn't hear its order | |
+| Name | +4 HP for every piece | 25%, each turn: an enemy answers to it, 6 Guard | One more line at the end of every ending |
+| Shadow | Every enemy starts with 4 HP less | 25%, each turn: one piece is Nailed for the turn | The lamp throws no shadow on your side |
+| Tooth | The first to fall in a fight gets up with 1 HP | 35%, each time a piece heals in a fight: nothing | |
+| The Day You Met | One piece, nobody says which: everything +2 | 25%, each turn: one piece forgets its skills for the turn | At the door you don't know that there is anybody to take home |
 
 ## Sanity
 
-A hidden number that changes nothing in play and is never mentioned. The candle on the table is a little shorter. Below
-`SANITY.lowEnding` at the last square, or with the Name given away and below 55, ending D is the only one.
+A hidden number that changes nothing in play and is never mentioned. The candle on the table is a little shorter.
+
+**Too much of yourself.** Each part given away is noticed in one line of its own (`SELF_HINT`), and at 2, 3 and 4 parts the table says what it adds up to (`SELF_LESS`); the Name counts
+twice. With `SELF_LOST` (4) gone, or Sanity below `SANITY.lowEnding`, you can't say no any more: *Refuse* is missing when she makes her offer.
 
 ### How they look
 
@@ -451,7 +456,8 @@ unearned): so at least half of the finds open something, or change a rule, inste
 | The cellar | the second boss, 7 games, and the wet key | Black water to the knee, candles on it, a boat | What lies under the water shows only near the lantern |
 | The garden room | the third boss, 9 games | A glasshouse with dead trees | Statues that stand elsewhere when you look back |
 | The workshop | the first win | Four blocks on four benches. Three have faces | The last nail |
-| Your room | 2 wins | A bed that has been turned down on one side, a cassette, a suitcase | Three signs that come up in the breath on the mirror |
+| Your room | 2 wins, or with the attic | A bed that has been turned down on one side, a cassette, a suitcase | Three signs that come up in the breath on the mirror |
+| The attic | The One Opposite beaten once | A little table laid for four, one small chair pulled out | A box that opens when her name is spelt on it: her place card |
 
 ### The front door
 Four nails hold it. One is pulled for each of the friends' things found and hung on the hooks beside it (a jacket, an umbrella, a
@@ -475,8 +481,19 @@ Winning is not enough, and neither is searching. Everything hangs on something e
 - **The front door:** four nails, one for each friend's belonging hung on its hook, the last drawn with the pliers.
 
 With the door free and the Last Square found, the Carver's board is **turned over**. On the back are the names of everybody who played, crossed out; three aren't yet, and a
-fourth has been started. Eight squares in a line, no fork, and the die only shows one: every square is walked. Two events, a book, the Pedlar, the blade, a fire. At
-the end stands **The One Opposite**, large, from the first moment. It gets up twice. Its eyelids are yours: the room goes away round the table and now and then it is dark for a breath.
+fourth has been started. Eight squares in a line, no fork, and the die only shows one: every square is walked. What the friends left, a book, the Pedlar, the altar, the tray, a fire: here there is always a
+place to give up a piece and one to give up a part of yourself. What was given up on the boards before counts just as much. At
+the end stands **The One Opposite**, large, from the first moment. Its eyelids are yours: the room goes away round the table and now and then it is dark for a breath.
+
+**The first time is not an ending.** She has two phases, and when both are beaten she sits down again: *“Not until you can say who's asking.”* You wake, she has the last word, and one line says
+that she will only talk to somebody who knows her name. The hall has a new door: the attic. Five letter blocks have come up in the nursery, the cellar, the garden room, the workshop
+and your room. In the attic they are laid in the lid of a box; a moth-eaten sampler shows the first and the last. Inside is **her place card**. Until it is found, every waking says how far you are (`nameHint`).
+
+**With the card** you call her by her name when the second phase falls (`fight.offer`, `OFFER`), and she offers three things:
+
+- **Peace:** every piece heals half and gets Sharp 4 for the last phase. She has taken what hurt: if you win, you don't know your friends any more (ending C).
+- **Salvation:** the game is over at once, and you are a piece (ending D).
+- **Refuse:** she gets up. Missing when too much of yourself is gone.
 
 ## What the texts remember
 
@@ -485,7 +502,7 @@ die), and the line under the first shot of the table: there are three pieces on 
 the endings each say one more thing, and none says all of it.
 
 **Somebody sits in the tall chair.** Never seen, only her shadow: on the floor when lightning comes from the window, in the chair behind the menu, across from you in the dice game.
-A girl. In a mirror you see yourself only as a shadow. Stand still for about ten seconds and there is a second one behind you. It flickers for 4 to 6 seconds and goes by itself, or at once if you move; the next time takes longer. Nobody is told. The clock stops, and catches up.
+A girl. In a mirror you see yourself only as a shadow. Stand still for about 30 seconds and there is a second one behind you. It flickers for 4 to 6 seconds and goes by itself, or at once if you move. Nobody is told. The clock stops, and catches up.
 
 ## Rows, reach and what enemies do
 **One rule for both sides: an attack up close (sword) cannot get past a front row; a ranged one (bow) reaches anybody.** A piece with a sword cannot strike from the back
@@ -568,13 +585,18 @@ picked up after 90 seconds in the dark, the lantern ticks louder.
 
 | Ending | When |
 |---|---|
-| A. Buried | The Guard, the Wizard and the Hunter are all still with you (board or shelf), the Day not given away: *Take them with you* |
-| B. Only You | *Go* |
-| C. Nothing Happened | *Leave them where they are*, when any of the three is left |
-| D. Missing | Hidden sanity too low. First what a piece sees: the room from the board, a light a long way up, a hand coming down |
-| E. You Went Home | *Run away* through the side door in the hall, as soon as its key is found. Posters, and the same dream every night. The house can be played again afterwards |
+| A. Buried | *Take them with you*, and none of the three you sat down with was given up. Who fell in a fight comes home limping |
+| A, cold. Buried, and Counted | The same choice when you gave up one or two of them. The others stand apart, look at you and say what you did |
+| B. Only You | You gave up all three: there is nobody left to take |
+| C. Nothing Happened | You took Peace. You don't know whose pieces those were |
+| D. Missing | You took Salvation. What a piece sees: the room from the board, a light a long way up, a hand coming down |
+| E. Run Away | *Run away* through the side door in the hall, as soon as its key is found. Posters, and the same dream every night. The house can be played again afterwards |
+| E, left. Right Back | *Leave them* at the last door |
+| E, strange. Three Strangers | The Day You Met was given away: nobody can be taken, and the door only hints that something is forgotten. The posters are of nobody you know, and the people in the dream are just people |
 
-A to D come after The One Opposite. Beating the Carver before everything is found opens the front door, and behind it is the hall.
+"Given up" is anything you did yourself: blade, Mouth, altar, coat, grave, in any part of the game (`friends(run)`). The three are those you sat down with; if they weren't the Guard, the Wizard and
+the Hunter, they take the free places. Without your Name every ending has one line more (`NAMELESS`). All but E come after The One Opposite and need her place card. Beating the Carver before
+everything is found opens the front door, and behind it is the hall.
 
 ## Look
 
@@ -633,7 +655,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 |---|---|
 | Board | Click the die or Space: roll · K: knock · B, Tab or the case: pieces and what you carry · wheel: lean in and out |
 | Fight | Drag a piece to a row, or click it (it lifts) and click a row · click it for its actions · click a target · 1–5 actions · Esc puts it down · X takes its order back · Space or the bell: they act · click while they act: faster · hover anything in the fight for what it does |
-| On foot | WASD, mouse, E or click, Esc: free the mouse, then settings |
+| On foot | WASD, mouse, E or click, Esc: free the mouse, then settings. The keys go by their place, not their letter (`src/feet.js`), so typing programs such as UniKey don't get in the way |
 | Everywhere | Settings has full screen and the way back to the lab; there is no bar over the game |
 
 ## Code
@@ -651,10 +673,10 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/table.js`, `dice.js`, `field.js` | Path board; the die's physics; fight |
 | `src/stage.js`, `sets.js`, `sets2.js`, `choices.js` | Sets on the table: light, blood, pieces, things to click; the sets; what each asks |
 | `src/people.js`, `rain.js` | The friends: recorded motion plus looking, reaching, breathing; rain outside and on the glass |
-| `src/house.js`, `story.js`, `unease.js`, `audio.js`, `ui.js`, `main.js` | On foot; endings; director; sound; interface; flow |
+| `src/house.js`, `feet.js`, `story.js`, `unease.js`, `audio.js`, `ui.js`, `main.js` | On foot; its keys; endings; director; sound; interface; flow |
 | `src/film.js`, `opening.js`, `loss.js`, `title.js` | Shots, cuts and captions; the opening; the loss scene; the picture behind the menu |
 | `src/make.js`, `box.js`, `things.js`, `keep.js` | Tools for turned, swept and cut shapes; the box, its nails, the doors; every relic, the Buttons, bell and candle; what you carry, on the table |
-| `src/night.js`, `rooms.js`, `hall.js`, `places.js`, `upstairs.js`, `clues.js`, `goods.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
+| `src/night.js`, `rooms.js`, `hall.js`, `places.js`, `upstairs.js`, `attic.js`, `clues.js`, `goods.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
 | `src/altar.js`, `telly.js`, `sets3.js`, `three.js`, `team.js` | The altar's hall; the television; more sets with the boxes and the chest; choosing three at the table; who stands where |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |

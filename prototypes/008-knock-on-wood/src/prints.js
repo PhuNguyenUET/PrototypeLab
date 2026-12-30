@@ -63,7 +63,7 @@ async function nobody() {
 }
 const wrapText = (x, text, w) => { const out = [""]; for (const word of text.split(" ")) { if (x.measureText(out.at(-1) + word).width > w) out.push(""); out[out.length - 1] += word + " "; } return out; };
 /** MISSING. who: names of people, or "you". One face large, or all of them side by side. */
-export async function poster(who, { head, since, body, foot, names }) {
+export async function poster(who, { head, since, body, foot, names, strange = false }) {
   const c = U.el("canvas"); c.width = 720; c.height = 960;
   const x = c.getContext("2d"), one = who.length === 1;
   x.fillStyle = "#ddd3ba"; x.fillRect(0, 0, 720, 960);
@@ -76,8 +76,9 @@ export async function poster(who, { head, since, body, foot, names }) {
   for (const [i, n] of who.entries()) {
     const px = one ? 360 : 105 + i * 170, pic = n === "you" ? await nobody() : await portrait(n);
     x.save(); x.translate(px, top + h / 2); x.rotate(one ? 0 : (i % 2 ? 1 : -1) * 0.008);
-    x.drawImage(pic, -w / 2, -h / 2, w, h); x.lineWidth = 2; x.strokeStyle = "#1a140e"; x.strokeRect(-w / 2, -h / 2, w, h); x.restore();
-    x.font = `${one ? 46 : 27}px ${FACE}`; x.fillText(names[i], px, top + h + (one ? 52 : 40));
+    if (strange) { x.save(); x.beginPath(); x.rect(-w / 2, -h / 2, w, h); x.clip(); x.filter = "blur(17px)"; x.drawImage(pic, -w / 2 - 20, -h / 2 - 20, w + 40, h + 40); x.restore(); } else x.drawImage(pic, -w / 2, -h / 2, w, h);
+    x.lineWidth = 2; x.strokeStyle = "#1a140e"; x.strokeRect(-w / 2, -h / 2, w, h); x.restore();
+    x.font = `${one ? 46 : 27}px ${FACE}`; x.save(); if (strange) x.filter = "blur(7px)"; x.fillText(names[i], px, top + h + (one ? 52 : 40)); x.restore();
   }
   x.font = `33px ${FACE}`;
   let y = one ? 772 : 540; for (const l of wrapText(x, body, 610)) { x.fillText(l, 360, y); y += 44; }

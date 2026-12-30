@@ -908,6 +908,8 @@ async function play(events) {
       }
       case "act": await home(); if (u) { u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); } break;
       case "skip": if (u) { U.floater(over(u), e.why === "watched" ? [U.ico("eye"), "Still"] : e.why === "behind" ? [U.ico("shift"), "Too far"] : [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
+      // a part of you that you gave away: it stirs on the table, and one of them feels it
+      case "toll": if (u) { Keep.stir(e.id); u.fig.userData.glow(0x7a2b8a, 0.5); rock(u, 0.35); U.floater(over(u), [U.ico(D.RELICS[e.id].icon), D.TOLL_SAY[e.id]], "curse"); tag(u); await beat(0.6); } break;
       case "buttons": if (e.n) await Keep.buttons({ look: true }); break;
       case "freed": if (u) { setCaptive(u, false); await layout(0.6); refresh(); } break;
       case "flee": if (u && !u.dead) { await home(); await flee(u); } break;
@@ -970,6 +972,22 @@ function planning() {
   return new Promise((resolve) => { F.ready = (o) => { if (gen === G.gen) resolve(o); }; });
 }
 /** The bell has been rung: you throw, your pieces act in the order you chose, all with that die, then theirs. */
+/** She has stopped, and wants to know what you would like. */
+async function offered(ask) {
+  const r = run(), f = F, gen = G.gen;
+  clearThreads();
+  F.fast = false;
+  for (const u of living("you")) tag(u);
+  const events = await ask(r);
+  if (gen !== G.gen || F !== f) return;
+  T.T.ctx.commit();
+  if (!r.fight) return; // it is over
+  await play(events);
+  if (gen !== G.gen || F !== f || !r.fight) return;
+  sync();
+  await layout(0.3);
+  refresh();
+}
 async function ring() {
   const r = run(), f = F, gen = G.gen, commit = T.T.ctx.commit, gone = () => gen !== G.gen || F !== f || !r.fight;
   U.unpin("die");
@@ -1000,7 +1018,7 @@ async function ring() {
       commit();
       await play(events);
       F.acting = null;
-      if (gone()) return;
+      if (gone() || r.fight.offer) return;
       sync();
       layout(0.3);
       refresh();
@@ -1015,7 +1033,7 @@ async function ring() {
   r.roll = null;
   commit();
   await play(events);
-  if (gone()) return;
+  if (gone() || r.fight.offer) return;
   U.unpin("die");
   f.told = false;
   for (const k in T.T.extra || {}) T.T.extra[k].visible = false;
@@ -1026,7 +1044,7 @@ async function ring() {
 }
 
 /** Sets the table for run.fight and plays it out. */
-export async function fight({ policy, hud }) {
+export async function fight({ policy, hud, offer }) {
   const r = run(), act = D.ACTS[r.act];
   if (!F || F.run !== r || F.fight !== r.fight || F.gen !== G.gen) {
     await T.toArena(act.key, 1.3);
@@ -1055,7 +1073,8 @@ export async function fight({ policy, hud }) {
   while (F === f && r.fight && !r.fight.over) {
     // the autoplayer can guard for ever: give such a fight up
     if (G.auto && r.fight.turn > 40) { r.over = { won: false, act: r.act, by: ["stall"] }; r.fight = null; F = null; T.handle(null); unframe(); return []; }
-    if (r.fight.ringing) await ring();
+    if (r.fight.offer) await offered(offer);
+    else if (r.fight.ringing) await ring();
     else if (G.auto) {
       await wait(0.02);
       const o = Bot.decide(r, policy);

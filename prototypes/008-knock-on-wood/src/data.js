@@ -54,6 +54,8 @@ export const ROLES = {
     "You know this coat.", "It holds the light up to see who is there.", "It is you. It has been you every time."] },
 };
 export const STARTERS = ["guard", "wizard", "hunter"];
+/** Who they are. Never said before an ending. Other statues that you sit down with take the places that are free. */
+export const FRIEND = { guard: "tobias", wizard: "ines", hunter: "wren" };
 export const MARKED = { // shown instead of the description, in the run after
   fed: "There are tooth marks, all the way round.", head: "There's a thin line around the neck. Someone has tried to sand it smooth.",
   hurt: "There is a dent, exactly the size of your thumb.", died: "It has been glued. You didn't glue it.",
@@ -221,8 +223,8 @@ export const EDGES = {
 export const SKILL_SLOTS = 3; // its own and two learnt
 export const STATUS = {
   rot:     { name: "Rot", icon: "rot", text: "Loses that much HP each turn, then one less." },
-  cracked: { name: "Cracked", icon: "cracked", text: "Takes half as much again from every blow." },
-  dull:    { name: "Dull", icon: "dull", text: "Its blows are a third weaker." },
+  cracked: { name: "Cracked", icon: "cracked", text: "Takes half as much damage again from every hit." },
+  dull:    { name: "Dull", icon: "dull", text: "Its attacks do a third less damage." },
   sharp:   { name: "Sharp", icon: "sharp", text: "That much more on every blow, for the whole fight." },
   thorns:  { name: "Thorns", icon: "thorns", text: "Whoever hits it loses that much HP." },
   held:    { name: "Held", icon: "held", text: "Can't do anything this turn." },
@@ -460,31 +462,48 @@ export const RULE_TEXT = {
 
 // ---------------------------------------------------------------- relics: only ever taken for something
 // The numbers behind the effects below.
-export const RELIC_N = { headphones: 5, cap: 2, shoe: 2, eye: 1, name: 2, shadow: 1, day: 1, voice: 0.7, nightlight: 3, veil: 4, organ: 5 };
+export const RELIC_N = { headphones: 5, cap: 2, shoe: 2, eye: 1, name: 4, shadow: 4, day: 2, voice: 0.5, voiceTurns: 2, nightlight: 3, veil: 4, organ: 5 };
+/** What each part of you costs, now and then: the chance of it. eye: for each enemy, each turn. finger: each order. tooth: each time a piece heals in a fight. The others: each turn. */
+export const TOLL = { eye: 0.5, finger: 0.2, voice: 0.2, name: 0.25, shadow: 0.25, tooth: 0.35, day: 0.25 };
+export const TOLL_GUARD = 6; // what answers to your name gets
+export const TOLL_SAY = { finger: "The die slips", voice: "Doesn't hear you", name: "Answers to your name", shadow: "Held by your shadow", tooth: "Doesn't heal", day: "Has forgotten" };
+/** What you notice, each time that you have given a part of yourself away. */
+export const SELF_HINT = {
+  eye: "You turn your head to look for it. There is less to see on that side than you remember.",
+  finger: "You count your fingers. You get a different number each time.",
+  voice: "You say that it's all right. Nobody hears it. You didn't, either.",
+  name: "Somebody at the table says a name. You look round, to see who is meant.",
+  shadow: "The lamp is behind you. There is nothing in front of you.",
+  tooth: "You keep putting your tongue where it was. It was years ago. It was just now.",
+  day: "Three people are laughing about something. You smile at them, to be polite.",
+};
+/** And what it adds up to: [how much is gone (your name counts twice), what is said]. From SELF_LOST on you can't refuse what is offered to you at the end. */
+export const SELF_LOST = 4;
+export const SELF_LESS = [[2, "There is a little less of you at the table. The chair has noticed."], [3, "You find it hard to say no to things. Has it always been hard?"], [4, "If somebody made you an offer now, you couldn't say no. You have looked for the word."]];
 export const OMEN_BLOOD = 6;
 export const RELICS = {
   headphones: { name: "A Pair of Headphones", icon: "headphones", effect: "Fight starts: 5 Guard each", text: "The wire has been bitten through. Something is still playing." },
   cap:        { name: "A Baseball Cap", icon: "cap", effect: "Attack +2", text: "Still damp from the rain. That was hours ago." },
-  shoe:       { name: "One Wet Trainer", icon: "shoe", effect: "First three turns: heals 2 each", text: "It's still laced." },
+  shoe:       { name: "One Wet Trainer", icon: "shoe", effect: "First three turns of a fight: heals 2 each", text: "It's still laced." },
   ticket:     { name: "A Bus Ticket, Return", icon: "ticket", effect: "Healing +4", text: "The return half hasn't been used." },
   inhaler:    { name: "An Inhaler", icon: "inhaler", effect: "Each piece's first Attack ×2", text: "It says: one puff, twice a day. The name on it has been scratched out." },
-  tags:       { name: "A Name Tape", icon: "tape", effect: "Hits on you −2", text: "The kind that is sewn into a collar." },
+  tags:       { name: "A Name Tape", icon: "tape", effect: "Every hit on your pieces does 2 less", text: "The kind that is sewn into a collar." },
   firstDie:   { name: "The First Die", icon: "die", effect: "Your die never shows a one", text: "Knucklebone. Somebody's." },
   whistle:    { name: "A Whistle on a String", icon: "whistle", effect: "Skills: +2, and one turn less rest", text: "For emergencies." },
   watch:      { name: "A Watch, Stopped", icon: "clock", effect: "Fight starts: enemies 6 Rot", text: "Ten past four. The strap has been bitten." },
-  nightlight: { name: "A Night Light", icon: "lamp", effect: "Hits on the back row −3, if anybody is in front", text: "She said that she would leave it on." },
-  veil:       { name: "A Black Veil", icon: "drop", effect: "A piece falls: 4 Guard each, every turn", text: "It has been worn once. It is still damp on one side." },
+  nightlight: { name: "A Night Light", icon: "lamp", effect: "Hits on the back row do 3 less while one of yours stands in front", text: "She said that she would leave it on." },
+  veil:       { name: "A Black Veil", icon: "drop", effect: "Once one of yours has fallen: 4 Guard each, every turn", text: "It has been worn once. It is still damp on one side." },
   bobble:     { name: "A Hair Bobble", icon: "ward", effect: "Fight starts: Ward 1 each", text: "There are three hairs in it. One of them is yours." },
   organ:      { name: "A Mouth Organ", icon: "clock", effect: "Every third turn: Attack +5", text: "It breathes in when you pick it up." },
   spareKey:   { name: "The Spare Key", icon: "key", effect: "First order each turn ×2", text: "You always wondered where you'd put it." },
   // your own
-  eye:    { name: "Your Left Eye", self: true, icon: "eye", effect: "All your numbers +1", cost: "Half their plans are hidden", text: "It is still looking at you. It looks well." },
-  finger: { name: "Your Little Finger", self: true, icon: "finger", effect: "Skills: +2, and one turn less rest", cost: "No free knocks", text: "It taps when it thinks that you're asleep." },
-  voice:  { name: "Your Voice", self: true, icon: "voice", effect: "First turn: hits on you a third weaker", cost: "Nobody will throw dice with you", text: "It is in the jar. It has been calling for someone." },
-  name:   { name: "Your Name", self: true, icon: "tape", effect: "+2 HP for every piece", cost: "You will be asked for it", text: "It suited you." },
-  shadow: { name: "Your Shadow", self: true, icon: "shadow", effect: "Every enemy loses 1 when a fight starts", cost: "The coat won't deal with you", text: "It stayed at the table when you got up." },
-  tooth:  { name: "Your Tooth", self: true, icon: "tooth", effect: "The first to fall keeps 1 HP", cost: "All healing −2", text: "The old kind. The kind you were paid for." },
-  day:    { name: "The Day You Met", self: true, icon: "photo", effect: "One piece gets +1 on every number", cost: "You will not know which of them it was", text: "Sunshine. A wall. Somebody laughing, whoever it was." },
+  eye:    { name: "Your Left Eye", self: true, icon: "eye", effect: "Everything your pieces do: +1", cost: "50% for each enemy, each turn: you don't see what it is about to do", text: "It is still looking at you. It looks well." },
+  finger: { name: "Your Little Finger", self: true, icon: "finger", effect: "Skills: +2, and one turn less rest", cost: "20%, each order: the die slips from your hand and shows its lowest", text: "It taps when it thinks that you're asleep." },
+  voice:  { name: "Your Voice", self: true, icon: "voice", effect: "First two turns of every fight: enemies deal half as much damage", cost: "20%, each turn: one of your pieces doesn't hear you, and does nothing", text: "It is in the jar. It has been calling for someone." },
+  name:   { name: "Your Name", self: true, icon: "tape", effect: "+4 HP for every piece", cost: "25%, each turn: one of the enemies answers to it, and gets 6 Guard", text: "It suited you. Wherever you end up tonight, you won't be able to tell them who you are." },
+  shadow: { name: "Your Shadow", self: true, icon: "shadow", effect: "Every enemy starts a fight with 4 HP less", cost: "25%, each turn: it holds one of your pieces by the feet, and that piece can't change row", text: "It stayed at the table when you got up." },
+  tooth:  { name: "Your Tooth", self: true, icon: "tooth", effect: "In each fight, the first of yours to fall gets up with 1 HP", cost: "35%, each time a piece heals in a fight: nothing happens", text: "The old kind. The kind you were paid for." },
+  day:    { name: "The Day You Met", self: true, icon: "photo", effect: "One of your pieces, you aren't told which: everything it does +2", cost: "25%, each turn: one of your pieces forgets its skills until the next turn", text: "Sunshine. A wall. Somebody laughing, whoever it was. When the door opens, you won't know who to take home." },
 };
 
 export const KEEPSAKES = {
@@ -495,7 +514,7 @@ export const KEEPSAKES = {
   matchbox: { name: "Wet Matchbox", icon: "match", effect: "Fight starts: enemies 3 Rot", text: "They light anyway." },
   glasses:  { name: "Someone's Glasses", icon: "glasses", effect: "On the first turn you see whom they mean", text: "Everything is slightly nearer." },
   button:   { name: "Button Eye", icon: "button", effect: "Alone in its row: Attack +3", text: "It goes on the left." },
-  thread:   { name: "Red Thread", icon: "thread", effect: "Hits on back row −2", text: "Tied to your finger when you woke." },
+  thread:   { name: "Red Thread", icon: "thread", effect: "Hits on your back row do 2 less", text: "Tied to your finger when you woke." },
   hinge:    { name: "Loose Hinge", icon: "hinge", effect: "A Held or Nailed piece may still change row", text: "The door doesn't miss it." },
   key:      { name: "House Key", icon: "key", effect: "The lamp lasts one find longer", text: "It fits every lock but the front." },
   moth:     { name: "Dried Moth", icon: "moth", effect: "A piece falls: the others Sharp 3", text: "It died facing the lamp." },
@@ -543,7 +562,8 @@ export const PLACES = {
   cellar:   { name: "The cellar", when: { boss2: 1, runs: 7 }, needs: "cellarKey", line: "You can hear water. It is under the floor, and it is moving." },
   garden:   { name: "The garden room", when: { boss3: 1, runs: 9 }, line: "There is a draught, and it smells of leaves." },
   workshop: { name: "The workshop", when: { wins: 1 }, line: "Somebody has left a door open for you. Behind it, somebody is sanding." },
-  bedroom:  { name: "Your room", when: { wins: 2 }, line: "Upstairs, a bed has been made up. It has been turned down on one side." },
+  bedroom:  { name: "Your room", when: { wins: 2, boss4: 1 }, line: "Upstairs, a bed has been made up. It has been turned down on one side." },
+  attic:    { name: "The attic stairs", when: { boss4: 1 }, line: "There is a narrow door in the hall that wasn't there. Somebody is dragging a small chair across the floor above you." },
 };
 // kind: statue (joins those that can be met on the boards, and stands at the table for the next game) | heirloom | thing | key |
 // when: what has to be so before it can be found: { found: [...], tally: {...}, room }.
@@ -599,6 +619,13 @@ export const LOOT = {
   abbess:    { kind: "statue", role: "abbess", place: "bedroom", text: "She was standing at the foot of the bed. She always had been." },
   pyjamas:   { kind: "thing", place: "bedroom", up: { hp: 1 }, name: "Your Pyjamas", icon: "heart", effect: "+2 HP for every piece", text: "Folded on the pillow. They have been worn, and mended, and let down twice." },
   tape:      { kind: "thing", place: "bedroom", up: { rest: 1 }, name: "A Cassette", icon: "whistle", effect: "Pieces heal more at a camp", text: "It was in the suitcase. All four of you are on it, laughing. Then three of you are asked to stop." },
+  // her name, in five pieces, and what it is for
+  letterA:   { kind: "letter", place: "nursery", when: { tally: { boss4: 1 } }, name: "A Letter", icon: "book", effect: "An A. One of five", text: "An alphabet block. The corners have been chewed." },
+  letterG:   { kind: "letter", place: "cellar", when: { tally: { boss4: 1 } }, name: "A Letter", icon: "book", effect: "A G. One of five", text: "It had come up out of the water, and waited where you would step." },
+  letterN:   { kind: "letter", place: "garden", when: { tally: { boss4: 1 } }, name: "A Letter", icon: "book", effect: "An N. One of five", text: "It was lying in the leaves, face down. Something had been sitting on it to keep it warm." },
+  letterE:   { kind: "letter", place: "workshop", when: { tally: { boss4: 1 } }, name: "A Letter", icon: "book", effect: "An E. One of five", text: "He has cut this one again and again. It was never good enough for her." },
+  letterS:   { kind: "letter", place: "bedroom", when: { tally: { boss4: 1 } }, name: "A Letter", icon: "book", effect: "An S. One of five", text: "It was in your room. You have no idea how long you've had it." },
+  card:      { kind: "name", place: "attic", when: { found: ["letterA", "letterG", "letterN", "letterE", "letterS"] }, name: "Her Place Card", icon: "voice", effect: "The one at the end of the board will talk to you", text: "“Agnes.” It has been written out very neatly. It was for a party that nobody came to." },
   thimble:   { kind: "heirloom", id: "thimble", level: 1, drift: true },
   jewel:     { kind: "thing", drift: true, up: { slots: 1 }, name: "A Jewellery Box", icon: "case", effect: "Room for one more relic", text: "It plays four notes, and stops as if it had heard you." },
   wax4:      { kind: "thing", drift: true, up: { hp: 1 }, name: "A Church Candle", icon: "heart", effect: "+2 HP for every piece", text: "Somebody has lit it for you already. It has your date on it." },
@@ -619,6 +646,8 @@ export const DIALS = { signs: ["eye", "candle", "tooth", "key", "drop", "bell"],
 /** The pictures to be turned to the wall, in the order of the verse, and what is said. */
 export const HUNG = { order: ["nightmare", "ophelia", "fiddler", "hammer"], verse: ["Let her sleep first.", "Then let her float.", "Then he can stop listening.", "She was never going to look at you. Turn her last."] };
 export const HALFPAST = [7, 20]; // what the clock in the study has to say. It is in the drawing on the nursery wall
+/** Her name, and the block that each letter of it is on. */
+export const HER = [..."AGNES"], HER_LETTERS = HER.map((l) => "letter" + l);
 /** What somebody wrote down in the study, sheet by sheet; and a list in your own room. */
 export const JOURNAL = [
   "It can only be played by four. I have tried it with three. It put somebody in the empty chair, so as not to be rude.",
@@ -648,6 +677,12 @@ export const NIGHT = {
   pull: "It comes out slowly, and it is much longer than the door is thick. The door is only shut now.", nails: ["Four nails, driven in from this side.", "Three nails.", "Two nails.", "One nail, and it is in to the head."], free: "Nothing holds it any more. It is only waiting for you to win.",
   shut: ["That was the last square. You run. You know the way by now.", "The door comes open.", "Behind it is the hall.", "It is only nailed. Nails come out."], short: "The board has stopped one square short.", noKnob: "There is no handle. There is a square hole, and a draught in it.", locked: "Locked. Water is running out under it.", dark: "It is too dark to go further without the lantern.",
   sit: "Sit down at the table", go: "Go in", back: "Go back", keep: "Keep it", belongs: "There is a hook by the front door with a name over it.", drift: "Something in the house has been moved.", again: "You were outside. You are nearly sure that you were outside.", up: "Climb out", run: "Hold Shift to run.", choose: "Three of them play. Which?", chosen: "These three", eye: "Look in", chair: "Sit in the chair that is the right way up", key: "Unlock it",
+  her: ["“You won,” says the one at the end of the table. “You never even asked me my name.”", "“Again,” she says. “And you still don't know what I'm called.”"],
+  noLetters: "She will only talk to somebody who knows her name. It is somewhere in this house, and it is in pieces.",
+  someLetters: (n) => `You have ${["", "one", "two", "three", "four"][n]} of the five letters of her name. The rest are still in the house.`,
+  spell: "Those are all the letters of her name. Up in the attic, something is waiting to be spelt.",
+  attic: "The little table", atticFew: (n) => `Five square hollows in a row. You have ${n ? ["", "one thing", "two things", "three things", "four things"][n] : "nothing"} that would fit.`, atticTitle: "Spell it", atticBack: "Take them out", atticWrong: ["They jump out again, one after the other. That isn't what she was called.", "No. Somebody laughs, quite kindly, behind the crib."], atticRight: "The lid lets go. It has been waiting for somebody to get it right.",
+  sampler: "The sampler", samplerText: "Her first sampler. The moths have had the middle of the name. It begins with an A, and it ends with an S.", herChair: "A small chair", herChairText: "It has been pulled out for somebody. There are three more, along the wall. They haven't been.",
   climb: "Climb", tiny: "A very small room. Somebody very small has bent down to look into a house.", diver: "It has let go of your hand.", below: "They have all come to look.",
 };
 export const ALWAYS_FOUND = ["priest", "brute", "knight"]; // the rest once found in the house; "you" after ending D
@@ -666,8 +701,8 @@ export const GREET = { // one line at the start of a run, by the worst thing don
 
 // ---------------------------------------------------------------- events: each a set on the table with things to do by hand
 // {placeholders} in a note are filled from the numbers of the act. sanity is never told.
-/** The board turned over: its squares, in a line, one at a time. */
-export const LAST = { act: 4, squares: ["start", "event", "book", "pedlar", "saw", "event", "camp", "boss"], events: ["friends", "camera"] };
+/** The board turned over: its squares, in a line, one at a time. Whatever can be given up can be given up here: one of them on the altar or to the coat, a part of yourself on the tray. */
+export const LAST = { act: 4, squares: ["start", "event", "book", "pedlar", "altar", "event", "camp", "boss"], events: ["friends", "tray"] };
 export const EVENT_GAP = 1; // never the same event twice running
 /** What the television does to the one it kept for a while. */
 /** What a piece that was dead comes back as, once: something it gains, something it has lost, and what its card says from then on. Told before it is chosen. */
@@ -746,7 +781,7 @@ export const EVENTS = {
 
 /** When a piece the television took is back: what is said, and what is on its card from then on. */
 export const TAKEN = { back: "{name} is standing where it always stood. Its head is on backwards. It won't say what it saw.", card: "It was in the television for a while. It looks behind you when you talk to it." };
-export const EVENT_WHY = { two: "You need two.", done: "Done already.", sharpen: "Nothing to sharpen.", skills: "There is nothing left to learn.", knocks: "There is a finger on your hand that isn't yours. It won't let you.", head: "You have no loose head.", buttons: "Not enough Buttons.", full: "There is no room for one more." };
+export const EVENT_WHY = { two: "You need two.", done: "Done already.", sharpen: "Nothing to sharpen.", skills: "There is nothing left to learn.", head: "You have no loose head.", buttons: "Not enough Buttons.", full: "There is no room for one more." };
 export const CHAIR = {
   name: "Dice", text: "A shadow would like a game. Highest wins. She lets you go second.",
   stakes: [
@@ -762,15 +797,25 @@ export const MOUTH = {
   rude: "It closes. You hear it swallow, out of habit.",
   fed: ["It goes in feet first.", "There is a pause. Something under the table swallows.", "The board is warm there for a while."],
 };
-export const PEDLAR_TEXT = { intro: "A coat and a tall hat, with a great many buttons missing.", greet: "“They come off so easily,” says the coat. “You've noticed that.”", sell: "It holds the piece up to the light. “This one still has some in it.”", bye: "“Mind the step.”", shut: "It looks at the floor behind you, where your shadow would be. It does up its buttons." };
+export const PEDLAR_TEXT = { intro: "A coat and a tall hat, with a great many buttons missing.", greet: "“They come off so easily,” says the coat. “You've noticed that.”", sell: "It holds the piece up to the light. “This one still has some in it.”", bye: "“Mind the step.”" };
 export const PIECE_TEXT = { intro: "There is a piece lying face down.", take: "Pick it up", leave: "Leave it lying", left: "It doesn't make a sound. You'd almost rather it did.", full: "There is no room on the shelf. One would have to stay here.", shelf: "It watches from beside the board. It can step in when somebody joins you, at a fire, or at a laid table.", arrange: "Who stands where?", arrangeNote: "This is how it stays until somebody joins you, or you come to a fire or a laid table.", front: "Front row", back: "Back row", shelfRow: "On the shelf", ready: "Like this", great: "There is only ever one like it on the board." };
 export const CAMP_TEXT = { swap: "Change places", swapNote: "Say who stands where, and who comes in from the shelf", swapped: "They get up, and sit down again somewhere else.", warm: "Sit closer", warmNote: "Attack +2, +3 HP", closer: ["It sits closer. Somebody shifts to make room.", "Its face is warm. They are talking to it, very low.", "It has stopped looking at you."], taken: "They have kept it. The fire is exactly as big as before.", intro: ["A small fire, in a saucer.", "Someone has left the fire in.", "There is a fire. There are four places round it."], rest: "Let them rest", restNote: "All heal", sharpen: "Sharpen", sharpenNote: "Improve a skill", rested: ["Nobody sleeps. They are all very good at pretending.", "One of them has moved closer to the fire. You didn't move it.", "It is quiet. You can hear all of you breathing."], sharpened: "It holds still. It watches the knife." };
 export const SAW_TEXT = { intro: "A frame, a blade, and a clean cloth.", which: "Who lies down?", loses: "It loses", keeps: "It has nothing left to lose.", rope: "Haul the blade up", gone: "Everything it knew was in there.", onto: "It can't be left like that. Which one?", own: "Its own head", knows: "It still knows", wait: "The blade can wait.",
   done: ["It bleeds a little. Wood does that.", "It didn't make a sound. It looked at you.", "You are getting quicker at this."], back: "It goes back on almost straight." };
 export const BOOK_TEXT = { intro: "A book on a small stand, open. The candle beside it has only just been lit.", tear: "Tear the page out", tearNote: "For Buttons. The book doesn't mind, or says so." };
+// What is behind a door, each its own: read the first time it comes in a game. It says what can be done there.
+export const DOORS = {
+  tray: "Behind the door, a surgeon's tray. It wants a part of you, and it pays for it.",
+  grave: "Behind the door, a small grave. You can dig, or bury one of yours. Not everybody stays down.",
+  dinner: "Behind the door, a laid table. Who eats here gets stronger. Somebody goes hungry for it.",
+  tv: "Behind the door, a television. The longer you watch, the more it teaches, and the nearer something comes.",
+  boxes: "Behind the door, three boxes with something alive in them. The larger the box, the harder the fight, and the better what is under it.",
+  camera: "Behind the door, a camera. A picture helps you in the next fight. It keeps a little of whoever is in it.",
+  friends: "Behind the door, three things that your friends left here. You can only carry one.",
+};
 // Read once on landing, the first time only. A riddle, not a rule.
 export const VERSES = {
-  fight: "Something here has teeth, and sits quite still.", elite: "It was here before the board. The board was built round it.", event: "A door stands open. Doors do what they will.",
+  fight: "Something here has teeth, and sits quite still.", elite: "It was here before the board. The board was built round it.",
   tree: "Someone was hung up here to keep. Take one down; the tree won't weep.", altar: "What you give here is gone. What you get here is owed.",
   camp: "Here you may stop. Here somebody has stopped.", book: "It has been left open for you. Somebody was reading ahead.", saw: "A head is only somewhere things are kept.", mouth: "It never asks for more than it can swallow.",
   pedlar: "He'll sell you anything you haven't missed.", chair: "One more would make it even. Sit with them.", boss: "Whichever way you came, it was to here.",
@@ -788,21 +833,32 @@ export const PUZZLES = { clock: { answer: [4, 10], reward: { knocks: 1 }, got: "
 
 // ---------------------------------------------------------------- story
 export const SLIDES = {
-  A: [
-    { art: "door", text: "The front door was open. It was just a door." }, { art: "four", text: "Nobody talked about it. One of them held on to my sleeve the whole way." },
-    { art: "dig", text: "We buried it in the wood behind Alder Lane, as deep as we could dig." }, { art: "box", text: "There were still pieces in it. We'd put them all in the bottom, side by side. None of us wanted to be the one to say it." },
-    { art: "field", text: "Wren said, “They'll be cold.” It was the first thing Wren had said all night." }],
-  Achanged: "One of them is all right now. It just took a while to learn which house was home.",
-  B: [
-    { art: "door", text: "The front door was open. You didn't look at the table." }, { art: "street", text: "They asked you where the others were. You told them the truth. They asked you again." },
-    { art: "chairs", text: "There were three empty desks until the summer. Then they moved the desks." }, { art: "box", text: "You're doing well. Everybody says so. You keep something in your coat pocket and you don't take it out." }],
-  C: [
-    { art: "door", text: "You put them down on the last square, all facing the same way. You said you'd be right back." }, { art: "street", text: "It gets easier not to think about. Then it gets hard to think about. Then there's nothing there." },
-    { art: "house", text: "You have a house of your own now, and a boy who's nearly sixteen." }, { art: "box", text: "He found a game in the attic. He says it's got your name in it." }],
-  D: [{ art: "dark", text: "It's quiet. You're standing on something smooth. You can't quite turn your head." }, { art: "hand", text: "There is a light, a long way up. There is a hand." }],
-  E: [{ text: "You ran. You didn't shout for them. You've told yourself since that you did." }, { text: "They were on every fence by Monday." }, { text: "You put some of them up yourself. You were the only one who knew it was no use." },
-    { text: "The first night, you dreamt that somebody had pulled a chair out for you." }, { text: "The second night, it was at the end of your bed." }, { text: "That was a long time ago. It has been every night." },
-    { text: "They aren't angry. They only want to know whose turn it is." }, { text: "You've tried to forget it. It is very patient about that." }],
+  A: ["The front door was open. It was just a door.", "Nobody talked about it. One of them held on to my sleeve the whole way.", "We buried it in the wood behind Alder Lane, as deep as we could dig.",
+    "There were still pieces in it. We'd put them all in the bottom, side by side. None of us wanted to be the one to say it.", "Wren said, “They'll be cold.” It was the first thing Wren had said all night."],
+  // some of them you gave away yourself, and the others know. a, b: who is left to speak; g: who isn't there
+  cold: (a, b, g) => ["The front door was open. Nobody ran. They were looking at me.", a === b ? `${a} walked behind me, the whole way. I could hear that it wasn't close.` : "They walked behind me, the whole way. I could hear that they weren't close.",
+    `I dug. Nobody helped. ${a} said that I seemed to know how.`, g.length > 1 ? `${a} looked into the box and found them. “That's ${g[0]},” said ${a}. “That's ${g[1]}. They're still in there.”` : `${a} looked into the box for a long time. “${g[0]} is in there,” said ${a}. “${g[0]} is still in there.”`,
+    `“It wasn't the house,” said ${b}. “We could see. We could see your hand.”`, "I said that it was only a game. I said it twice.", `“You killed ${g.length > 1 ? "them" : g[0]},” said ${a}.`, "They went home by the road. I wasn't asked."],
+  B: ["The front door was open. You didn't look at the table.", "They asked you where the others were. You told them the truth. They asked you again.", "There were three empty desks until the summer. Then they moved the desks.", "You're doing well. Everybody says so. You keep something in your coat pocket and you don't take it out."],
+  // she took them off your mind
+  C: ["You got up from the table. There were some pieces on it. You didn't know whose they were.", "You slept very well. You have slept very well ever since.", "There's a photograph at the back of a drawer. You can't think why you've kept it. You don't know any of them.",
+    "You have a house of your own now, and a boy who's nearly sixteen.", "He found a game in the attic. He says it's got your name in it."],
+  D: ["It's quiet. You're standing on something smooth. You can't quite turn your head.", "There is a light, a long way up. There is a hand."],
+  E: ["You ran. You didn't shout for them. You've told yourself since that you did.", "They were on every fence by Monday.", "You put some of them up yourself. You were the only one who knew it was no use.",
+    "The first night, you dreamt that somebody had pulled a chair out for you.", "The second night, it was at the end of your bed.", "That was a long time ago. It has been every night.", "They aren't angry. They only want to know whose turn it is.", "You've tried to forget it. It is very patient about that."],
+  // you left them standing on the last square
+  left: ["You left them standing on the last square, facing the door. You said that you'd be right back."],
+  // the day you met is gone: you never knew that there was anybody to leave
+  strange: ["You ran. You had the feeling that you'd left something on the table.", "There were posters on every fence by Monday. You stopped and read all three.", "You didn't know any of them. You hoped that somebody was looking.",
+    "The first night, you dreamt that somebody had pulled a chair out for you.", "The second night, there were people in the room.", "That was a long time ago. It has been every night.", "There are always three of them. You don't know who they are. Just people.", "They know you. They ask whose turn it is, and you wake up with half a name in your mouth."],
+};
+/** Somebody who fell in a fight is with you all the same. */
+export const FELL = (names) => (names.length > 1 ? "They were limping, a little. They must have fallen, they said. Nobody could say when." : `${names[0]} was limping. “I must have fallen,” said ${names[0]}.`);
+/** Said after every ending, if you gave your name away. */
+export const NAMELESS = {
+  A: "On the way home they called you something. You looked round, to see who was meant.", cold: "They'll tell everybody what you are. You'd like to tell them who. You've no idea.",
+  B: "They needed a name, for the form. You looked for one on the inside of your collar.", C: "You read the names in the lid with him. You couldn't tell him which was yours.",
+  D: "There is a name cut into the bottom of you. You can feel the letters. You'll never be able to read it.", E: "They call you something, in the dream. You still don't know if it's you.",
 };
 /** The one that runs: what it sees when it looks back, and what was nailed to the fence. */
 export const RUN = {
@@ -816,14 +872,23 @@ export const RUN = {
 export const PHOTO_BACK = "The four of us, last summer", PHOTO_ALT = "An old photograph of three friends by a wall, with a gap where a fourth one stood. Their faces have been scratched out.";
 export const POSTER = { head: "MISSING", since: "Last seen Friday, during the storm.", names: ["TOBIAS, 16", "INES, 16", "WREN, 16", "YOU, 16"],
   body: "The house was locked from the inside. The lamp was still warm. Four chairs had been pulled out from the table.", foot: "Anyone with information is asked to knock." };
-export const ENDINGS = { A: "Buried", B: "Only You", C: "Nothing Happened", D: "Missing", E: "Run Away" };
+export const ENDINGS = { A: "Buried", cold: "Buried, and Counted", B: "Only You", C: "Nothing Happened", D: "Missing", E: "Run Away", left: "Right Back", strange: "Three Strangers" };
 export const FINAL = {
   text: "That was the last square. The lamp is steady. Down the hall, very quietly, the front door has come open.",
-  all: { label: "Take them with you", note: "" }, go: { label: "Go", note: "While it's open" }, leave: { label: "Leave them where they are", note: "You could forget this" },
-  name: "“And who shall I say was here?” You open your mouth.",
-  forgot: "There were three of them. You're almost sure it was three.",
+  all: { label: "Take them with you", note: "All of them" }, some: "The ones who are left", leave: { label: "Leave them", note: "You'd be quicker by yourself" }, go: { label: "Go", note: "There is nobody left to take" },
+  forget: { label: "Go home", note: "It's a lovely evening", text: "That was the last square. The front door is open. You feel much better. You can't think what you were so worried about." },
+  strange: { label: "Go home", note: "You came here alone. Didn't you?", text: "That was the last square. The front door has come open. You go through your pockets, twice. You are sure that you've forgotten something. There are some pieces on the board. They seem to be looking at you." },
+  unnamed: "She sits down again, and puts the die back in front of you. “Not until you can say who's asking,” she says.",
   turn: "The board isn't finished. The last square fits into the back of it, and it turns over by itself.", turned: "There are names on the other side. Yours has been started.", one: "It comes up one. On this side it always comes up one.",
-  low: "You get up to go. The chair doesn't move. You look down, and there is no chair.",
+};
+/** What she offers to somebody who knows her name, before she gets up for the last time. heal, sharp: what Peace does for your pieces. */
+export const OFFER = {
+  heal: 0.5, sharp: 4,
+  say: ["“Agnes,” you say. She stops.", "“Nobody has said that since I sat down,” she says. “You must be so tired. What would you like?”"],
+  peace: { label: "Peace", icon: "heal", value: "Your pieces: heal half, Sharp 4", note: "“I'll take whatever it is that hurts.”", say: "“There,” she says. “Isn't that better?” It is. You can't think what it was." },
+  salvation: { label: "Salvation", icon: "piece", value: "The game is over", note: "“You won't ever have to leave anybody again.”", say: "“There,” she says. She holds out her hand, flat, and you find that there is room on it." },
+  refuse: { label: "Refuse", icon: "knock", value: "She gets up", note: "You came here with three people.", say: "“They always say that,” she says. “And then they stay.”" },
+  lost: "You look for the word no. It isn't where you left it. It must have gone with the rest of you.",
 };
 /** The captions of the opening, in the order of its shots. far: heard from another room. */
 export const OPENING = [

@@ -29,6 +29,17 @@ export const party = (run) => run.party.map((id) => run.pieces[id]);
 export const shelved = (run) => run.shelf.map((id) => run.pieces[id]);
 export const held = (run) => [...party(run), ...shelved(run)];
 export const isStarter = (pid) => D.STARTERS.includes(pid);
+/** The three you sat down with, and who they are: [{ pid, who, fate }]. fate: "here" | "fell" (in a fight) | "given" (by you: laid down, fed, sold, buried). */
+export function friends(run) {
+  const first = run.first || D.STARTERS, left = Object.values(D.FRIEND).filter((who) => !first.some((id) => D.FRIEND[id] === who));
+  return first.map((pid) => { const s = run.pieces[pid]?.status; return { pid, who: D.FRIEND[pid] || left.shift(), fate: ["fed", "sold"].includes(s) ? "given" : s === "dead" ? "fell" : "here" }; });
+}
+/** What an ending needs to know of the game: who came, who didn't, and what is left of you. */
+export const lastly = (run, ending, how = "") => ({ ending, how, act: run.act, nameless: relic(run, "name"), friends: friends(run).map(({ who, fate }) => ({ who, fate })) });
+/** How much of yourself you have given away. Your name counts twice. */
+export const selfGiven = (run) => run.relics.filter((id) => D.RELICS[id].self).reduce((n, id) => n + (id === "name" ? 2 : 1), 0);
+/** Too much of you is gone: you can't say no any more. */
+export const cannotRefuse = (run) => selfGiven(run) >= D.SELF_LOST || run.sanity < D.SANITY.lowEnding;
 export const pieceName = (pid) => D.ROLES[pid].name;
 
 /** The head decides the attack number, its reach and the own skill. */
@@ -123,7 +134,7 @@ export function deed(run, pid, kind) {
 }
 
 // ---------- hp, buttons, sanity, knocks ----------
-export const healBonus = (run) => (relic(run, "ticket") ? 4 : 0) + (has(run, "spoon") ? 2 : 0) - (relic(run, "tooth") ? 2 : 0);
+export const healBonus = (run) => (relic(run, "ticket") ? 4 : 0) + (has(run, "spoon") ? 2 : 0);
 export function healPiece(run, pid, n, events) {
   const p = run.pieces[pid];
   if (!p || p.hp <= 0) return 0;
@@ -153,7 +164,6 @@ export function addButtons(run, n, events) {
 /** Hidden. No event: the game never mentions it. */
 export function addSanity(run, n) { run.sanity = Math.max(0, Math.min(D.SANITY.start, run.sanity + n)); }
 export function addKnocks(run, n, events) {
-  if (n > 0 && relic(run, "finger")) return;
   run.knocks = Math.max(0, run.knocks + n);
   events?.push({ t: "knocks", n, total: run.knocks });
 }
@@ -173,7 +183,7 @@ export function dropRelic(run, id, events) {
   events?.push({ t: "dropped", id });
   return true;
 }
-export const boardKnocks = (run) => (relic(run, "finger") ? 0 : D.KNOCKS + up(run, "knock") + run.perks.knocks + (has(run, "straw") ? 2 : 0));
+export const boardKnocks = (run) => D.KNOCKS + up(run, "knock") + run.perks.knocks + (has(run, "straw") ? 2 : 0);
 
 export function takeKeepsake(run, id, events) {
   if (!id || has(run, id)) return;
@@ -188,7 +198,6 @@ export function gainRelic(run, id, events) {
   if (relic(run, id)) return;
   run.relics.push(id);
   if (id === "name") for (const p of Object.values(run.pieces)) { p.max += D.RELIC_N.name; if (p.hp > 0) p.hp += D.RELIC_N.name; }
-  if (id === "finger") run.knocks = 0;
   if (id === "day") run.dayPiece = pick(run, run.party.length ? run.party : run.shelf);
   events?.push({ t: "relic", id });
 }
@@ -203,7 +212,7 @@ export function looseHead(run, events) {
 
 // ---------- heirlooms, and what is counted for the house ----------
 export const heir = (run, id) => run.heirlooms[id] || 0;
-export const freshTally = () => ({ elites: 0, runs: 0, boss1: 0, boss2: 0, boss3: 0, wins: 0, given: 0, trio: 0 });
+export const freshTally = () => ({ elites: 0, runs: 0, boss1: 0, boss2: 0, boss3: 0, boss4: 0, wins: 0, given: 0, trio: 0 });
 /** [{id, level}] owned, for meta or a run. */
 export const heirlooms = (of) => Object.keys(D.HEIRLOOMS).filter((id) => of.heirlooms?.[id]).map((id) => ({ id, level: of.heirlooms[id] }));
 /** Counts something for the house (D.PLACES). tally null: a run that counts for nothing. */

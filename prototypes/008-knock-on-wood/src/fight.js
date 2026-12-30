@@ -217,7 +217,7 @@ function refresh(run) {
     if (m.k === "crowd") n = m.base * fuller(run) + (e.st.sharp || 0);
     if (e.st.dull && m.k === "crowd") n *= D.DULL;
     if (e.st.held) n *= 0.5;
-    if (f.turn === 1 && relic(run, "voice")) n *= D.RELIC_N.voice;
+    if (f.turn <= D.RELIC_N.voiceTurns && relic(run, "voice")) n *= D.RELIC_N.voice;
     m.n = Math.ceil(n - 1e-9);
     if (traitOf(e) === "again" && m.k === "strike") m.x = Math.max(1, f.turn);
   }
@@ -273,6 +273,31 @@ function rests(run, pid, id, n) {
   run.fight.pieces[pid].cds[id] = n;
   if (D.SKILLS[id].slow) (run.pieces[pid].slow ||= {})[id] = n;
 }
+/** What a part of you costs: whether it happens this time. */
+const toll = (run, id) => relic(run, id) && rand(run) < D.TOLL[id];
+/** A piece heals in a fight. Without your tooth it doesn't always. */
+function heal(run, pid, n, events) {
+  const p = run.pieces[pid];
+  if (p.hp > 0 && p.hp < p.max && toll(run, "tooth")) { events.push({ t: "toll", id: "tooth", who: pid }); return 0; }
+  return C.healPiece(run, pid, n, events);
+}
+/** What was cut from you is about, at the start of a turn: your name, your shadow, the day you met. */
+function tolls(run, events) {
+  const f = run.fight;
+  if (f.foes.length && toll(run, "name")) {
+    const e = pick(run, f.foes);
+    events.push({ t: "toll", id: "name", who: e.key });
+    guardUp(run, e.key, D.TOLL_GUARD, events);
+  }
+  if (toll(run, "shadow")) {
+    const list = free(run).filter((id) => canMove(run, id));
+    if (list.length) { const id = pick(run, list); events.push({ t: "toll", id: "shadow", who: id }); status(run, id, "nailed", 1, events, true); }
+  }
+  if (toll(run, "day")) {
+    const known = (id) => C.skillsOf(run.pieces[id]).filter((s) => !f.pieces[id].cds[s.id]), list = free(run).filter((id) => known(id).length);
+    if (list.length) { const id = pick(run, list); for (const s of known(id)) rests(run, id, s.id, 1); events.push({ t: "toll", id: "day", who: id }); }
+  }
+}
 function startTurn(run, events) {
   const f = run.fight;
   f.turn++;
@@ -318,12 +343,11 @@ function startTurn(run, events) {
       }
     }
   }
+  tolls(run, events);
   for (const e of f.foes) planFoe(run, e);
   refresh(run);
-  const hide = relic(run, "eye") ? Math.floor(f.foes.length / 2 + rand(run)) : 0;
-  const unseen = C.shuffle(run, f.foes.map((_, i) => i)).slice(0, hide);
-  f.foes.forEach((e, i) => {
-    e.hidden = unseen.includes(i) || (f.rule === "dark" && !e.flags.seen);
+  f.foes.forEach((e) => {
+    e.hidden = toll(run, "eye") || (f.rule === "dark" && !e.flags.seen);
     delete e.flags.seen;
     events.push({ t: "plan", who: e.key, ...intentOf(run, e) });
   });
@@ -347,7 +371,7 @@ function guardUp(run, who, n, events) {
 }
 
 /** A blow (or rot) lands on an enemy, after all the multipliers. Returns HP lost. parts: {sum, mul} to be shown. */
-function hurtFoe(run, e, n, by, events, through = false, parts) {
+export function hurtFoe(run, e, n, by, events, through = false, parts) {
   const f = run.fight;
   if (!e || e.hp <= 0 || !f.foes.includes(e)) return 0;
   if (f.pieces[by]) e.flags.seen = true;
@@ -410,7 +434,7 @@ function killFoe(run, e, events) {
   const f = run.fight;
   f.foes = f.foes.filter((x) => x !== e);
   events.push({ t: "die", who: e.key });
-  if (f.pieces.headsman && posted(run, "headsman")) C.healPiece(run, "headsman", D.POST.headsman, events);
+  if (f.pieces.headsman && posted(run, "headsman")) heal(run, "headsman", D.POST.headsman, events);
   if (e.flags.took) C.addButtons(run, 2 * e.flags.took, events);
   if (e.key === f.keeper) freeCaptive(run, events);
   // a pair on one string: the other raises it, if it is still up when their turn is over
@@ -424,8 +448,31 @@ function killFoe(run, e, events) {
   if (traitOf(e) === "swallows") for (const id of pids(run)) if (f.pieces[id].swallowed) release(run, id, events);
   // the one opposite gets up as something else
   const next = D.ENEMIES[e.type]?.next;
-  if (next) { f.foes.length = 0; planNew(run, addFoe(run, next, {}, events), events); }
+  if (next && e.type === "host2") {
+    // to somebody who knows her name she makes an offer first; to anybody else this is the end of it
+    if (run.named) { f.foes.length = 0; f.offer = true; events.push({ t: "offer" }); return; }
+  } else if (next) { f.foes.length = 0; planNew(run, addFoe(run, next, {}, events), events); }
   emptied(run, events);
+}
+/** What she offers before she gets up for the last time. Refuse is missing once too much of you is gone. */
+export const offers = (run) => (run.fight?.offer ? ["peace", "salvation", ...(C.cannotRefuse(run) ? [] : ["refuse"])] : []);
+export function answer(run, id) {
+  const f = run.fight, events = [];
+  if (!offers(run).includes(id)) return events;
+  delete f.offer;
+  if (id === "salvation") { // you are put down with the others, there and then
+    C.mark(run, "wins");
+    run.fight = null; run.roll = null; run.pending = [];
+    run.over = { won: true, ...C.lastly(run, "D") };
+    events.push({ t: "over", won: true, ending: "D" });
+    return events;
+  }
+  if (id === "peace") {
+    run.peace = true;
+    for (const pid of free(run)) { heal(run, pid, Math.ceil(run.pieces[pid].max * D.OFFER.heal), events); status(run, pid, "sharp", D.OFFER.sharp, events); }
+  }
+  planNew(run, addFoe(run, "host3", {}, events), events);
+  return events;
 }
 /** [the wave that stands there, how many there are] */
 export const waveAt = (f) => { const of = f.waveOf || f.waves.length + 1; return [of - f.waves.length, of]; };
@@ -654,12 +701,12 @@ function foeMove(run, e, m, events, ctx) {
 /** The bell. Returns events. */
 export function endTurn(run) {
   const f = run.fight, events = [];
-  if (!f || f.over) return events;
+  if (!f || f.over || f.offer) return events;
   run.roll = null;
   f.queue = [];
   f.ringing = false;
   // your side's turn ends
-  if (relic(run, "shoe") && f.turn <= D.SHOE_TURNS) for (const id of free(run)) C.healPiece(run, id, D.RELIC_N.shoe, events);
+  if (relic(run, "shoe") && f.turn <= D.SHOE_TURNS) for (const id of free(run)) heal(run, id, D.RELIC_N.shoe, events);
   for (const id of [...pids(run)]) {
     const q = f.pieces[id];
     if (!q) continue;
@@ -978,6 +1025,12 @@ export function ringBell(run) {
   run.roll = null;
   const events = [];
   if (has(run, "rod")) for (const id of piecesIn(run, "front")) if (f.pieces[id].from === "back") guardUp(run, id, 5, events);
+  // without your voice, one of them may not have heard its order
+  if (f.queue.length && toll(run, "voice")) {
+    const { pid } = pick(run, f.queue);
+    f.queue = f.queue.filter((o) => o.pid !== pid);
+    events.push({ t: "toll", id: "voice", who: pid });
+  }
   return events;
 }
 /** The one throw of the turn, for everybody's orders. Events: {t:"throw", die, extra:[{die,value}]}; none if it lies already. */
@@ -999,7 +1052,7 @@ function retarget(run, pid, id, legal) {
 /** While ringing: takes the next order, with the turn's die. run.roll, or null when nothing is left. */
 export function nextOrder(run) {
   const f = run.fight;
-  if (!f || !f.ringing || f.over) return null;
+  if (!f || !f.ringing || f.over || f.offer) return null;
   if (run.roll?.kind === "fight") return run.roll;
   if (f.queue.length) throwTurn(run);
   while (f.queue.length) {
@@ -1012,8 +1065,10 @@ export function nextOrder(run) {
       if (!legal.includes(target)) target = retarget(run, o.pid, o.id, legal);
       if (target === null) continue;
     }
-    const { x: bonus, face: die, value, ...parts } = terms(run, o.pid, o.id, skill);
-    return (run.roll = { kind: "fight", pid: o.pid, id: o.id, target, die, value, bonus, parts, ...(o.rep && { rep: true }) });
+    // without your little finger, the die may slip for this one
+    const low = relic(run, "firstDie") ? 2 : 1, slip = !o.rep && needsDie(o.id, skill) && f.die > low && toll(run, "finger");
+    const { x: bonus, face: die, value, ...parts } = terms(run, o.pid, o.id, skill, slip ? low : f.die);
+    return (run.roll = { kind: "fight", pid: o.pid, id: o.id, target, die, value, bonus, parts, ...(o.rep && { rep: true }), ...(slip && { slip: true }) });
   }
   return null;
 }
@@ -1081,6 +1136,7 @@ export function applyAction(run) {
   const key = !rep && f.spare > 0;
   if (key) f.spare = 0;
   const skill = C.defOf(run.pieces[pid], id);
+  if (r.slip) events.push({ t: "toll", id: "finger", who: pid });
   events.push({ t: "use", who: pid, id, die, n: value, target, parts: r.parts, ...(rep && { rep: true }) });
   if (q.st.focus && die !== null) delete q.st.focus;
   // who was looked at this turn
@@ -1161,13 +1217,13 @@ function doOp(run, pid, op, skill, id, target, value, events) {
       if (op.ownGuard) n += q.guard;
       if (op.reap && e.hp * 2 < e.max) n *= op.reap;
       const lost = strike(run, pid, e, n, events);
-      if (op.drain && f.pieces[pid]) C.healPiece(run, pid, Math.ceil(lost * op.drain), events);
+      if (op.drain && f.pieces[pid]) heal(run, pid, Math.ceil(lost * op.drain), events);
       if (op.killSharp && !f.foes.includes(e) && f.pieces[pid]) status(run, pid, "sharp", op.killSharp, events);
     }
   } else if (op.strip) { const e = foe(run, target); if (e && op.bare && e.guard) { e.guard = 0; events.push({ t: "guard", who: e.key, n: 0, guard: 0 }); } if (e) for (const k of op.strip) unset(run, e, k, events); refresh(run); }
   else if (op.give) { const p = run.pieces[pid], n = Math.min(op.give, p.hp - 1); p.hp -= n; events.push({ t: "hit", who: pid, by: pid, n, hp: p.hp, guard: q.guard }); }
   else if (op.guard) for (const id of allies(op.to)) (op.to === "self" ? ownGuard : guardUp)(run, id, op.guard === "roll" ? value : op.guard, events);
-  else if (op.heal) for (const id of allies(op.to)) C.healPiece(run, id, op.heal === "roll" ? value - C.healBonus(run) : op.heal, events);
+  else if (op.heal) for (const id of allies(op.to)) heal(run, id, op.heal === "roll" ? value - C.healBonus(run) : op.heal, events);
   else if (op.st) {
     let n = op.n === "roll" ? value : op.n;
     if (op.to === "self" || op.to === "target" || op.to === "front" || op.to === "all") {

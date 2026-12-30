@@ -166,7 +166,7 @@ export function hall(ctx) {
   const knobs = [];
   for (const d of at) {
     const open = R.placeOpen(meta, d.id), z = d.side * HALF, fresh = meta.between?.changed?.place === d.id, rest = R.lootIn(meta, d.id).length;
-    const g = r.door([d.x, z], [0, -d.side], { upside: d.id === "dining", ajar: d.id === "workshop" ? -0.3 : 0, sill: { dining: 0xff9c4a, nursery: 0xf0a060, cellar: 0x35606a, garden: 0x7f98c8, workshop: 0xffb060, study: 0xffa860, bedroom: 0xd8a070 }[d.id] && (rest || fresh) ? { dining: 0xff9c4a, nursery: 0xf0a060, cellar: 0x35606a, garden: 0x7f98c8, workshop: 0xffb060, study: 0xffa860, bedroom: 0xd8a070 }[d.id] : null, trim });
+    const g = r.door([d.x, z], [0, -d.side], { upside: d.id === "dining", ajar: d.id === "workshop" ? -0.3 : 0, sill: { dining: 0xff9c4a, nursery: 0xf0a060, cellar: 0x35606a, garden: 0x7f98c8, workshop: 0xffb060, study: 0xffa860, bedroom: 0xd8a070, attic: 0x9fb0d0 }[d.id] && (rest || fresh) ? { dining: 0xff9c4a, nursery: 0xf0a060, cellar: 0x35606a, garden: 0x7f98c8, workshop: 0xffb060, study: 0xffa860, bedroom: 0xd8a070, attic: 0x9fb0d0 }[d.id] : null, trim });
     if (angle(d.x)) { const p = roll(g.position.clone()); g.position.copy(p); g.quaternion.premultiply(Q.setFromAxisAngle(X, angle(d.x))); }
     r.solid(d.x - 0.5, d.x + 0.5, z - 0.05 * d.side, z + 0.3 * d.side);
     if (g.userData.light) { // something goes past behind it, now and then
@@ -406,7 +406,7 @@ export function cabinet(ctx) {
   r.put(table, 0, 0, 0); r.post(0, 0, 0.6);
   const tb = new THREE.Box3().setFromObject(table), top = tb.max.y, big = Math.min(0.62, (tb.max.x - tb.min.x) / 2 - 0.09);
   const cloth = put(r.group, new THREE.CircleGeometry(big + 0.02, 90).rotateX(-Math.PI / 2), plain(0x2c0c0d, { roughness: 1 }), 0, top + 0.002, 0); cloth.castShadow = false;
-  const got = Object.keys(meta.found).filter((id) => D.LOOT[id] && D.LOOT[id].kind !== "statue" && !meta.hung.includes(id));
+  const got = Object.keys(meta.found).filter((id) => D.LOOT[id] && !["statue", "letter"].includes(D.LOOT[id].kind) && !meta.hung.includes(id));
   const hang = got.filter((id) => ["ines", "jewel2", "tobias"].includes(id)), lie = got.filter((id) => !hang.includes(id));
   lie.forEach((id, i) => {
     const ringOf = i < 9 ? 0 : i < 17 ? 1 : 2, n = [Math.min(9, lie.length), Math.min(8, lie.length - 9), lie.length - 17][ringOf], k = [i, i - 9, i - 17][ringOf], rad = [big - 0.05, big - 0.24, big - 0.42][ringOf], a = (k / n) * Math.PI * 2 + ringOf * 0.4, o = Goods.find(id);

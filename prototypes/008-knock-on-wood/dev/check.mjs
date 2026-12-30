@@ -104,6 +104,8 @@ console.log("every encounter fought OK");
     if (k === 6) for (const b of ["boss1", "boss2", "boss3"]) C.mark(run, b);
     if (k === 9 || k === 12) C.mark(run, "wins");
     if (k === 11) for (const x of ["given", "trio"]) C.mark(run, x);
+    if (k === 14) C.mark(run, "boss4");
+    if (k < 14 && R.letters(meta).length) wrong("a letter before she was beaten");
     run.over = { won: false, act: 1, by: [] };
     const got = R.endRun(meta, run);
     if (got.place) opened.push(got.place);
@@ -134,6 +136,53 @@ console.log("every encounter fought OK");
     r.fight.over = "won"; R.finishFight(r);
     if (!r.pending.some((p) => p.type === "final")) wrong("no last choice");
   }
+  // ---- the one at the end of the board
+  const last = (named, change = () => {}) => {
+    const m = structuredClone(meta); if (!named) delete m.found.card;
+    const r = R.newRun(11, m); r.whole = true; r.pending = []; r.act = 3; R.layBoard(r, D.LAST.act); change(r); r.pending = []; R.startFight(r, "boss");
+    return { r, m };
+  };
+  const beat = (r, type) => { // whoever stands there falls
+    const f = r.fight, ev = [];
+    if (f.foes[0]?.type !== type) return wrong(`${type} should stand there, not ${f.foes[0]?.type}`), ev;
+    f.foes[0].hp = 1; f.foes[0].guard = 0; f.foes[0].st = {}; f.foes[0].flags = {};
+    R.hurtFoe(r, f.foes[0], 50, "test", ev);
+    return ev;
+  };
+  { // the first time: two phases, no ending, and the house is told
+    const { r, m } = last(false);
+    r.tally.boss4 = 0;
+    beat(r, "host"); beat(r, "host2");
+    if (r.fight.offer || r.fight.over !== "won") wrong("unnamed: it should be over after two");
+    R.finishFight(r);
+    if (!r.over?.her || r.over.ending || r.pending.length) wrong("unnamed: " + JSON.stringify(r.over));
+    m.rooms = m.rooms.filter((x) => x !== "attic"); for (const l of [...D.HER_LETTERS, "card"]) delete m.found[l]; m.tally.boss4 = 0;
+    const got = R.endRun(m, r);
+    if (got.place !== "attic" || m.tally.boss4 !== 1) wrong("the attic did not open: " + JSON.stringify(got));
+    if (R.nameHint(m) !== D.NIGHT.noLetters) wrong("no hint to her name");
+    D.HER_LETTERS.forEach((l, i) => { if (R.lootIn(m, "attic").includes("card")) wrong("the card before the letters"); if (!R.find(m, l)) wrong("cannot find " + l); if (R.nameHint(m) !== (i === 4 ? D.NIGHT.spell : D.NIGHT.someLetters(i + 1))) wrong("hint after " + l); });
+    if (!R.lootIn(m, "attic").includes("card") || !R.find(m, "card") || R.nameHint(m)) wrong("the card");
+    if (!R.newRun(3, m).named) wrong("the card is not on the table");
+  }
+  const offered = (change) => { const { r } = last(true, change); beat(r, "host"); beat(r, "host2"); if (!r.fight.offer || r.fight.over) wrong("no offer"); if (R.ringBell(r).length || R.nextOrder(r)) wrong("the fight goes on under the offer"); return r; };
+  const take = (...ids) => (r) => { for (const id of ids) R.gainRelic(r, id, []); }, give = (...ids) => (r) => { for (const id of ids) R.losePiece(r, id, "fed", []); };
+  const end = (r, pick) => { beat(r, "host3"); R.finishFight(r); const o = R.finalOptions(r).map((x) => x.id); if (pick) R.finalChoice(r, pick); return [o.join(), r.over?.ending, r.over?.how, r.over?.nameless].map(String).join(" "); };
+  const same = (what, got, want) => { if (got !== want) wrong(`${what}: ${got}, not ${want}`); };
+  { let r = offered(); same("offers", R.offers(r).join(), "peace,salvation,refuse"); R.answer(r, "refuse"); same("refuse", end(r, "all"), "all,leave A  false"); same("friends", r.over.friends.map((x) => x.who + ":" + x.fate).join(), "tobias:here,ines:here,wren:here");
+    r = offered(); R.answer(r, "refuse"); same("left", end(r, "leave"), "all,leave E left false");
+    r = offered(); const hp = r.fight && R.party(r).map((p) => (p.hp = 5)); void hp; R.answer(r, "peace"); if (!R.party(r).every((p) => p.hp > 5 && r.fight.pieces[p.id].st.sharp === D.OFFER.sharp)) wrong("peace does nothing"); same("peace", end(r, "forget"), "forget C  false");
+    r = offered(); const ev = R.answer(r, "salvation"); if (r.fight || !ev.some((e) => e.t === "over")) wrong("salvation goes on"); same("salvation", [r.over.ending, r.over.won].join(), "D,true");
+    r = offered(give("wizard")); R.answer(r, "refuse"); same("one given", end(r, "all"), "all,leave A cold false");
+    r = offered((q) => { q.shelf.push(...[]); give("wizard", "hunter")(q); }); R.answer(r, "refuse"); same("two given", end(r, "all"), "all,leave A cold false");
+    r = offered(take("day")); same("day: offers", R.offers(r).length + "", "3"); R.answer(r, "refuse"); same("day", end(r, "strange"), "strange E strange false");
+    r = offered(take("name")); R.answer(r, "refuse"); same("name", end(r, "all"), "all,leave A  true");
+    r = offered(take("name", "tooth", "eye")); same("too much gone", R.offers(r).join(), "peace,salvation");
+    r = offered(take("tooth", "eye", "voice")); same("three", R.offers(r).length + "", "3");
+    r = offered(take("tooth")); r.pieces.wizard.status = "dead"; R.answer(r, "refuse"); same("fell", end(r, "all"), "all,leave A  false");
+    r = offered(); r.pieces.guard.status = r.pieces.wizard.status = r.pieces.hunter.status = "sold"; R.answer(r, "refuse"); same("nobody", end(r, "go"), "go B  false");
+  }
+  // whatever can be given up can be given up on the last board
+  for (let i = 0; i < 20; i++) { const { r } = last(true); r.fight = null; const got = []; for (let q = 1; q < D.LAST.squares.length - 1; q++) { r.pending = []; R.rollBoard(r); R.move(r); got.push(r.pending[0]?.id || r.pending[0]?.type); } same("the last board", got.join(), "friends,book,pedlar,circle,tray,camp"); }
   // a save from before the house
   const old = { meta: { v: 5, runs: 5, marks: 7, upgrades: { hp: 2, pocket: 1, soldier: 1 }, heirlooms: { spoon: 1 }, milestones: { runs: 5, boss1: 1 }, seen: { kinds: {}, verses: {}, hints: {}, keepsakes: {} } }, run: { v: 7 } };
   globalThis.location = { search: "" };
@@ -209,7 +258,7 @@ function choices(run) {
       if (!run.roll) { add("next", (r) => { if (!R.nextOrder(r)) R.endTurn(r); }); return out; }
       add("apply", (r) => {
         seen.skill.add(r.roll.id);
-        if (r.roll.die !== null && r.roll.die !== r.fight.die) fail("a die that is not the turn's", r);
+        if (r.roll.die !== null && r.roll.die !== r.fight.die && !(r.roll.slip && r.roll.die <= 2)) fail("a die that is not the turn's", r);
         if (r.roll.bonus) seen.bonus.add(r.roll.bonus.from + r.roll.bonus.die);
         if (r.roll.rep) count.repeats++;
         if (r.roll.id === "attack") seen.basic.add(R.basicOf(r.pieces[r.roll.pid]).name);
@@ -230,6 +279,7 @@ function choices(run) {
     return out;
   }
   if (run.over) return out;
+  if (run.fight?.offer) { for (const id of R.offers(run)) add("offer", (r) => { R.answer(r, id); (seen.offer ||= new Set()).add(id); if (r.over) seen.ending.add(r.over.ending + r.over.how); }); return out; }
   const p = run.pending[0];
   if (R.canSwap(run)) {
     for (const a of run.party) for (const b of run.shelf) if (rnd() < 0.1) add("swap", (r) => R.swapPieces(r, a, b));
@@ -291,7 +341,7 @@ function choices(run) {
       case "chair": D.CHAIR.stakes.forEach((s, i) => { if (R.canStake(run, i) && !(s.none && R.chairHolds(run))) add("chair", (r) => R.chairPlay(r, i)); }); break;
       case "house": add("house", (r) => R.enterHouse(r)); break;
       case "turn": add("turn", (r) => R.turnBoard(r)); break;
-      case "final": for (const o of R.finalOptions(run)) add("final", (r) => { R.finalChoice(r, o.id); seen.ending.add(r.over.ending); }); break;
+      case "final": for (const o of R.finalOptions(run)) add("final", (r) => { R.finalChoice(r, o.id); seen.ending.add(r.over.ending + r.over.how); }); break;
       default: fail("unknown pending " + p.type, run);
     }
     return out;
