@@ -217,12 +217,14 @@ async function onlyYou() {
   const x = outer.end;
   const sky = morning();
   undo.push(W.onFrame((dt) => { sky.uniforms.t.value += dt; }), () => sky.dispose());
-  const gap = mesh(new THREE.PlaneGeometry(1.02, 2.24), sky, x - 0.03, 1.13, -0.3, false);
+  const gap = mesh(new THREE.PlaneGeometry(3.2, 3.4), sky, x - 1.1, 1.5, -0.3, false);
   gap.rotation.y = Math.PI / 2;
+  const step = mesh(new THREE.BoxGeometry(1.1, 0.1, 2.4), new THREE.MeshStandardMaterial({ color: 0x4a4e50, roughness: 0.35 }), x - 0.6, -0.06, -0.3, false);
+  undo.push(() => step.material.dispose());
   const day = new THREE.PointLight(0xbfd0ee, 3.4, 6, 1.4);
   day.position.set(x + 0.45, 1.6, -0.3);
-  outer.group.add(gap, day);
-  outer.front.set(1.75);
+  outer.group.add(gap, step, day);
+  outer.front.set(1.5);
   camera([x + 3.1, 1.55, -0.12], [x, 1.12, -0.34], 50);
   A.scene({ rain: 0.16, music: "end" }, { up: 6 });
   await light(0, 2.2);

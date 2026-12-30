@@ -42,35 +42,105 @@ export function good(id, { h, w, max, shadow = true, mat } = {}) {
   return g;
 }
 
-/** The front door of the house: a frame that stands, and two leaves that open. set(k): 0 shut, 1 open. */
-export function frontDoor(h = 2.62) {
-  const g = good("doorout", { h }), k = g.userData.size, hinge = k.z * 0.375, top = h * 0.735;
-  const v = V(0, 0, 0), root = new THREE.Group(), out = { group: root, h, hinge, top }, srcs = [];
-  for (const name of ["frame", "left", "right"]) { out[name] = new THREE.Group(); out[name].position.z = name === "left" ? -hinge : name === "right" ? hinge : 0; root.add(out[name]); }
-  g.updateMatrixWorld(true);
-  g.traverse((o) => { if (o.isMesh) srcs.push(o); });
-  for (const src of srcs) {
-    const parts = { frame: [], left: [], right: [] }, pos = src.geometry.attributes.position, idx = src.geometry.index.array, toRoot = src.matrixWorld;
-    for (let i = 0; i < idx.length; i += 3) {
-      let y = 0, z = 0, hi = 0, wide = 0;
-      for (let j = 0; j < 3; j++) { v.fromBufferAttribute(pos, idx[i + j]).applyMatrix4(toRoot); y += v.y / 3; z += v.z / 3; hi = Math.max(hi, v.y); wide = Math.max(wide, Math.abs(v.z)); }
-      parts[hi > top || wide > hinge ? "frame" : z < 0 ? "left" : "right"].push(idx[i], idx[i + 1], idx[i + 2]);
+/** Triangles cut along straight planes: what lies inside of all of them. planes: [axis, sign, at], kept where sign * p[axis] <= sign * at. */
+function clip(tri, planes) {
+  let poly = tri;
+  for (const [ax, sg, at] of planes) {
+    const next = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], dp = sg * (p[ax] - at), dq = sg * (q[ax] - at);
+      if (dp <= 0) next.push(p);
+      if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) { const k = dp / (dp - dq); next.push(p.map((c, j) => c + (q[j] - c) * k)); }
     }
-    for (const [name, list] of Object.entries(parts)) {
-      if (!list.length) continue;
-      const geo = new THREE.BufferGeometry(), m = new THREE.Mesh(geo, src.material);
-      for (const k in src.geometry.attributes) geo.setAttribute(k, src.geometry.attributes[k]);
-      geo.setIndex(list);
-      m.castShadow = m.receiveShadow = true;
-      m.applyMatrix4(toRoot);
-      m.position.z -= out[name].position.z;
-      out[name].add(m);
-    }
+    poly = next;
+    if (poly.length < 3) return [];
   }
+  return poly;
+}
+const HUNG = -0.128, SEAM = 0.03; // the leaves hang at the back, where the hinges are; the strip over the gap stays on the left one
+let sawn = null, paint = null;
+/** The door's old paint, for what the scan leaves out: streaks and bare places along the grain. */
+const worn = () => {
+  const m = wood(0xffffff).clone();
+  m.map = W.canvasTex(256, 512, (x) => {
+    let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    x.fillStyle = "#6d6351"; x.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 900; i++) { const l = 20 + rnd() * 150, bare = rnd() < 0.3; x.fillStyle = bare ? `rgba(58,34,20,${0.1 + rnd() * 0.4})` : `rgba(${rnd() < 0.5 ? "40,34,26" : "150,138,112"},${rnd() * 0.22})`; x.fillRect(rnd() * 256, rnd() * 560 - 50, 0.6 + rnd() * (bare ? 4 : 2), l); }
+  });
+  m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
+  m.color.set(0xa89c88);
+  m.userData.keep = true;
+  return m;
+};
+/** The scan of the door in clean pieces: { frame, left, right }, each a list of [geometry, material]. Its rough plaster edge and the rubble at its foot are left out. */
+function pieces(h, hinge, top, edge, brow) {
+  if (sawn) return sawn;
+  const g = good("doorout", { h }), v = V(0, 0, 0), nm = new THREE.Matrix3();
+  sawn = { frame: [], left: [], right: [] };
+  const REGION = {
+    left: [[[1, 1, top], [2, -1, -hinge], [2, 1, SEAM]]],
+    right: [[[1, 1, top], [2, -1, SEAM], [2, 1, hinge]]],
+    frame: [[[1, 1, top], [2, 1, -hinge], [2, -1, -edge]], [[1, 1, top], [2, -1, hinge], [2, 1, edge]], [[1, -1, top], [1, 1, brow], [2, -1, -edge], [2, 1, edge]], [[1, -1, brow]]],
+  };
+  g.updateMatrixWorld(true);
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    const { position, normal, uv } = o.geometry.attributes, idx = o.geometry.index?.array ?? Array.from({ length: position.count }, (_, i) => i), all = [];
+    nm.getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < position.count; i++) {
+      const p = v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).toArray(), n = v.fromBufferAttribute(normal, i).applyMatrix3(nm).normalize().toArray();
+      all.push([...p, ...n, uv.getX(i), uv.getY(i)]);
+    }
+    for (const name in REGION) {
+      const P = [], N = [], U = [];
+      for (let i = 0; i < idx.length; i += 3) {
+        const tri = [all[idx[i]], all[idx[i + 1]], all[idx[i + 2]]];
+        if (tri.every((p) => p[1] < 0.13 && p[0] > -0.03)) continue; // rubble
+        for (const planes of REGION[name]) {
+          const poly = clip(tri, planes);
+          for (let j = 2; j < poly.length; j++) for (const p of [poly[0], poly[j - 1], poly[j]]) { P.push(p[0], p[1], p[2]); N.push(p[3], p[4], p[5]); U.push(p[6], p[7]); }
+        }
+      }
+      if (!P.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2));
+      if (name !== "frame") geo.translate(-HUNG, 0, name === "left" ? hinge : -hinge);
+      geo.userData.keep = true;
+      sawn[name].push([geo, o.material]);
+    }
+  });
+  return sawn;
+}
+
+/** The front door of the house: a frame that stands, and two leaves that open outwards. set(k): 0 shut, 1 open. */
+export function frontDoor(h = 2.62) {
+  const k = lib.doorout.box.getSize(V(0, 0, 0)).multiplyScalar(h / lib.doorout.box.getSize(V(0, 0, 0)).y), hinge = k.z * 0.375, top = h * 0.735, edge = k.z * 0.425, brow = h * 0.915;
+  const root = new THREE.Group(), out = { group: root, h, hinge, top }, cut3 = pieces(h, hinge, top, edge, brow), old = (paint ??= worn());
+  for (const name of ["frame", "left", "right"]) {
+    const g = (out[name] = new THREE.Group());
+    if (name !== "frame") g.position.set(HUNG, 0, name === "left" ? -hinge : hinge);
+    root.add(g);
+    for (const [geo, mat] of cut3[name]) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); }
+  }
+  // the scan is only a skin: behind it a leaf is as thick as a door
+  const wl = hinge + SEAM, wr = hinge - SEAM;
+  for (const [g, w, s] of [[out.left, wl, 1], [out.right, wr, -1]]) {
+    put(g, rbox(0.036, top - 0.022, w - 0.006, 0.003), old, 0.004, top / 2 + 0.004, (s * w) / 2);
+    for (const z of [0.012, w - 0.012]) put(g, rbox(0.034, top - 0.022, 0.018, 0.003), old, 0.028, top / 2 + 0.004, s * z);
+  }
+  // what they hang in: posts, a beam over them, a sill, and boards over the edge of the wall
+  for (const s of [-1, 1]) {
+    put(out.frame, rbox(0.12, top, 0.03, 0.003), old, -0.1, top / 2, s * (hinge + 0.016));
+    put(out.frame, rbox(0.03, brow + 0.02, k.z / 2 + 0.03 - edge, 0.006), old, -0.052, (brow + 0.02) / 2, s * (edge + (k.z / 2 + 0.03 - edge) / 2 - 0.008));
+    put(out.frame, rbox(0.022, brow + 0.02, 0.022, 0.007), old, -0.03, (brow + 0.02) / 2, s * (k.z / 2 + 0.008));
+  }
+  put(out.frame, rbox(0.12, 0.03, hinge * 2 + 0.06, 0.003), old, -0.1, top + 0.016, 0);
+  put(out.frame, rbox(0.17, 0.022, hinge * 2 + 0.03, 0.005), wood(0x5a4838), -0.075, 0.011, 0);
   // a knob and its plate, on the side of the room; the leaf comes forward a different amount at every height
-  let face = 0;
-  out.right.updateMatrixWorld(true);
-  out.right.traverse((o) => { if (o.isMesh) for (const i of o.geometry.index.array) { v.fromBufferAttribute(o.geometry.attributes.position, i).applyMatrix4(o.matrixWorld); if (Math.abs(v.y - 1.06) < 0.09 && v.z + 0 < -hinge + 0.13 + hinge) face = Math.max(face, v.x); } });
+  let face = HUNG;
+  for (const [geo] of cut3.right) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - 1.06) < 0.09 && p.getZ(i) < 0.13 - hinge) face = Math.max(face, p.getX(i) + HUNG); }
   const brass = metal("dull"), knob = new THREE.Group(), lock = new THREE.Group();
   put(lock, rbox(0.007, 0.2, 0.046, 0.003, 5), brass, 0.0035, -0.03, 0);
   for (const y of [0.055, -0.115]) put(lock, new THREE.SphereGeometry(0.0045, 24, 14), brass, 0.007, y, 0).scale.x = 0.5;
@@ -78,11 +148,11 @@ export function frontDoor(h = 2.62) {
   put(lock, new THREE.BoxGeometry(0.003, 0.018, 0.005), plain(0x060403), 0.0068, -0.077, 0);
   put(knob, turn([[0, 0], [0.019, 0], [0.02, 0.004], [0.013, 0.008], [0.009, 0.014], [0.0085, 0.026], [0.013, 0.031], [0.024, 0.036], [0.0285, 0.045], [0.0275, 0.054], [0.021, 0.061], [0.012, 0.0635], [0.011, 0.0625], [0, 0.0632]], { round: true, seg: 72 }), brass, 0.006, 0, 0, 0, 0, -Math.PI / 2).scale.set(1, 1, 1.28);
   lock.add(knob);
-  lock.position.set(face, 1.06, -hinge + 0.07);
+  lock.position.set(face - HUNG, 1.06, -hinge + 0.07);
   out.right.add(lock);
   W.rest(lock, [-1, 0, 0], { key: "lock" }); // the leaf is not flat
   out.handle = knob;
-  out.set = (a) => { out.left.rotation.y = -a * 1.5; out.right.rotation.y = a * 1.5; };
+  out.set = (a) => { out.left.rotation.y = -a * 1.42; out.right.rotation.y = a * 1.42; };
   return out;
 }
 

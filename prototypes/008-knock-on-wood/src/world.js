@@ -798,7 +798,7 @@ export function buildOuter(visit, longer = 0) {
   b.floor(end, -2.65, -1.3, 0.7);
   b.wall("x", -1.3, end, -2.65, plaster, [{ at: -4.8, w: 1.0, h: 2.15 }]);
   b.wall("x", 0.7, end, -2.65, plaster, [{ at: -5.8, w: 1.0, h: 2.15 }]);
-  b.wall("z", end, -1.3, 0.7, plaster, [{ at: -0.3, w: 1.0, h: 1.9 }]);
+  b.wall("z", end, -1.3, 0.7, plaster, [{ at: -0.3, w: 0.96, h: 2.4 }]);
   const front = b.door("z", end + 0.08, -0.3, 1.1, 2.3, 1, true);
   R.front = front;
   for (const z of [-1.23, 0.63]) for (const [x0, x1] of [[end, z < 0 ? -5.3 : -6.3], [z < 0 ? -4.3 : -5.3, -2.65]]) b.add(box(x1 - x0, 0.95, 0.04, dark, (x0 + x1) / 2, 0.475, z, 1.4));
