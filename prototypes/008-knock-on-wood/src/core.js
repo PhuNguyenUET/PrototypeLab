@@ -60,10 +60,10 @@ export function cdOf(run, def) {
 }
 export function skillDef(id, sharpened, mod) {
   const s = D.SKILLS[id], m = D.MODS[mod];
-  if (m) { const d = skillDef(id, sharpened); return { ...d, ops: [...d.ops, ...(m.ops || [])], cd: d.cd - (m.cd || 0), text: m.ops ? `${d.text} ${m.text}` : d.text, ...(d.base !== undefined && { base: d.base + (m.base || 0) }) }; }
+  if (m) { const d = skillDef(id, sharpened); return { ...d, ops: [...d.ops, ...(m.ops || [])], cd: d.cd - (m.cd || 0), ...(d.base !== undefined && { base: d.base + (m.base || 0) }) }; }
   if (!sharpened) return s;
   const u = s.up;
-  return { ...s, ops: u.ops || s.ops, text: u.text || s.text, base: s.base === undefined ? undefined : s.base + (u.base || 0), cd: s.cd - (u.cd || 0) };
+  return { ...s, ops: u.ops || s.ops, base: s.base === undefined ? undefined : s.base + (u.base || 0), cd: s.cd - (u.cd || 0) };
 }
 /** [{id, up, own}] the head's skill first. */
 export function skillsOf(p) {
@@ -78,7 +78,15 @@ export function modsFor(p, id) {
   const d = defOf(p, id), fits = { enemy: d.target === "enemy", any: true, roll: d.base !== undefined && d.ops.some((o) => Object.values(o).includes("roll")), quick: !d.slow && d.cd > D.MIN_CD };
   return Object.keys(D.MODS).filter((m) => fits[D.MODS[m].on] && !(D.MODS[m].ops || []).some((o) => o.st && d.ops.some((x) => x.st === o.st && x.to === o.to)));
 }
-export const canLearn = (p, id) => !skillsOf(p).some((s) => s.id === id);
+/** "melee", "ranged" or "both": as it was carved, and as its head is, if that is somebody else's. */
+export function handOf(p) {
+  const own = D.ROLES[p.id].hand, h = p.head === "own" || p.head === "bare" ? null : D.ROLES[p.head]?.hand || (D.HEADS[p.head].far ? "ranged" : "melee");
+  return !h || h === own ? own : "both";
+}
+/** Can it use this skill at all? What says nothing of itself is for anybody. */
+export const canUse = (p, id) => !D.SKILLS[id].kind || ["both", D.SKILLS[id].kind].includes(handOf(p));
+export const knows = (p, id) => skillsOf(p).some((s) => s.id === id);
+export const canLearn = (p, id) => !knows(p, id) && canUse(p, id);
 export const learnFull = (p) => p.learnt.filter((s) => !s.extra).length >= D.SKILL_SLOTS - 1;
 /** forget: the learnt skill to drop when it already holds two. */
 export function learn(run, pid, id, forget, events, up = false) {
@@ -219,7 +227,7 @@ export const heirlooms = (of) => Object.keys(D.HEIRLOOMS).filter((id) => of.heir
 export function mark(run, counter) { if (run.tally) run.tally[counter] = (run.tally[counter] || 0) + 1; }
 
 // ---------- what changes the room ----------
-export const freshOmens = () => ({ blood: 0, red: false, soil: false, doll: false, tv: false });
+export const freshOmens = () => ({ blood: 0, red: false, soil: false, doll: false });
 /** blood counts up to OMEN_BLOOD; the rest are on or off. */
 export function omen(run, id, events) {
   const o = run.omens;

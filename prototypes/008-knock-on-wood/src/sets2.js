@@ -414,13 +414,13 @@ export const MORE = {
         if (s.mate) show.push(s.mate);
         Telly.take(rt, s.cam, { show, hide });
       }));
-      this.near(Math.min(2, d.step || 0));
+      this.near(Math.min(3, d.step || 0));
       A.play("switch", { gain: 0.5, rate: 0.7, pos: [2.2, 0.9, -1.6] });
       A.play("noise_01", { gain: 0.12, rate: 1.4, dur: 1.4, pos: [2.2, 0.9, -1.6] });
       wait(0.5).then(() => tween(0.7, (k) => { mat.uniforms.on.value = k; mat.uniforms.bad.value = 1 - k; }));
     },
-    near(n) { const s = S(); s.near = n; const [x, z, r] = [[0.62, -1.5, 0], [-0.98, -0.3, 0.6], [-0.42, 1.18, 2.4]][n]; s.it.position.set(x, 0, z); s.it.rotation.y = r; },
-    update(d) { this.near(Math.min(2, d.step || 0)); const t = D.EVENTS.tv.watch.near[d.step]; if (t) U.line(t, { cls: "verse", hold: 4 }); },
+    near(n) { const s = S(); s.near = n; const [x, z, r] = [[0.62, -1.5, 0], [-0.98, -0.3, 0.6], [-1.02, 0.5, 1.5], [-0.42, 1.18, 2.4]][n]; s.it.position.set(x, 0, z); s.it.rotation.y = r; },
+    update(d) { this.near(Math.min(3, d.step || 0)); const t = D.EVENTS.tv.watch.near[d.step]; if (t) U.line(t, { cls: "verse", hold: 4 }); },
     place: { watch: { at: [2.12, 0.375, -1.55], r: 0.2, h: 0.36, y: -0.1 }, leave: { at: [2.02, -0.03, -1.36], r: 0.06, h: 0.08, y: -0.08, below: true } },
     async watch(act, ev, info) {
       const s = S(), u = s.mat.uniforms, taken = ev.find((e) => e.t === "taken"), caught = taken || ev.some((e) => e.t === "gripped");
@@ -428,11 +428,12 @@ export const MORE = {
       A.play("ghostly", { gain: 0.1, rate: 0.5, dur: 4 });
       await wait(1.5);
       await tween(0.4, (k) => { u.bad.value = k; }); A.play("noise_02", { gain: 0.25, rate: 1.5, dur: 0.5, pos: [2.2, 0.9, -1.6] });
-      this.near(Math.min(2, info.step + 1));
+      this.near(Math.min(3, info.step + 1));
       if (caught) return this.arrive(taken?.who);
-      if (info.step >= 2) { s.it.position.set(-0.06, 0, 1.38); s.it.rotation.y = Math.PI; }
+      if (info.step >= 3) { s.it.position.set(-0.06, 0, 1.38); s.it.rotation.y = Math.PI; }
       await tween(0.5, (k) => { u.bad.value = 1 - k; });
       await wait(1.4);
+      if (info.step >= 3) { await wait(1.2); await this.off(); } // that was all of it
     },
     /** It has come all the way. who: the piece it takes in with it; without one it takes your hand. */
     async arrive(who) {
@@ -491,13 +492,22 @@ export const MORE = {
       A.play("squeak1", { gain: 0.3, rate: 0.4, pos: tvAt });
       if (n) await tween(2.4, (k) => { n.rotation.y = Math.PI * k; }); else await tween(2.4, (k) => { s.mate.rotation.y = Math.PI * k; });
       await wait(0.5);
-      await tween(0.5, (k) => { u.bad.value = 0.15 + 0.85 * k; });
-      A.play("switch", { gain: 0.5, pos: tvAt });
-      await tween(0.25, (k) => { u.on.value = 1 - k; });
-      await light({ glow: 0.05 }, 0.3);
-      await wait(0.9);
+      await this.off();
+      await wait(0.4);
     },
-    async leave() { const u = S().mat.uniforms; A.play("switch", { gain: 0.5, pos: [2.2, 0.9, -1.6] }); await tween(0.3, (k) => { u.on.value = 1 - k; }); await light({ glow: 0.15 }, 0.3); await wait(1.2); },
+    async leave() { await this.off(); await wait(0.5); },
+    /** The picture fails two or three times, and then the set is off, and stays off. */
+    async off() {
+      const u = S().mat.uniforms, L = W.lights, glow = L.glow, at = [2.2, 0.9, -1.6];
+      A.play("noise_02", { gain: 0.2, rate: 1.5, dur: 1.1, pos: at });
+      if (G.reducedFlicker) await tween(0.5, (k) => { u.bad.value = Math.max(u.bad.value, k); });
+      else for (const [on, t] of [[0.2, 0.12], [1, 0.34], [0.08, 0.1], [0.85, 0.26], [0.3, 0.14]]) { u.on.value = on; u.bad.value = on > 0.5 ? 0.7 : 1; L.glow = glow * (0.15 + 0.85 * on); await wait(t); }
+      A.play("switch", { gain: 0.5, pos: at });
+      const from = u.on.value;
+      await tween(0.25, (k) => { u.on.value = from * (1 - k); });
+      await light({ glow: 0.05 }, 0.3);
+      await wait(0.6);
+    },
   },
 
   // ------------------------------------------------ the coat

@@ -8,6 +8,7 @@ import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as Relics from "./relics.js";
 import { heirloomName } from "./things.js";
+import { skillLines, attackLines, guardLines, restLine } from "./lines.js";
 
 const { THREE, G } = W;
 const run = () => T.run();
@@ -83,13 +84,31 @@ export function numbers(pid) {
   const d = R.describe(run(), pid), row = U.el("div", "numbers");
   const with_ = (n, die) => (die ? `${n}+d${die}` : n);
   row.append(U.stat("heart", `${d.hp}/${d.max}`, "HP"), U.stat("sword", with_(d.atk, d.atkDie), "Attack, plus the die"), U.stat("shield", with_(d.guard, d.guardDie), "Guard, plus the die"));
-  if (d.far) row.append(U.tipped(U.stat("far", "", "Far blow"), () => "Its Attack is a far blow: from any row, on anybody."));
+  const [hi, hn, ht] = D.HANDS[R.handOf(run().pieces[pid])];
+  row.append(U.tipped(U.stat(hi, "", `${hn}. ${ht}`, "post"), () => [U.el("strong", "", hn), U.el("p", "", ht), d.far ? "Its Attack reaches both rows of the enemy, and it can attack from either of yours." : "Its Attack reaches their front row first."]));
   if (d.basic.text) row.append(U.tipped(U.stat(d.basic.icon, "", U.words(`${d.basic.name}. ${d.basic.text}`), "post"), () => [U.el("strong", "", d.basic.name), U.el("p", "tip__flavour", D.UI.basic), U.rule(d.basic.text)]));
-  if (d.post) row.append(U.tipped(U.stat(d.post.icon, "", U.words(d.post.text), "post"), () => d.post.text));
+  if (d.post) row.append(U.tipped(U.stat(d.post.icon, "", U.words(d.post.text), "post"), () => [U.el("strong", "", d.post.name), U.rule(d.post.text)]));
   if (d.edge) row.append(U.tipped(U.stat(d.edge.icon, "", U.words(d.edge.text), "post"), () => [U.el("strong", "", d.edge.name), U.rule(d.edge.text)]));
   if (d.back) row.append(U.tipped(U.stat(d.back.icon, "", U.words(`${d.back.name}. ${d.back.good} ${d.back.bad}`), "post back"), () => backTip(d.back)));
   return row;
 }
+// ---------- what a skill does, a line for each thing ----------
+/** Lines on paper. Words that mean something in the rules are explained when they are pointed at. */
+export function linesNode(lines) {
+  const box = U.el("span", "does");
+  for (const l of lines) {
+    if (l.title) { const t = U.el("span", "does__title"); t.append(U.ico(l.icon), l.title); box.append(t); continue; }
+    const row = U.el("span", "does__line" + (l.rest ? " does__line--rest" : "")), words = U.el("span");
+    words.append(...U.signs(l.text, l.icon));
+    row.append(U.ico(l.icon, "sign--" + l.icon), words);
+    box.append(row);
+  }
+  return box;
+}
+const filled = (lines, v) => lines.map((l) => (l.text ? { ...l, text: l.text.replace("{v}", v) } : l));
+/** The lines of something this piece can do, with v for its number. */
+export const linesFor = (p, id, v) => filled(id === "guard" ? guardLines() : id === "attack" ? attackLines(R.basicOf(p), D.EDGES[p.edge], R.headInfo(p).far) : skillLines(R.defOf(p, id)), v);
+
 /** What it came back as. */
 export const backTip = (b) => [U.el("strong", "", b.name), U.rule(b.good), U.rule(b.bad)];
 /** The long rest, in words. */
@@ -101,7 +120,7 @@ export function skillList(pid, full) {
   if (full && d.basic.text) {
     const li = U.el("li", "skill"), head = U.el("div", "skill__head");
     head.append(U.ico(d.basic.icon), U.el("b", "", d.basic.name), U.el("span", "skill__kind", D.UI.basic));
-    li.append(head, U.rule(d.basic.text));
+    li.append(head, linesNode([{ icon: d.basic.icon, text: d.basic.text }]));
     list.append(li);
   }
   for (const s of d.skills) {
@@ -118,22 +137,29 @@ export function skillList(pid, full) {
     }
     head.append(pips);
     li.append(head);
-    if (full) li.append(U.rule(s.text));
-    else U.tipped(li, () => s.text);
+    const lines = linesFor(run().pieces[pid], s.id, s.value);
+    if (full) li.append(linesNode(lines));
+    else U.tipped(li, () => linesNode(lines));
     list.append(li);
   }
   return list;
 }
 
 /** A paper card that can be chosen. parts: {icon, art, name, text, value, foot, cls, off, why} */
-export function card({ icon, pic, art, name, text, value, note, cls = "", off, why, isRule }, fn) {
-  const b = U.button("", () => { if (!off) { A.clack(undefined, 0.3); fn(); } }, "paper card " + cls + (off ? " card--off" : ""));
+export function card({ icon, pic, art, name, text, value, lines, note, cls = "", off, why, isRule }, fn) {
+  const b = U.button("", () => { if (!off) { A.clack(undefined, 0.3); fn(); } }, "paper card " + (lines ? "card--lines " : "") + cls + (off ? " card--off" : ""));
   if (off) b.setAttribute("aria-disabled", "true");
   if (art) b.append(art);
   if (icon) b.append(Relics.ico(pic, icon, "card__icon"));
   if (name) b.append(U.el("span", "card__name", name));
   if (value) b.append(typeof value === "string" ? U.rule(value, "card__value", "span") : value);
   if (text) b.append(isRule ? U.rule(text, "card__text", "span") : U.el("span", "card__text", text));
+  if (lines) {
+    b.append(linesNode(lines));
+    // with the keyboard there is nothing to point with: all of its words at once
+    b.addEventListener("keyup", (e) => { const r = b.getBoundingClientRect(), o = U.root.getBoundingClientRect(); if (e.key === "Tab") { U.mouse.x = r.right - o.left; U.mouse.y = r.top - o.top; U.tip(b, U.factsIn(b)); } });
+    b.addEventListener("blur", () => U.tip(b));
+  }
   if (note) b.append(U.el("span", "card__note", note));
   if (why) b.append(U.el("span", "card__why", why));
   return b;
@@ -143,7 +169,8 @@ export function card({ icon, pic, art, name, text, value, note, cls = "", off, w
 /** judge(pid) -> {off, note}. Resolves to a piece id, or null. */
 export function pickPiece(title, judge = () => ({}), { ids, cancel = "Back", auto } = {}) {
   const r = run(), gen = G.gen;
-  const list = ids || [...r.party, ...r.shelf];
+  // only those it can be: nobody is shown that can't be chosen
+  const list = (ids || [...r.party, ...r.shelf]).filter((pid) => !judge(pid).off);
   return new Promise((resolve) => {
     const layer = U.el("div", "veil");
     const done = (v) => { if (gen !== G.gen) return; layer.remove(); U.tip(null); resolve(v); };
@@ -152,15 +179,15 @@ export function pickPiece(title, judge = () => ({}), { ids, cancel = "Back", aut
       const j = judge(pid), body = U.el("span", "card__body");
       body.append(numbers(pid));
       const known = U.el("span", "card__skills");
-      for (const s of R.describe(r, pid).skills) known.append(U.tipped(U.stat(s.icon, s.name, s.name), () => s.text));
+      for (const s of R.describe(r, pid).skills) known.append(U.tipped(U.stat(s.icon, s.name, s.name), () => linesNode(linesFor(r.pieces[pid], s.id, s.value))));
       body.append(known);
-      cards.append(card({ art: face(pid), name: R.describe(r, pid).name, value: body, note: j.note, why: r.shelf.includes(pid) ? D.UI.onShelf : "", off: j.off, cls: "card--piece" }, () => done(pid)));
+      cards.append(card({ art: face(pid), name: R.describe(r, pid).name, value: body, note: j.note, why: r.shelf.includes(pid) ? D.UI.onShelf : "", cls: "card--piece" }, () => done(pid)));
     }
     const back = U.button(cancel, () => done(null), "tagbtn");
     back.dataset.back = "1";
-    layer.append(U.el("h2", "", title), cards, back);
+    layer.append(U.el("h2", "", list.length ? title : D.UI.nobody), cards, back);
     U.layers.over.append(layer);
-    cards.querySelector("button:not(.card--off)")?.focus({ preventScroll: true });
+    (cards.querySelector("button") || back).focus({ preventScroll: true });
     if (G.auto) done(auto ?? list[0]);
   });
 }
@@ -181,14 +208,23 @@ export function choose(title, options, { cancel = "Back" } = {}) {
 }
 /** A skill's number outside a fight: the die, and what is added to it. */
 export const dieText = (base) => (base ? `die + ${base}` : "the die");
+/** All the lines of a skill by itself, not yet anybody's. */
+export const defLines = (s) => [...filled(skillLines(s), dieText(s.base)), restLine(s.slow ? s.cd : Math.max(D.MIN_CD, s.cd), s.slow)];
+/** Whose hands it is for, if it isn't for everybody's. */
+function kindTag(s) {
+  if (!s.kind) return undefined;
+  const [icon, name, text] = D.KINDS[s.kind], v = U.el("span", "card__value card__kind");
+  v.append(U.ico(icon), name);
+  return U.tipped(v, () => [U.el("strong", "", name), text]);
+}
 export function skillCard(id, extra = {}, up = false) {
   const s = R.skillDef(id, up);
-  const rest = s.slow ? s.cd : Math.max(D.MIN_CD, s.cd);
-  return { icon: s.icon, name: s.name + (up ? " +" : ""), text: s.text.replace("{v}", dieText(s.base)), value: s.cd ? `{${s.slow ? "slow" : "clock"}}${rest}` : "", isRule: true, cls: s.rare ? "card--rare" : "", ...extra };
+  return { icon: s.icon, name: s.name + (up ? " +" : ""), lines: defLines(s), value: kindTag(s), cls: s.rare ? "card--rare" : "", ...extra };
 }
 export function headCard(id, extra = {}) {
   const h = D.HEADS[id] || D.ROLES[id], s = D.SKILLS[h.skill], b = D.BASIC[id];
-  return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? " {far}" : ""}`, text: `${b.name}: ${b.text} ${s.name}: ${s.text.replace("{v}", dieText(s.base))}`, isRule: true, note: D.HEADS[id]?.text, ...extra };
+  const lines = [{ title: b.name, icon: "sword" }, { icon: b.icon, text: b.text }, { title: s.name, icon: s.icon }, ...defLines(s)];
+  return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? ", ranged {far}" : ""}`, lines, note: D.HEADS[id]?.text, ...extra };
 }
 
 // ---------- the box of pieces ----------

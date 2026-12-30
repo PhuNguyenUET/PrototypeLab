@@ -16,7 +16,7 @@ import * as Bot from "./bot.js";
 import * as St from "./stage.js";
 import * as Unease from "./unease.js";
 import { SETS } from "./sets.js";
-import { card, pickPiece, choose, skillCard, headCard, face, numbers, openBox, boxOpen, dieText } from "./cards.js";
+import { card, pickPiece, choose, skillCard, headCard, face, numbers, openBox, boxOpen, linesNode, defLines } from "./cards.js";
 
 const { THREE, G, mesh, plain, tween, wait } = W;
 const run = () => T.run();
@@ -44,7 +44,7 @@ export async function announce(events, { won = false } = {}) {
       case "move": await T.hop(e.from, e.to); break;
       case "heal": if (e.n > 0) toast(`${who} +${e.n}`, "heart"); break;
       case "hit": if (e.n > 0) { toast(`${who} −${e.n}`, "heart"); A.clack(undefined, 0.5); } break;
-      case "max": toast(`${who} ${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} most HP`, "heart"); break;
+      case "max": toast(`${who} ${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} max HP`, "heart"); break;
       case "carve": toast(`${who} ${STAT[e.stat][1]} +${e.n}`, STAT[e.stat][0]); break;
       case "omen": Unease.noticed(e.id); break;
       case "dropped": { const it = D.RELICS[e.id] || D.KEEPSAKES[e.id]; if (it) toast(`${it.name} stays here`, it.icon, e.id); Keep.sync(); break; }
@@ -53,8 +53,8 @@ export async function announce(events, { won = false } = {}) {
       case "join": toast(`${who} ${e.where === "shelf" ? "waits on the shelf" : "stands on the board"}`, "piece"); T.syncSide(); break;
       case "lose": toast(`${who} is gone`, "skull"); T.syncSide(); break;
       case "die": await U.line(`${who}. ${D.TEXT.lost[0]}`); T.syncSide(); break;
-      case "keepsake": toast(D.KEEPSAKES[e.id].name, D.KEEPSAKES[e.id].icon, e.id); Keep.sync(); break;
-      case "relic": toast(D.RELICS[e.id].name, D.RELICS[e.id].icon, e.id); Keep.sync(); break;
+      case "keepsake": await Keep.found(e.id, D.KEEPSAKES[e.id]); break;
+      case "relic": await Keep.found(e.id, D.RELICS[e.id]); break;
       case "head": toast(D.HEADS[e.id]?.name || "A head", "skull"); break;
       case "skill": toast(`${who}: ${D.SKILLS[e.id].name}`, D.SKILLS[e.id].icon); break;
       case "sharpen": toast(`${who}: ${D.SKILLS[e.id].name} sharpened`, D.SKILLS[e.id].icon); break;
@@ -132,14 +132,14 @@ async function forgetFor(pid, id) {
   if (G.auto) return p.learnt[0].id;
   return choose(D.UI.replace, p.learnt.map((s) => ({ id: s.id, ...skillCard(s.id) })));
 }
-const canTake = (id) => (pid) => (R.canLearn(run().pieces[pid], id) ? { note: R.learnFull(run().pieces[pid]) ? "Must forget one" : "" } : { off: true, note: "Already knows it" });
+const canTake = (id) => (pid) => (R.canLearn(run().pieces[pid], id) ? { note: R.learnFull(run().pieces[pid]) ? "Must forget one" : "" } : { off: true });
 
 // ---------- after a fight, and other gifts ----------
 /** A card that changes something one of them can do already: whose, and which. */
 function putCard(o, fn) {
   const x = (o.kind === "mod" ? D.MODS : D.EDGES)[o.id], s = o.kind === "mod" ? D.SKILLS[o.skill] : { icon: "sword", name: D.UI.attack }, value = U.el("span", "card__value card__whose");
   value.append(U.el("span", "", nameOf(o.pid)), U.stat(s.icon, s.name));
-  return card({ art: face(o.pid), icon: x.icon, name: x.name, value, text: o.kind === "mod" ? `Also: ${x.text}` : x.text, isRule: true, cls: "card--piece card--sharp card--put" }, fn);
+  return card({ art: face(o.pid), icon: x.icon, name: x.name, value, lines: [{ icon: x.icon, text: x.text }], cls: "card--piece card--sharp card--put" }, fn);
 }
 async function reward(p) {
   const r = run();
@@ -170,7 +170,7 @@ async function chest(p) {
   const r = run(), X = D.CHEST_TEXT, c = D.CHESTS[p.kind], box = !!D.DARES[p.kind];
   if (G.auto) return bot();
   const fresh = St.on() !== "chest", set = await staged("chest", p);
-  if (fresh) U.line(X.say[p.kind], { cls: "verse", hold: 3.5 });
+  if (fresh && R.hint(T.meta(), "chest:" + p.kind)) U.line(X.say[p.kind], { cls: "verse", hold: 3.5 });
   const relics = c.relics && c.relics + (p.kind === "elite" && R.has(r, "coin") ? 1 : 0), n = (t, k) => (k ? t.replace("{n}", k) : "");
   const i = await St.ask({ spots: [{ id: 0, label: box ? X.look : X.open, tip: [n(X.relics, relics), n(c.fine ? X.fine : X.cards, c.cards), n(X.buttons, c.buttons)].filter(Boolean).join(". "), ...set.spot(p.kind) }], foot: [{ id: LEAVE, label: box ? X.go : X.leave, back: true }] });
   if (i === LEAVE) return R.openChest(r, false);
@@ -203,8 +203,8 @@ function sharpenPick(title, cancel) {
     put(title);
     for (const x of R.sharpenable(r)) {
       const mod = r.pieces[x.pid].mods?.[x.id], now = R.skillDef(x.id, false, mod), then = R.skillDef(x.id, true, mod);
-      const what = then.cd < now.cd ? `Ready every ${Math.max(D.MIN_CD, then.cd)} turns` : then.text !== now.text ? then.text.replace("{v}", dieText(then.base)) : `die + ${then.base} instead of die + ${now.base}`;
-      cards.append(card({ art: face(x.pid), icon: now.icon, name: now.name, value: nameOf(x.pid), text: what, cls: "card--piece card--sharp" }, () => done(x)));
+      const what = then.cd < now.cd ? "Rests a turn less" : then.base === undefined || then.base === now.base ? "" : `Its number: +${then.base - now.base}`;
+      cards.append(card({ art: face(x.pid), icon: now.icon, name: now.name, value: nameOf(x.pid), lines: defLines(then), note: what, cls: "card--piece card--sharp" }, () => done(x)));
     }
     if (cancel) foot.append(plainButton(D.UI.back, () => done(null), true));
   }, { auto: R.sharpenable(r)[0] || null });
@@ -280,7 +280,7 @@ async function camp() {
   const fresh = St.on() !== "camp", set = await staged("camp"), info = R.campInfo(r);
   if (fresh) U.line(T0.intro[r.act % 3], { cls: "verse", hold: 3.5 });
   const spots = [];
-  if (info.rest) spots.push({ id: "rest", label: T0.rest, tip: `${T0.restNote} ${Math.round(R.campHeal(r) * 100)}%`, ...set.spots.rest });
+  if (info.rest) spots.push({ id: "rest", label: T0.rest, tip: `${T0.restNote} ${Math.round(R.campHeal(r) * 100)}% of their max HP`, ...set.spots.rest });
   if (!info.warmed) spots.push({ id: "sharpen", label: T0.sharpen, tip: T0.sharpenNote, off: !info.sharpen, ...set.spots.sharpen });
   if (info.swap) spots.push({ id: "swap", label: T0.swap, tip: T0.swapNote, ...set.spots.swap });
   spots.push({ id: "warm", label: T0.warm, tip: T0.warmNote, off: info.warm.every((w) => w.off), ...set.spots.warm });
@@ -298,7 +298,7 @@ async function camp() {
     return events;
   }
   const odds = Object.fromEntries(info.warm.map((w) => [w.pid, w]));
-  const pid = await St.who(T0.warm + "?", (id) => ({ off: odds[id].off, tip: odds[id].chance ? `${T0.warmNote}. ${Math.round(odds[id].chance * 100)}%: they keep it` : T0.warmNote }));
+  const pid = await St.who(T0.warm + "?", (id) => ({ off: odds[id].off, tip: odds[id].chance ? `${T0.warmNote}. ${Math.round(odds[id].chance * 100)}% chance: you lose this piece for good` : T0.warmNote }));
   if (!pid) return [];
   const was = St.S.seated;
   if (was && was !== pid && St.man(was)) await St.goHome(was);
@@ -336,7 +336,7 @@ async function saw() {
   const offers = R.sawOffers(r), spots = await set.offer(offers, pid);
   const i = await St.ask({ text: D.SAW_TEXT.onto, spots: offers.map((o, k) => {
     const c = headCard(o.head === "own" ? pid : o.head), s = o.knows && skillCard(o.knows);
-    return { id: k, label: o.head === "own" ? D.SAW_TEXT.own : c.name, ...spots[k], tip: c.value, body: () => { const b = U.el("div"); b.append(U.rule(c.text)); if (s) b.append(U.el("p", "", `${s.name}: ${s.text}`)); return b; }, why: c.note };
+    return { id: k, label: o.head === "own" ? D.SAW_TEXT.own : c.name, ...spots[k], tip: c.value, body: () => linesNode([...c.lines, ...(s ? [{ title: s.name, icon: s.icon }, ...s.lines] : [])]), why: c.note };
   }) });
   const o = offers[i], more = R.sawTake(r, i), q = r.pieces[pid];
   commit();
@@ -393,7 +393,7 @@ async function pedlar(p) {
     const g = St.S.goods[id], cost = R.pedlarPrice(r, item, i);
     if (!g) return;
     pay[id] = { item, i };
-    spots.push({ id, label: c.name, name: c.name, bare: true, below: true, icon: c.icon, tip: [c.value, c.text].filter((x) => typeof x === "string" && x).join(". "), cost, off: r.buttons < cost, why: r.buttons < cost ? D.EVENT_WHY.buttons : "", at: [g.x, 0.004, g.z + 0.045], r: 0.055, h: 0.07, glow: g.g.userData.glow });
+    spots.push({ id, label: c.name, name: c.name, bare: true, below: true, icon: c.icon, tip: c.lines ? [c.value, linesNode(c.lines)] : [c.value, c.text].filter((x) => typeof x === "string" && x).join(". "), cost, off: r.buttons < cost, why: r.buttons < cost ? D.EVENT_WHY.buttons : "", at: [g.x, 0.004, g.z + 0.045], r: 0.055, h: 0.07, glow: g.g.userData.glow });
   };
   p.skills.forEach((id, i) => id && good("skill" + i, skillCard(id), "skill", i));
   p.keepsakes.forEach((id, i) => { if (id) { const k = D.KEEPSAKES[id]; good("keepsake" + i, { icon: k.icon, pic: id, name: k.name, text: k.effect }, "keepsake", i); } });
@@ -451,7 +451,7 @@ async function book(p) {
   if (fresh) U.line(T0.intro, { cls: "verse", hold: 3.5 });
   const spots = p.options.map((id, i) => {
     const c = skillCard(id);
-    return { id: i, label: c.name, icon: c.icon, tip: [c.value, c.text].join(". "), at: [(i - (p.options.length - 1) / 2) * 0.17, 0.004, 0.13], r: 0.055, h: 0.06, below: true, glow: St.S.pages[i]?.userData.glow };
+    return { id: i, label: c.name, icon: c.icon, tip: linesNode(c.lines), at: [(i - (p.options.length - 1) / 2) * 0.17, 0.004, 0.13], r: 0.055, h: 0.06, below: true, glow: St.S.pages[i]?.userData.glow };
   });
   const i = await St.ask({ spots, foot: [{ id: LEAVE, label: `${T0.tear}  +${D.BUTTONS.tear}`, tip: T0.tearNote }] });
   if (i === LEAVE) { await set.tear(); return R.bookTear(r); }
@@ -514,12 +514,19 @@ async function final() {
 async function arrange() {
   if (G.auto) return bot();
   const gen = G.gen;
-  if (St.on()) await St.close();
+  // straight from where the piece was found: what stood there is cleared away in the dark, and the board isn't shown in between
+  if (St.on()) await St.close(true); else await St.light({ lamp: 0, glow: 0 }, 0.35);
   if (gen !== G.gen) return [];
-  await Team.arrange();
+  T.T.view = "board";
+  T.syncBoard();
+  T.restDie();
+  const ready = Team.arrange(() => St.light({ lamp: 0, glow: 0 }, 0.35));
+  St.light({ lamp: 1, glow: 0 }, 0.6);
+  await ready;
   if (gen !== G.gen) return [];
   T.syncSide();
   T.frameBoard(0.01);
+  St.light({ lamp: 1, glow: 0 }, 0.6);
   return R.arrangeDone(run());
 }
 

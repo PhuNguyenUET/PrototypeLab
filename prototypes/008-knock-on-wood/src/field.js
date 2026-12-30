@@ -14,6 +14,8 @@ import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as Mood from "./mood.js";
 import * as Bot from "./bot.js";
+import { linesNode, linesFor } from "./cards.js";
+import { said } from "./lines.js";
 import { shake } from "./stage.js";
 
 const { THREE, G, mesh, tween, wait } = W;
@@ -181,6 +183,8 @@ async function cast() {
 const sumText = (a) => (!a.needs ? "" : !a.known ? `${a.base} + ` : `${a.base} + ${a.die}${a.extra ? " + " + a.extra : ""}${a.mult > 1 ? " ×" + a.mult : ""}${a.sharp ? " +" + a.sharp : ""}`);
 const sumSay = (a) => (!a.needs ? "" : a.known ? `, ${a.value}, that is ${sumText(a)}` : `, ${a.min} to ${a.max}, that is ${a.base} and the die`);
 /** The number of an order, large, and what it is made of under it. Until the throw: from the least to the most. */
+const shownOf = (a) => (a.min === a.max ? a.min : `${a.min}–${a.max}`);
+const linesOf = (a, pid) => linesFor(run().pieces[pid], a.id, shownOf(a));
 function sumNode(a, cls) {
   const box = U.el("span", cls);
   if (!a.needs) return box;
@@ -251,12 +255,7 @@ function layout(dur = 0.3) {
 
 // ---------- tags ----------
 const CHIP = { crowd: "dmg", clock: "dmg", sword: "dmg", far: "dmg", "sword-all": "dmg", "sword-row": "dmg", shield: "guard", shields: "guard", "shield-wall": "guard", ward: "guard", rot: "curse", cracked: "curse", dull: "curse", nail: "curse", hold: "curse", swallow: "curse", skull: "curse", heal: "heal", sharp: "heal" };
-/** An icon, a name, and what it does, in words. */
-function fact(icon, name, text, n) {
-  const p = U.el("p", "fact"), b = U.el("b", "", name + (n === undefined ? "" : " " + n));
-  p.append(U.ico(icon, "fact__ico"), b, U.el("span", "", text));
-  return p;
-}
+const { fact } = U;
 const NO_NUMBER = ["held", "hidden", "focus", "wall"];
 const statusFact = (k, n) => fact(D.STATUS[k].icon, D.STATUS[k].name, D.STATUS[k].text, NO_NUMBER.includes(k) ? undefined : n);
 /** What it means to do. Each sign can be pointed at: what it is, and what the statuses it brings do. */
@@ -271,7 +270,7 @@ function intentNode(u) {
     if (i.st && ["dmg"].includes(CHIP[i.icon])) chip.append(U.ico(D.STATUS[i.st[0]].icon, "chip__with"));
     if (i.shift) chip.append(U.ico("shift", "chip__with"));
     if (i.tag === "fuse") chip.classList.add("chip--fuse");
-    U.tipped(chip, () => [U.el("strong", "", i.name), U.el("p", "", i.text), i.st ? statusFact(i.st[0], i.st[1]) : null]);
+    U.tipped(chip, () => [U.el("strong", "", i.name), i.text]);
     box.append(chip);
   }
   // its passive shows as an icon; the Angel's eye brightens while something is aimed at it
@@ -280,7 +279,7 @@ function intentNode(u) {
     const chip = U.el("span", "chip chip--trait");
     chip.append(U.ico(own.icon));
     if (u.def.trait === "watched" && run().fight?.queue.some((o) => o.target === u.key)) chip.classList.add("chip--on");
-    U.tipped(chip, () => [U.el("strong", "", own.name), U.el("p", "tip__flavour", "Passive"), U.el("p", "", own.text)]);
+    U.tipped(chip, () => [U.el("strong", "", own.name), U.el("p", "tip__flavour", "Passive"), own.text]);
     box.prepend(chip);
   }
   box.setAttribute("aria-label", u.intent?.text || "");
@@ -449,9 +448,9 @@ function actionArc(u) {
     if (a.reach) b.append(U.ico(a.reach === "far" ? "far" : "sword", "orb__reach"));
     b.append(U.ico(a.icon), a.left ? (a.slow ? U.el("b", "orb__left", a.left) : nails(a.left)) : sumNode(a, "orb__sum"), slowNode(a), U.el("kbd", "", i + 1));
     if (a.left) b.classList.add("orb--resting");
-    b.setAttribute("aria-label", U.words(`${a.name}. ${a.text}${a.slow ? ` ${D.SLOW[1]}. ${D.SLOW[2]}` : ""} ${a.why}`));
+    b.setAttribute("aria-label", U.words(`${a.name}. ${said(linesOf(a, u.key))}${a.slow ? ` ${D.SLOW[1]}. ${D.SLOW[2]}` : ""} ${a.why}`));
     b.setAttribute("aria-disabled", String(!a.ready));
-    U.tipped(b, () => [U.el("strong", "", a.name), a.id === "attack" ? U.el("p", "tip__flavour", D.UI.basic) : null, a.text, a.reach ? fact(...(a.reach === "far" ? D.REACH.far : D.REACH.near)) : null, a.slow ? fact(D.SLOW[0], D.SLOW[1], `${a.cd - 1} turns after use. ${D.SLOW[2]}`) : a.cd ? U.el("p", "tip__flavour", `Rests ${a.cd - 1} ${a.cd === 2 ? "turn" : "turns"} after use.`) : null, a.why]);
+    U.tipped(b, () => [U.el("strong", "", a.name), a.id === "attack" ? U.el("p", "tip__flavour", D.UI.basic) : null, linesNode(linesOf(a, u.key)), a.reach ? fact(...(a.reach === "far" ? D.REACH.far : D.REACH.near)) : null, a.slow ? fact(D.SLOW[0], D.SLOW[1], `${a.cd - 1} turns after use. ${D.SLOW[2]}`) : a.cd ? U.el("p", "tip__flavour", `Rests ${a.cd - 1} ${a.cd === 2 ? "turn" : "turns"} after use.`) : null, a.why]);
     b.addEventListener("pointerdown", (e) => { if (a.ready && a.target !== "none") { F.pull = a; a.at = [e.clientX, e.clientY]; choose(a); } });
     // once the pointer has gone on to look for a target, the chosen one is in nobody's way
     if (F.aim?.id === a.id) {
@@ -584,7 +583,7 @@ const targetValue = (key) => (F.aim.target === "enemyRow" ? unit(key).row : key)
 function previewFor(key) {
   const a = F.aim, me = F.lifted, t = unit(key);
   if (!a || !t) return null;
-  if (t.side !== "foe") return { [key]: a.text };
+  if (t.side !== "foe") return { [key]: a.needs ? a.name + " " + shownOf(a) : a.name };
   if (!a.needs) return { [key]: a.name };
   const skill = a.id === "attack" ? null : R.defOf(run().pieces[me.key], a.id);
   const shots = skill ? 0 : R.basicOf(run().pieces[me.key]).shots || 0, ops = skill ? skill.ops.filter((o) => o.dmg) : [{ hits: shots }];

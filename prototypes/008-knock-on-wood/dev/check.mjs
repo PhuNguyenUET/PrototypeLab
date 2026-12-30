@@ -2,6 +2,7 @@
 // a saved and reloaded run goes on exactly the same, and every skill, trait and event comes up. node dev/check.mjs [seconds]
 import * as R from "../src/rules.js";
 import * as D from "../src/data.js";
+import { skillLines } from "../src/lines.js";
 import * as Bot from "../src/bot.js";
 import * as C from "../src/core.js";
 import { PATHS } from "../src/paths.js";
@@ -197,6 +198,9 @@ const SECONDS = Number(process.argv[2] || 60);
 let s = 12345 + Number(process.argv[3] || 0);
 const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647);
 const any = (a) => a[Math.floor(rnd() * a.length)];
+// every skill says what it does, a line for each thing
+for (const id in D.SKILLS) for (const up of [false, true]) { const t = skillLines(R.skillDef(id, up)).map((l) => l.text).join(" "); if (!t || /undefined|NaN/.test(t) || (R.skillDef(id, up).base !== undefined) !== t.includes("{v}")) { console.error("FAIL: the lines of " + id, t); process.exit(1); } }
+
 const seen = { skill: new Set(), trait: new Set(), act: new Set(), pending: new Set(), move: new Set(), ending: new Set(), omen: new Set(), relic: new Set(), heirloom: new Set(), bonus: new Set(), basic: new Set() };
 // the turn on which each skill was last used, to see that none is ever ready on the next
 const used = new WeakMap();
@@ -437,7 +441,7 @@ const gaps = {
   basics: missing(Object.values(D.BASIC).map((b) => b.name), seen.basic),
   traits: missing([...new Set(Object.values(D.ENEMIES).map((e) => e.trait).filter(Boolean))], seen.trait),
   acts: missing([...events.filter((id) => !D.EVENTS[id].last).map((id) => id + ".leave"), "circle.give", "circle.blood", "circle.call", "grave.raise", "dinner.swap", "camp.swap", "boxes.small", "boxes.middle", "boxes.large", "tray.take", "tray.cut", "grave.dig", "grave.bury", "tree.cut", "dinner.sit", "dinner.all", "dinner.lid", "camera.all", "camera.develop", "friends.tobias", "friends.ines", "friends.wren", "tv.watch", "tv.leave", "camp.warm"], seen.act),
-  omens: missing(["blood", "red", "soil", "doll", "tv"], seen.omen),
+  omens: missing(["blood", "red", "soil", "doll"], seen.omen),
   relics: missing(Object.keys(D.RELICS), seen.relic),
   heirlooms: missing(Object.entries(D.HEIRLOOMS).flatMap(([id, h]) => Array.from({ length: h.levels }, (_, i) => id + (i + 1))), seen.heirloom),
   dice: missing(["milktooth4", "milktooth6", "knuckle4", "knuckle6"], seen.bonus),

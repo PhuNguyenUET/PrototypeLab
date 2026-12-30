@@ -9,7 +9,6 @@ import { blood, flame, stutter } from "./stage.js";
 import * as Blood from "./blood.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
-import * as Telly from "./telly.js";
 import * as Mood from "./mood.js";
 import { sitting, onTheFloor, FROM, flicker, END, pace } from "./girl.js";
 import { mirrorGlass, painting } from "./clues.js";
@@ -141,13 +140,12 @@ const fresh = [];
 export const noticed = (id) => { if (!G.auto && id !== "blood") fresh.push(id); };
 /** After an event: your head turns to whatever is different now. Nothing is said about it. */
 export async function look() {
-  const LOOK = { red: [[0.75, 1.5, 0.15], [2.53, 1.5, -0.35], 44], doll: [[0, 1.42, 0.62], [0, 1.1, -1.4], 36], tv: [[0.35, 1.4, 0.35], [2.24, 0.88, -1.6], 38], soil: [[-0.05, 1.3, 0.3], [-0.08, 0.8, -0.5], 40] };
+  const LOOK = { red: [[0.75, 1.5, 0.15], [2.53, 1.5, -0.35], 44], doll: [[0, 1.42, 0.62], [0, 1.1, -1.4], 36], soil: [[-0.05, 1.3, 0.3], [-0.08, 0.8, -0.5], 40] };
   for (const id of fresh.splice(0)) {
     const v = LOOK[id];
     if (!v) continue;
     T.T.view = "look";
     if (id === "red") A.play("thunder", { gain: 0.35, rate: 0.6, dur: 3 });
-    if (id === "tv") A.play("switch", { gain: 0.4, rate: 0.7, pos: [2.2, 0.9, -1.6] });
     if (id === "doll") A.play("creak", { gain: 0.35, rate: 0.7, pos: [0, 0.6, -1.4] });
     await W.camTo(v[0], v[1], 1.5, v[2]);
     if (id !== "soil") await stutter(2);
@@ -158,7 +156,7 @@ export async function look() {
 
 let left = null, told = "", waver = 30;
 const DROPS = [[-0.52, 0.02, 0.026], [0.5, -0.3, 0.034], [-0.24, 0.55, 0.03], [0.3, 0.52, 0.022], [-0.46, -0.44, 0.04], [0.05, -0.55, 0.05]];
-/** Blood on the table, soil across it, a doll in the tall chair, the television that stays on, the red window. */
+/** Blood on the table, soil across it, a doll in the tall chair, the red window. */
 function room(r, dt) {
   const o = r?.omens, on = !!o && T.T.root.visible && P.group.visible;
   if (!left) { left = new THREE.Group(); left.position.y = T.TOP; W.scene.add(left); }
@@ -179,7 +177,6 @@ function room(r, dt) {
       if (o.doll) { const d = M.figure("daughter", { h: 0.62, finish: "paint", base: null, tint: 0x8a7f76 }); d.position.set(0, 0.5 - T.TOP, -1.4); left.add(d); }
     }
   }
-  if (T.T.view !== "stage") Telly.idle(P, on && !!o.tv, dt);
   if (!on || still() || T.T.view === "stage" || G.auto) return;
   if (o.blood + (o.red ? 2 : 0) > 1 && (waver -= dt) <= 0) { waver = 45 + Math.random() * 60 - o.blood * 5; stutter(1 + Math.floor(Math.random() * 3)); }
 }

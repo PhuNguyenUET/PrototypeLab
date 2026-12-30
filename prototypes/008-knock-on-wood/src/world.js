@@ -80,6 +80,7 @@ export const rig = { pos: new THREE.Vector3(0, 1.32, 0.9), look: new THREE.Vecto
 export function init(container) {
   host = container;
   renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+  renderer.debug.checkShaderErrors = false; // asking for the errors makes everything wait for each shader; set it to true when writing one
   renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -98,10 +99,10 @@ export function init(container) {
   postScene = new THREE.Scene();
   postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   postMat = new THREE.ShaderMaterial({
-    uniforms: { tDiffuse: { value: target.texture }, tAir: { value: Air.texture() }, airy: { value: 1 }, res: { value: new THREE.Vector2(854, 480) }, time: { value: 0 }, black: { value: 0 }, exposure: { value: 1.15 }, eye: { value: 0 }, thin: { value: 0 }, blood: { value: 0 }, wood: { value: 0 }, mood: { value: 0 }, amt: { value: 0 }, deep: { value: 0 }, drain: { value: 0 }, tone: { value: new THREE.Vector3(1, 1, 1) }, cut: { value: null }, blink: { value: 0 } },
+    uniforms: { tDiffuse: { value: target.texture }, tAir: { value: Air.texture() }, airy: { value: 1 }, res: { value: new THREE.Vector2(854, 480) }, time: { value: 0 }, black: { value: 0 }, exposure: { value: 1.15 }, eye: { value: 0 }, thin: { value: 0 }, blood: { value: 0 }, red: { value: 0 }, wood: { value: 0 }, mood: { value: 0 }, amt: { value: 0 }, deep: { value: 0 }, drain: { value: 0 }, tone: { value: new THREE.Vector3(1, 1, 1) }, cut: { value: null }, blink: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: `
-      uniform sampler2D tDiffuse, tAir; uniform float airy; uniform vec2 res; uniform float time, black, exposure, eye, thin, blood, wood, mood, amt, deep, drain; uniform vec3 tone; uniform sampler2D cut; uniform float blink; varying vec2 vUv;
+      uniform sampler2D tDiffuse, tAir; uniform float airy; uniform vec2 res; uniform float time, black, exposure, eye, thin, blood, red, wood, mood, amt, deep, drain; uniform vec3 tone; uniform sampler2D cut; uniform float blink; varying vec2 vUv;
       float hash(vec2 p);
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
@@ -120,9 +121,9 @@ export function init(container) {
         float l = dot(c, vec3(0.299, 0.587, 0.114)), flame = smoothstep(0.16, 0.42, c.r - c.b) * smoothstep(0.35, 0.8, l), wide = res.x / res.y, dark = 0.0;
         c = mix(c, l * tone, drain * (1.0 - 0.85 * flame));
         vec2 d = uv - 0.5; float r = length(d);
-        if (is(2.0)) {                                   // the Sleeper: lids, and now and then they close
-          float shut = amt * (0.10 + 0.08 * deep + 0.035 * sin(time * 0.27) + 0.42 * blink), lid = 0.5 - shut - 1.05 * d.x * d.x * (0.25 + shut);
-          dark = smoothstep(lid - 0.16, lid + 0.03, abs(d.y + 0.015));
+        if (is(2.0)) {                                   // the Sleeper: lids. They sink now and then, but only from above and below: the middle always stays clear
+          float shut = amt * (0.06 + 0.02 * deep + 0.01 * sin(time * 0.27) + 0.05 * blink), lid = 0.5 - shut - 0.16 * d.x * d.x;
+          dark = smoothstep(lid - 0.09, lid + 0.02, abs(d.y));
         } else if (is(3.0)) {                             // the Gamekeeper: boughs that close behind you
           float open = 0.42 - 0.13 * deep, side = uv.x < 0.5 ? uv.x : 1.0 - uv.x, y = uv.y + 0.006 * sin(time * 0.45 + uv.x * 6.0);
           float b1 = texture2D(cut, vec2(0.995 - side * 1.05, 0.30 + y * 0.70)).b, b2 = texture2D(cut, vec2(0.93 - side * 1.35, 0.42 + y * 0.58 + 0.006 * sin(time * 0.6))).b;
@@ -171,6 +172,8 @@ export function init(container) {
         // low Pulse: a dark red rim that beats
         float beat = pow(0.5 + 0.5 * sin(time * 5.2), 4.0);
         c = mix(c, vec3(0.34, 0.02, 0.015) * (0.8 + 0.5 * beat), clamp(smoothstep(0.24, 0.68, length(d)) * blood * (0.85 + 0.3 * beat), 0.0, 1.0));
+        // everything goes red (losing)
+        if (red > 0.0) c = mix(c, vec3(0.62, 0.022, 0.014) * (0.10 + 1.15 * dot(c, vec3(0.35, 0.5, 0.15))) * (1.0 - 0.55 * red * smoothstep(0.15, 0.75, length(d))), red);
         // the eye that was taken: the left of the view is gone
         if (eye > 0.0) {
           float beat = 0.5 + 0.5 * sin(time * 1.3);
@@ -278,10 +281,16 @@ export function setBackdrop(material) {
   sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
   backdrop = sc;
 }
-/** Prepares the materials of a scene. three's own compileAsync never finishes when a set is thrown away in the meantime; this one always does. */
-export async function ready(sc, cam) {
-  let left = [];
-  try { left = [...renderer.compile(sc, cam)]; } catch { return; }
+/** The picture is drawn into a target first, and a shader made for the screen would be the wrong one. */
+function compile(...what) {
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  try { return renderer.compile(...what); } finally { renderer.setRenderTarget(was); }
+}
+/** Prepares the materials of a scene. three's own compileAsync never finishes when a set is thrown away in the meantime; this one always does. begun: what has been started already. */
+export async function ready(sc, cam, begun = null) {
+  let left = begun || [];
+  if (!begun) try { left = [...compile(sc, cam)]; } catch { return; }
   const program = (m) => renderer.properties.get(m).currentProgram;
   const end = performance.now() + 8000;
   do {
@@ -310,6 +319,17 @@ export function render() {
   renderer.render(postScene, postCam);
 }
 
+/** The same for things that aren't in sight yet, in the light there is now: a little in each frame, so that nothing stutters meanwhile. go(): still wanted? */
+export async function readyLater(things, go) {
+  const list = new Map(), begun = new Set();
+  for (const o of things) o.traverse((m) => { if (m.material) for (const x of [m.material].flat()) list.set([x.uuid, m.receiveShadow, m.type, !!m.geometry?.attributes.color].join(), m); });
+  for (const m of list.values()) {
+    if (!go()) return;
+    try { const kids = m.children; m.children = []; for (const x of compile(m, camera, scene)) begun.add(x); m.children = kids; } catch { /* then it is made when it is seen */ }
+    await new Promise((r) => requestAnimationFrame(r));
+  }
+  await ready(null, null, [...begun]);
+}
 /** Compiles the materials for the light of the events' sets while nothing else is going on. hide: what is away then. */
 export function warmStage(hide) {
   const was = hide.map((o) => o.visible);
@@ -569,9 +589,13 @@ export function heightAt(o, x, z) {
 }
 /**
  * Moves a thing along dir (in its parent's space; default: down) until it touches what is there, or back out if it is stuck in it.
- * among: what it may touch (default: everything else its parent holds). Nothing near: it stays.
+ * among: what it may touch (default: everything else its parent holds). Nothing near: it stays. key: the answer is kept under this
+ * name, for what is built again the same way each time: looking for it takes long.
  */
-export function rest(o, dir = [0, -1, 0], { far = 0.3, among = null, sink = 0.0012 } = {}) {
+// (the front door's are written down: feeling for them takes two seconds, and that is two seconds of the dark after a game)
+const rested = new Map([["lock", 0.0419], ["nail0", 0.255], ["nail1", 0.264], ["nail2", 0.2455], ["nail3", 0.143]]);
+export function rest(o, dir = [0, -1, 0], { far = 0.3, among = null, sink = 0.0012, key = null } = {}) {
+  if (rested.has(key)) { o.position.addScaledVector(new THREE.Vector3(...dir).normalize(), rested.get(key)); return o; }
   let top = o;
   while (top.parent) top = top.parent;
   top.updateMatrixWorld(true);
@@ -590,7 +614,9 @@ export function rest(o, dir = [0, -1, 0], { far = 0.3, among = null, sink = 0.00
     const h = hit.find((k) => k.object.isMesh && !k.object.isInstancedMesh && k.object.visible);
     if (h) move = Math.min(move, h.distance - back);
   }
-  if (move < far) o.position.addScaledVector(v.set(...dir).normalize(), move + sink);
+  const by = move < far ? move + sink : 0;
+  if (key) rested.set(key, by);
+  if (by) o.position.addScaledVector(v.set(...dir).normalize(), by);
   return o;
 }
 

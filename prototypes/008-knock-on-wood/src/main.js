@@ -16,6 +16,7 @@ import * as P from "./cards.js";
 import * as Bot from "./bot.js";
 import { doorReady } from "./box.js";
 import * as Goods from "./goods.js";
+import { fill as fillShelf } from "./oldroom.js";
 import "./window.js";
 import * as Three from "./three.js";
 import * as House from "./house.js";
@@ -217,6 +218,8 @@ async function play() {
     parlour.tall.visible = true;
     A.clock.on = true;
     A.scene({ rain: 0.16, music: piece() });
+    if (run.fight) Loss.prepare();
+    if (!G.auto) fillShelf(parlour, meta).catch(() => {});
     const p = run.pending[0];
     // the set stays while anything that came of it is still open
     if (St.on() && (run.fight || !p || p.type === "fork" || p.type === "house")) { await St.close(); if (stale()) return; if (!run.fight) { await Unease.look(); if (stale()) return; } }
@@ -225,23 +228,22 @@ async function play() {
       Keep.sync();
       Unease.scene("fight" + run.act + ":" + run.stats.fights);
       hud();
-      if (run.fight.kind !== "boss") W.loadModels(null, [run.fight.kind === "elite" ? "treasure_chest" : "wooden_crate_01"]).catch(() => {}); // there may be one afterwards
+      W.loadModels(null, [run.fight.kind !== "fight" ? "treasure_chest" : "wooden_crate_01"]).catch(() => {}); // there will be one afterwards
       const events = await F.fight({ policy: G.autoPolicy || "careful", hud, offer: C.offer });
       if (stale()) return;
       S.commit(meta, run);
       hud();
       await C.announce(events, { won: true });
       if (stale()) return;
-      if (!run.over) await T.toPath();
+      // what they leave stands where they stood: the board only comes back after it
+      if (!run.over && !chestNext()) await T.toPath();
     } else {
-      if (T.T.view === "fight") await T.toPath();
-      T.syncBoard();
-      T.syncSide();
+      if (!chestNext()) { if (T.T.view === "fight") await T.toPath(); T.syncBoard(); T.syncSide(); }
       hud();
       Keep.sync();
       if (p?.type === "fork") { busy = "fork"; await fork(p); }
       else if (p?.type === "house") { busy = "house"; R.enterHouse(run); }
-      else if (p) { busy = p.type; Unease.scene(p.type + run.pos + ":" + run.act); if (!St.on()) { T.handle(boardHandlers); T.frameBoard(); } await C.resolve(p, () => { S.commit(meta, run); hud(); }); }
+      else if (p) { busy = p.type; Unease.scene(p.type + run.pos + ":" + run.act); if (!St.on() && T.T.view !== "fight") { T.handle(boardHandlers); T.frameBoard(); } await C.resolve(p, () => { S.commit(meta, run); hud(); }); }
       else if (run.house) {
         busy = "house";
         U.layers.hud.textContent = "";
@@ -255,6 +257,7 @@ async function play() {
   }
 }
 
+const chestNext = () => run?.pending[0]?.type === "chest" && T.T.view === "fight";
 /** Over the path: what a square is, once something like it has been landed on. */
 const boardHandlers = {
   cursor: (hit) => hit.kind === "die" ? !!rollNow : hit.kind === "side",
@@ -301,16 +304,21 @@ async function turn() {
     S.commit(meta, run);
   }
   U.tip(null);
+  // the very first number is not kept: that is how knocking is learnt
+  let first = !G.auto && !roll.fixed && !run.stats.squares && !run.stats.knocks && !meta.seen.hints.knock, taught = false;
   for (;;) {
     Unease.roll(false);
     await T.throwDie(roll.die);
     if (gen !== G.gen) return;
     Unease.roll(true);
-    const again = await T.knockWindow(roll.value, roll.fixed ? 0.7 : 1.4);
+    const again = await T.knockWindow(roll.value, roll.fixed ? 0.7 : taught ? 4 : 1.4, first ? D.HINTS.knock : null);
     if (gen !== G.gen) return;
     if (!again || roll.fixed) break;
-    const next = R.knock(run);
+    const next = R.knock(run, first);
     if (!next) break;
+    taught = first && R.hint(meta, "knock");
+    first = false;
+    if (taught) U.hint(D.HINTS.knocks.replace("{n}", run.knocks));
     roll = next;
     T.knockSound();
     Unease.knocked();
@@ -399,7 +407,7 @@ async function finish() {
   run = null;
   S.commit(meta, null);
   if (done.over.won) await W.tween(1.4, (k) => (W.uniforms().black.value = k));
-  else { await Loss.play(done, meta.deaths); W.uniforms().black.value = 1; }
+  else { await Loss.play(done); W.uniforms().black.value = 1; }
 }
 /** After an ending, the title. After a loss, the front door. Survives a reload: meta.between says which. */
 async function between() {

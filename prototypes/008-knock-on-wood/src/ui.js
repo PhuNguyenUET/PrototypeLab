@@ -2,6 +2,7 @@
 import { G, wait, onFrame, project, THREE } from "./world.js";
 import { icon } from "./icons.js";
 import { murmur } from "./audio.js";
+import { partsOf, WORDS } from "./lines.js";
 
 export const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -16,21 +17,22 @@ export function button(text, fn, cls = "tagbtn") {
   return b;
 }
 export const ico = (name, cls) => icon(name, cls ? "ic " + cls : "ic");
-// rules are read by their signs: the words below become icons where a rule is shown (a screen reader still gets the words)
-const NUM = "((?:up to )?(?:\\d+(?:–\\d+)?|\\{v\\}|die(?: \\+ \\d+)?|the die))";
-const SIGNS = [
-  [new RegExp(NUM + " damage", "g"), "{sword}$1"], [new RegExp("\\bGuards? " + NUM, "g"), "{shield}$1"], [new RegExp(NUM + " Guard\\b", "g"), "{shield}$1"],
-  [new RegExp("\\b[Hh]eals? (?:itself |of )?" + NUM, "g"), "{heal}$1"], [/\bHealing\b|\bhealing\b/g, "{heal}"],
-  ...Object.entries({ Rot: "rot", Cracked: "cracked", Dull: "dull", Sharp: "sharp", Thorns: "thorns", Nailed: "nail", Held: "held" }).flatMap(([w, i]) => [[new RegExp("\\b" + w + " (\\d+(?:–\\d+)?|die(?: \\+ \\d+)?|the die)", "g"), `{${i}}$1`], [new RegExp("(\\d+) " + w + "\\b", "g"), `{${i}}$1`], [new RegExp("\\b" + w + "\\b", "g"), `{${i}}`]]),
-  [/\bAttacks?\b/g, "{sword}"], [/\bGuard\b/g, "{shield}"], [/\bHP\b/g, "{heart}"], [/\bfar blows?\b/gi, "{far}"], [/, twice\b/g, " ×2"], [/\bthe die\b|\byour die\b|\bdie(?= \+)/gi, "{die}"],
-];
-/** A rule's text with its signs in place, as nodes to append. {name} is an icon wherever it stands. */
-export function signs(text) {
-  let s = String(text);
-  for (const [a, b] of SIGNS) s = s.replace(a, b);
-  return s.split(/(\{[a-z-]+\})/).filter(Boolean).map((p) => { const m = p.match(/^\{([a-z-]+)\}$/); if (!m) return document.createTextNode(p); const i = ico(m[1], "sign sign--" + m[1]); i.setAttribute("aria-label", SAY[m[1]] || m[1]); return i; });
+/** A rule's text, as nodes to append. {name} is an icon. A word that means something in the rules comes with its sign, and is explained when it is pointed at. own: a sign that is there already. */
+export function signs(text, own) {
+  const sign = (n) => { const i = ico(n, "sign sign--" + n); i.setAttribute("aria-label", SAY[n] || n); return i; };
+  return partsOf(String(text)).flatMap((p) => {
+    if (!p.word) return p.split(/(\{[a-z-]+\})/).filter(Boolean).map((x) => { const m = x.match(/^\{([a-z-]+)\}$/); return m ? sign(m[1]) : document.createTextNode(x); });
+    const w = WORDS[p.word], t = el("span", "term");
+    t.dataset.word = p.word;
+    if (w[0] !== own && !PLAIN.includes(p.word)) t.append(ico(w[0], "sign sign--" + w[0]));
+    t.append(p.text);
+    return [tipped(t, () => fact(...w))];
+  });
 }
-const SAY = { sword: "damage", shield: "Guard", heal: "heals", ward: "Ward", "shield-wall": "Shielding", heart: "HP", far: "far blow", nail: "Nailed" };
+const PLAIN = ["up close", "in either row", "Long rest"];
+const SAY = { sword: "damage", shield: "Guard", heal: "heals", heart: "HP", far: "ranged" };
+/** What the marked words inside a node mean, each once. known: names that are explained there already. */
+export const factsIn = (node, known = []) => [...new Set([...node.querySelectorAll(".term")].map((t) => t.dataset.word))].filter((w) => !known.includes(WORDS[w][1])).map((w) => fact(...WORDS[w]));
 /** The same for a label that is read out. */
 export const words = (text) => String(text).replace(/\{([a-z-]+)\}/g, (_, n) => ` ${SAY[n] || n} `).replace(/ +/g, " ");
 export const rule = (text, cls = "", tag = "p") => { const p = el(tag, cls); p.append(...signs(text)); return p; };
@@ -128,6 +130,8 @@ export function tip(owner, content) {
   layers.tip.textContent = "";
   const box = el("div", "paper tip");
   for (const c of [].concat(content)) if (c) box.append(typeof c === "string" ? rule(c) : c);
+  // nobody can point at a word in here, so they are explained below
+  if (!box.querySelector(":scope > .fact:only-child")) box.append(...factsIn(box, [...box.querySelectorAll(".fact b")].map((b) => b.dataset.name)));
   layers.tip.append(box);
   placeTip();
 }
@@ -148,6 +152,15 @@ export function tipped(node, content) {
   node.addEventListener("pointerleave", () => tip(node));
   node.addEventListener("blur", () => tip(node));
   return node;
+}
+
+/** An icon, a name, and what it does, in words. */
+export function fact(icon, name, text, n) {
+  const p = el("p", "fact"), b = el("b", "", (n === undefined ? "" : n + " ") + name), words = el("span");
+  b.dataset.name = name;
+  words.append(...signs(text));
+  p.append(ico(icon, "fact__ico"), b, words);
+  return p;
 }
 
 // ---------- lines that are told ----------

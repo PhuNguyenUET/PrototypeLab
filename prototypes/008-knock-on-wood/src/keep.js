@@ -7,7 +7,7 @@ import * as R from "./rules.js";
 import * as T from "./table.js";
 import * as U from "./ui.js";
 import * as Relics from "./relics.js";
-import { buttonShape, BUTTONS, heirloomName } from "./things.js";
+import { buttonShape, BUTTONS } from "./things.js";
 
 const { THREE, G } = W;
 const MAX = 160, PILE = 10, COLS = 4, BIG = 1.4; // the Buttons are a little larger than life: they are money
@@ -97,13 +97,14 @@ export function buttons({ look = false, back = true } = {}) {
 export const lying = (r) => (pile && owner === r && !G.auto ? shown : r.buttons);
 
 // ---------- the relics ----------
-const list = (r) => [...R.heirlooms(r).map(({ id, level }) => ({ key: "h:" + id, model: heirloomName(id), it: D.HEIRLOOMS[id], effect: D.HEIRLOOMS[id].effect[level - 1], own: true })),
+// (what was found in the house for good stands on the shelf behind the table: oldroom.js)
+const list = (r) => [
   ...r.relics.map((id) => ({ key: "r:" + id, model: id, it: D.RELICS[id], effect: D.RELICS[id].effect, cost: D.RELICS[id].cost })),
   ...r.keepsakes.map((id) => ({ key: "k:" + id, model: id, it: D.KEEPSAKES[id], effect: D.KEEPSAKES[id].effect }))];
 /** The i-th of n places, in rows from the front to the lantern, and how large a thing may be there: the fewer, the larger. */
 function place(i, n) {
   const cols = n > 15 ? 4 : n > 8 ? 3 : 2, rows = Math.max([4, 5, 6][cols - 2], Math.ceil(n / cols)), row = Math.floor(i / cols), col = i % cols;
-  return [[-0.508, -0.5, -0.496][cols - 2] - col * [0.084, 0.064, 0.047][cols - 2] - (row % 2) * 0.01, 0.082 - row * (0.33 / rows), [1.32, 1.12, 0.95][cols - 2]];
+  return [[-0.508, -0.5, -0.496][cols - 2] - col * [0.084, 0.064, 0.047][cols - 2] - (row % 2) * 0.01, 0.082 - row * (0.31 / rows), [1.32, 1.12, 0.95][cols - 2]];
 }
 function relics(fresh) {
   const r = T.run(), all = list(r), n = all.length;
@@ -123,7 +124,7 @@ function relics(fresh) {
     g.scale.setScalar(big);
     g.rotation.y = 0.45 + 0.5 * (hash(i + 21) - 0.5);
     shelf.add(g);
-    t = { g, update: o.userData.update };
+    t = { g, k, update: o.userData.update };
     t.hit = T.pickable(g, { r: 0.025, h: 0.05, kind: "keep", tip: () => [U.el("b", "", x.it.name), x.effect, x.cost, U.el("p", "dim", x.it.text)] });
     things.set(x.key, t);
     if (!fresh && !G.auto && group.visible) { // set down in front of you
@@ -133,6 +134,81 @@ function relics(fresh) {
     }
   });
 }
+let glowMap = null;
+const glow = () => (glowMap ??= W.canvasTex(256, 256, (x) => {
+  x.fillStyle = "#000"; x.fillRect(0, 0, 256, 256);
+  const g = x.createRadialGradient(128, 128, 0, 128, 128, 126);
+  for (let i = 0; i <= 12; i++) g.addColorStop(i / 12, `rgba(255,255,255,${((1 - i / 12) ** 2.4).toFixed(3)})`);
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+}));
+/**
+ * Something is yours now. The light goes down, the thing comes up in front of your eyes and turns once in a glow of its own,
+ * with its name under it; then it goes to its place on the table. A click or a key sends it there at once.
+ */
+export async function found(id, it) {
+  if (G.auto || !Relics.has(id) || !T.run()) return sync();
+  const now = G.gen, cam = W.camera, L = W.lights, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const hold = new THREE.Group(), inner = Relics.model(id), box = new THREE.Box3().setFromObject(inner), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = 0.052 / Math.max(size.x, size.y, size.z), turn = new THREE.Group();
+  inner.scale.multiplyScalar(k); inner.position.set(-c.x * k, -c.y * k, -c.z * k);
+  turn.add(inner);
+  turn.rotation.x = size.y < Math.max(size.x, size.z) * 0.4 ? 0.9 : 0.25; // what lies flat is tipped towards you
+  hold.add(turn);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ map: glow(), color: 0xe89a48, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  halo.position.z = -0.05;
+  // dust that is drawn up past it
+  const N = 46, at = new Float32Array(N * 3), dust = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(at, 3)), new THREE.PointsMaterial({ map: glow(), color: 0xffc47a, size: 0.0024, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  dust.frustumCulled = false;
+  hold.add(halo, dust);
+  W.scene.add(hold);
+  const words = U.el("div", "found");
+  words.append(U.el("h2", "", it.name), U.rule(it.effect, "", "p"));
+  if (it.cost) words.append(U.rule(it.cost, "found__cost", "p"));
+  U.layers.over.parentElement.append(words);
+  A.play("gong", { gain: 0.16, rate: 0.6 });
+  A.play("toll", { gain: 0.1, rate: 0.55, delay: 0.35 });
+  A.play("breath", { gain: 0.14, rate: 0.7, dur: 2 });
+  let t = 0, end = 2.9, skip = null;
+  const level = L.level, shine = L.glow, near = L.lanternLevel || 0, tint = L.lantern.color.getHex(), place = L.lantern.position.clone();
+  const over = new Promise((r) => (skip = r)), stop = (e) => { if (t > 0.5 && (e.type !== "keydown" || ["Enter", " ", "Escape", "e", "E"].includes(e.key))) { e.preventDefault(); e.stopImmediatePropagation(); end = Math.min(end, t); } };
+  addEventListener("pointerdown", stop, true); addEventListener("keydown", stop, true);
+  const q0 = new THREE.Quaternion(), pos = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(cam.quaternion).add(cam.position);
+  const off = W.onFrame((dt) => {
+    t += dt;
+    if (now !== G.gen || t >= end) return skip();
+    const up = 1 - (1 - Math.min(1, t / 1.05)) ** 3, lit = Math.min(1, t / 0.9);
+    hold.position.copy(pos(0, 0.012 - 0.09 * (1 - up), -0.235));
+    hold.quaternion.copy(q0.copy(cam.quaternion));
+    turn.rotation.y = still ? 0.2 : -2.6 * (1 - up) + (t - 2) * 0.34;
+    turn.scale.setScalar(0.55 + 0.45 * up);
+    halo.material.opacity = 0.95 * lit * (still ? 1 : 0.93 + 0.07 * Math.sin(t * 3.1));
+    halo.scale.setScalar(0.7 + 0.4 * up);
+    dust.material.opacity = 0.75 * lit;
+    for (let i = 0; i < N; i++) { const a = hash(i) * 6.3 + t * 0.5 * (hash(i + 3) - 0.3), r = 0.02 + 0.05 * hash(i + 7), h = (hash(i + 11) + t * (0.1 + 0.16 * hash(i + 5))) % 1; at[i * 3] = Math.cos(a) * r * (1.25 - 0.5 * h); at[i * 3 + 1] = -0.06 + 0.13 * h; at[i * 3 + 2] = Math.sin(a) * r * 0.6; }
+    dust.geometry.attributes.position.needsUpdate = true;
+    L.level = level * (1 - 0.72 * lit); L.glow = shine * (1 - 0.72 * lit);
+    L.lantern.color.set(0xffcf96); L.lantern.position.copy(pos(-0.09, 0.1, -0.1)); L.lanternLevel = 0.3 * lit;
+  });
+  await over;
+  off();
+  removeEventListener("pointerdown", stop, true); removeEventListener("keydown", stop, true);
+  words.remove();
+  const dark = () => { L.lantern.color.set(tint); L.lantern.position.copy(place); L.lanternLevel = near; };
+  halo.removeFromParent(); dust.removeFromParent();
+  if (now === G.gen) {
+    // to its place: down to the left, getting there as the light comes back
+    sync(true);
+    const own = things.get("r:" + id) || things.get("k:" + id), from = hold.position.clone(), to = own ? own.g.getWorldPosition(new THREE.Vector3()) : pos(-0.3, -0.3, -0.3), big = own ? (own.g.scale.x * own.k) / k : 1;
+    if (own) own.g.visible = false;
+    A.play("paper1", { gain: 0.16, rate: 0.6 });
+    await W.tween(0.55, (u) => { hold.position.lerpVectors(from, to, u); hold.position.y += 0.05 * Math.sin(u * Math.PI); hold.scale.setScalar(1 + (big - 1) * u); L.level = level * (0.28 + 0.72 * u); L.glow = shine * (0.28 + 0.72 * u); L.lantern.position.copy(hold.position).addScaledVector(pos(0, 0, 0).sub(hold.position), 0.45); L.lantern.position.y += 0.1; L.lanternLevel = 0.3 * (1 - u); });
+    if (own) own.g.visible = true;
+    if (now === G.gen && group.visible) A.clack([-0.55, 0.8, 0], 0.35);
+  }
+  dark();
+  hold.removeFromParent();
+  halo.material.dispose(); dust.material.dispose(); dust.geometry.dispose();
+}
 /** What was taken from you makes itself felt: it jumps where it lies. */
 export function stir(id) {
   const t = things.get("r:" + id);
@@ -141,14 +217,14 @@ export function stir(id) {
   W.tween(0.7, (k) => { t.g.position.y = T.TOP + 0.045 * Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k); t.g.rotation.y = turn + 0.35 * Math.sin(k * Math.PI * 5) * (1 - k); }, (x) => x);
   A.play("knock2", { gain: 0.22, low: 600, rate: 0.8, pos: [-0.55, 0.8, 0] });
 }
-/** Everything as the run has it. Drops what is new, unless the run itself is new. */
-export function sync() {
+/** Everything as the run has it. Drops what is new, unless the run itself is new or it has been shown already. */
+export function sync(shown = false) {
   const r = T.run();
   if (!pile) build();
   if (!r) return;
   const fresh = owner !== r;
   if (fresh) { gen++; moving = Promise.resolve(); owner = r; for (const t of things.values()) { T.unpickable(t.hit); t.g.removeFromParent(); } things.clear(); set(r.buttons); }
-  relics(fresh);
+  relics(fresh || shown === true);
   if (!fresh) buttons();
 }
 /** The table has been cleared: the hit shapes went with it. */

@@ -1,5 +1,5 @@
-// Losing: somebody makes a piece of you. Seven shots, nothing jumps, and every step can be seen coming. In full the
-// first two times; after that (or on a click, the second time) only the last one, two cuts, the board and the lid.
+// Losing: one short shot from your own chair. A thread of blood runs from the last of your pieces over the board and drips off
+// its edge, your hands come up in front of your eyes, shaking, and it is dark. Under five seconds; a click ends it.
 import * as W from "./world.js";
 import * as A from "./audio.js";
 import * as M from "./minis.js";
@@ -7,121 +7,19 @@ import * as U from "./ui.js";
 import * as D from "./data.js";
 import * as Blood from "./blood.js";
 import * as Film from "./film.js";
+import * as People from "./people.js";
 import * as T from "./table.js";
 
-import { baked } from "./box.js";
-import { curlShape } from "./things.js";
-import { rbox, turn, sweep, wrap, bend, put, metal, wood as oldWood } from "./make.js";
-const { THREE, G, mesh, plain, canvasTex } = W;
+const { THREE, G } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { span } = Film;
-const SHORT = [0, 3, 5, 6];
+const EYE = V(0, 1.36, 0.98), LOOK = V(0.02, 0.8, 0.27), WHOSE = "tobias"; // a sweater and two hands: no more of you is ever seen
 
-/** What sits at the other end: the same that waits on the back of the board. Only its head and shoulders are ever in the light. */
-function theOneAtTheEnd() {
-  const g = new THREE.Group(), head = new THREE.Group(), it = M.prop("host", { h: TALL, finish: "paint", tint: 0xa89a8c });
-  // hung by its face, so that it bends towards you
-  const p = it.userData.parts.body.geometry.attributes.position, face = V(0, 0, -9);
-  let x = 0, n = 0;
-  for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - 0.915) < 0.02) { x += p.getX(i); n++; face.z = Math.max(face.z, p.getZ(i)); }
-  it.position.set((-x / n) * TALL, -0.915 * TALL, -face.z * TALL + 0.09);
-  it.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  head.add(it);
-  head.position.set(0, 2.02, 0.05);
-  g.add(head);
-  return Object.assign(g, { head });
-}
-const TALL = 1.95;
-/** A hand out of a long sleeve. The sleeve runs from the wrist back to `from`, so no hand ever hangs in the air. */
-function arm() {
-  const g = new THREE.Group(), cloth = new THREE.MeshStandardMaterial({ color: 0x1b1411, roughness: 0.95 });
-  const hand = M.prop("hand", { h: 0.16, finish: "paint", tint: 0x9c928a });
-  const sleeve = mesh(new THREE.CylinderGeometry(0.034, 0.075, 1, 64, 24, true), cloth);
-  cloth.side = THREE.DoubleSide;
-  const cuff = mesh(new THREE.TorusGeometry(0.036, 0.008, 24, 64), cloth);
-  g.add(hand, sleeve, cuff);
-  const box = new THREE.Box3().setFromObject(hand), top = V((box.min.x + box.max.x) / 2, box.max.y, box.min.z + 0.035);
-  { // creases round the sleeve
-    const p = sleeve.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + 0.05 * Math.sin(y * 46 + a * 2) * (y + 0.5) + 0.03 * Math.sin(a * 5 + y * 17); p.setXYZ(i, x * k, y, z * k); }
-    sleeve.geometry.computeVertexNormals();
-  }
-  /** Puts the hand with its fingers at `at`, the arm coming from `from`. */
-  g.set = (at, from) => {
-    hand.position.copy(at);
-    const wrist = at.clone().add(top).add(V(0, -0.018, 0)), d = from.clone().sub(wrist), len = d.length();
-    sleeve.position.copy(wrist).addScaledVector(d, 0.5);
-    sleeve.scale.y = len;
-    sleeve.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
-    cuff.position.copy(wrist);
-    cuff.quaternion.setFromUnitVectors(V(0, 0, 1), d);
-  };
-  return g;
-}
-/** A carving knife: a blade ground from the back to the edge, a brass collar, a handle shaped by a palm. */
-function knife() {
-  const g = new THREE.Group(), steel = metal("silver");
-  const long = 0.104, pos = [], idx = [], N = 60, half = [[0, 1], [0.42, 1], [0.5, 0.96], [0.97, 0.05], [1, 0]]; // across: from the back to the edge, how thick
-  for (let i = 0; i <= N; i++) {
-    const t = i / N, top = 0.0092 - 0.0125 * Math.max(0, t - 0.55) ** 1.7 * 2.2, low = -0.0088 + 0.0135 * Math.max(0, (t - 0.62) / 0.38) ** 2.1, thick = 0.0013 * (1 - 0.75 * t ** 3);
-    for (const s of [1, -1]) for (const [k, w] of half) pos.push(t * long, s * thick * w * (1 - t ** 14), top + (low - top) * k);
-    if (i) for (let j = 0; j < 9; j++) if (j !== 4) { const m = (i - 1) * 10 + j; idx.push(m, m + 10, m + 1, m + 1, m + 10, m + 11); }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const blade = put(g, wrap(geo, 7), steel.clone());
-  blade.material.side = THREE.DoubleSide;
-  put(g, turn([[0.006, 0], [0.0076, 0.0006], [0.0078, 0.003], [0.0074, 0.0072], [0.0066, 0.0082]], { round: true, seg: 40 }), metal("brass"), 0.0012, 0, 0, 0, 0, Math.PI / 2).scale.z = 1.25;
-  const grip = put(g, wrap(sweep([[-0.006, 0, 0], [-0.03, 0.0004, 0.0012], [-0.056, 0, 0.0002], [-0.078, 0, 0.0036]], (t, a) => (0.0072 + 0.0022 * Math.sin(t * Math.PI) - 0.001 * Math.sin(t * Math.PI * 3)) * (t > 0.92 ? Math.sqrt(1 - ((t - 0.92) / 0.082) ** 2) : 1) * (1 + 0.12 * Math.cos(a * 2)), { seg: 90, sides: 40 }), 14), oldWood(0x54301c));
-  grip.scale.z = 1.15;
-  for (const x of [-0.024, -0.052]) put(g, turn([[0, 0.0001], [0.0022, 0], [0.0021, -0.0008], [0, -0.0009]], { seg: 24 }), metal("brass"), x, 0.0108, 0.001);
-  return g;
-}
-/** Limewood: pale, fine-grained, a little silky where the knife has been. Its marks are in the shape. */
-const pale = () => new THREE.MeshPhysicalMaterial({ map: canvasTex(512, 512, (x) => {
-  x.fillStyle = "#c9a874"; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 260; i++) { x.strokeStyle = i % 4 ? `rgba(120,78,36,${0.08 + (i % 5) * 0.04})` : "rgba(244,224,180,.25)"; x.lineWidth = 0.6 + (i % 3) * 0.7; const y = i * 2; x.beginPath(); x.moveTo(y, 0); x.bezierCurveTo(y + 12, 170, y - 12, 340, y + 5, 512); x.stroke(); }
-  for (let i = 0; i < 1400; i++) { x.fillStyle = "rgba(96,58,24,.22)"; x.fillRect(Math.random() * 512, Math.random() * 512, 1, 3 + Math.random() * 9); }
-}), roughness: 0.62, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xf0d8a8) });
-function shaving(mat) {
-  const m = mat.clone();
-  m.side = THREE.DoubleSide;
-  return mesh(curlShape(), m);
-}
-/** The block at its four states: sawn square, the corners off, a head on shoulders, you. */
-function stages(mat) {
-  /** A length of wood whose outline is radius(height, angle), with the flat facets a knife leaves. */
-  const carve = (radius, cuts, deep) => {
-    const M_ = 96, N = 110, pos = [], uv = [], idx = [], H = 0.13;
-    const facet = (a, y) => { if (!cuts) return 1; let d = 9; for (let i = 0; i < cuts; i++) { const ca = i * 2.399, cy = ((i * 0.618) % 1) * H, da = Math.atan2(Math.sin(a - ca), Math.cos(a - ca)); d = Math.min(d, (da / 0.42) ** 2 + ((y - cy) / 0.013) ** 2); } return 1 - deep * Math.max(0, 1 - d); };
-    for (let i = 0; i <= N; i++) for (let j = 0; j <= M_; j++) { const y = (i / N) * H, a = (j / M_) * Math.PI * 2, r = radius(i / N, a) * facet(a, y); pos.push(Math.cos(a) * r, y, Math.sin(a) * r); uv.push((j / M_) * 0.9, y * 5); if (i < N && j < M_) { const k = i * (M_ + 1) + j; idx.push(k, k + M_ + 1, k + 1, k + 1, k + M_ + 1, k + M_ + 2); } }
-    const c = pos.length / 3, row = N * (M_ + 1);
-    pos.push(0, H, 0); uv.push(0.5, 0.5);
-    for (let j = 0; j <= M_; j++) { pos.push(pos[(row + j) * 3], H, pos[(row + j) * 3 + 2]); uv.push(0.5 + pos[(row + j) * 3] * 9, 0.5 + pos[(row + j) * 3 + 2] * 9); if (j) idx.push(c, c + j + 1, c + j); }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    return mesh(geo, mat);
-  };
-  const prism = (n, r, turn_ = 0, soft = 0.12) => (a) => { const s = (Math.PI * 2) / n, q = ((((a + turn_) % s) + s) % s) - s / 2, flat = r / Math.cos(q); return Math.min(flat, r * (1 / Math.cos(s / 2)) * (1 - soft * 0.35)); };
-  const block = mesh(rbox(0.06, 0.13, 0.05, 0.0016), mat, 0, 0.065, 0), oct = prism(8, 0.03);
-  const eight = carve((t, a) => oct(a) * (1.05 - 0.07 * t), 46, 0.045);
-  const line = new THREE.SplineCurve([[0, 0.033], [0.15, 0.031], [0.42, 0.02], [0.6, 0.0245], [0.68, 0.013], [0.78, 0.0185], [0.9, 0.0172], [0.97, 0.0105], [1, 0.004]].map(([t, r]) => new THREE.Vector2(t, r))).getPoints(200);
-  const at = (t) => { let i = 0; while (i < line.length - 2 && line[i + 1].x < t) i++; const p = line[i], q = line[i + 1]; return p.y + (q.y - p.y) * Math.max(0, Math.min(1, (t - p.x) / Math.max(1e-6, q.x - p.x))); };
-  const rough = carve((t, a) => Math.max(0.001, at(t)) * (1 + 0.1 * Math.cos(a * 2) * (t < 0.66 ? 1 : 0)), 90, 0.1);
-  const coat = M.figure("you", { h: 0.14, finish: "oak", tint: 0xfff0d8, base: null });
-  const g = new THREE.Group();
-  g.add(block, eight, rough, coat);
-  g.show = (n) => [block, eight, rough, coat].forEach((o, i) => { o.visible = i === Math.min(3, n); });
-  g.show(0);
-  return g;
-}
-/** Lies a split piece open on the board: two halves fallen apart, wet between. */
-function halves(parent, name, head, at, turn, pooled = true) {
+/** Fetches what the scene needs, long before it is needed. */
+export const prepare = () => People.load([WHOSE]).catch(() => {});
+
+/** Lies a split piece open on the board: two halves fallen apart. */
+function halves(parent, name, head, at, turn) {
   const f = M.figure(name, { h: 0.135, finish: "oak", head });
   parent.add(f);
   f.position.copy(at);
@@ -131,271 +29,161 @@ function halves(parent, name, head, at, turn, pooled = true) {
     w.position.copy(at).add(V(Math.cos(turn) * s * 0.032, 0.016, -Math.sin(turn) * s * 0.032));
     w.rotation.set(0, turn, -s * 1.46);
   }
-  if (pooled) Blood.pool(parent, at.x, at.y, at.z, 0.015, { dur: 0 });
 }
 
-/** n: which loss this is (from 1). done: the run that just ended. */
-export async function play(done, n) {
+const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4();
+/** Your own arms: somebody without a head, sitting where the camera is. Both hands go where they are told, palms to your eyes. */
+async function arms() {
+  const p = await People.person(WHOSE, "sit"), B = p.bones, was = [], sides = [];
+  p.root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (/eye|glasses|hair|teeth|bottom|footwear/i.test(o.material.name)) { was.push([o, o.visible]); o.visible = false; }
+  });
+  const at = (b, out = V(0, 0, 0)) => b.getWorldPosition(out);
+  // open hands: the fingers as the figure was made, not as somebody sitting holds them
+  let skin = null; p.root.traverse((o) => { if (o.isSkinnedMesh) skin ??= o.skeleton; });
+  const open = (b) => { const i = skin.bones.indexOf(b), j = skin.bones.indexOf(b.parent), s = V(0, 0, 0), t = V(0, 0, 0), q = new THREE.Quaternion(); m0.copy(skin.boneInverses[j]).multiply(m1.copy(skin.boneInverses[i]).invert()).decompose(t, q, s); return q; };
+  for (const [name, s] of [["Left", -1], ["Right", 1]]) sides.push({ s, up: B[name + "Arm"], low: B[name + "ForeArm"], hand: B[name + "Hand"], index: B[name + "HandIndex1"], middle: B[name + "HandMiddle1"], pinky: B[name + "HandPinky1"], fingers: ["Thumb", "Index", "Middle", "Ring", "Pinky"].flatMap((f) => [1, 2, 3].map((i) => B[name + "Hand" + f + i])), to: V(0, 0, 0), lean: 0 });
+  const turnTo = (bone, q) => { bone.parent.getWorldQuaternion(q0).invert(); bone.quaternion.copy(q0.multiply(q)); bone.updateWorldMatrix(false, true); };
+  const point = (bone, child, dir) => { const now = at(child).sub(at(bone)).normalize(); q1.setFromUnitVectors(now, dir).multiply(bone.getWorldQuaternion(new THREE.Quaternion())); turnTo(bone, q1.clone()); };
+  const frame = (f, n, m) => { const z = n.clone().addScaledVector(f, -n.dot(f)).normalize(); return m.makeBasis(f.clone().cross(z).normalize(), f, z); };
+  p.root.rotation.y = Math.PI;
+  W.scene.add(p.root);
+  const pose = (dt, shiver) => {
+    p.root.position.set(0, 0, 0);
+    p.update(dt);
+    for (const a of sides) { a.rest ??= a.fingers.map(open); a.fingers.forEach((b, i) => b.quaternion.copy(a.rest[i])); }
+    B.Head.scale.setScalar(0.001);
+    p.root.updateWorldMatrix(true, true);
+    // the shoulders hang under the eye
+    const mid = at(sides[0].up).add(at(sides[1].up)).multiplyScalar(0.5);
+    p.root.position.copy(W.rig.pos).add(V(0, -0.235, 0.1)).sub(mid);
+    p.root.updateWorldMatrix(true, true);
+    const t = G.time;
+    for (const a of sides) {
+      const from = at(a.up), la = at(a.low).distanceTo(from), lb = at(a.hand).distanceTo(at(a.low));
+      const shake = V(Math.sin(t * 47 + a.s) + Math.sin(t * 31 + a.s * 3), Math.sin(t * 53 + a.s * 2) + Math.sin(t * 23), Math.sin(t * 41 - a.s)).multiplyScalar(0.0019 * shiver);
+      const dir = a.to.clone().add(shake).sub(from), far = Math.min(dir.length(), (la + lb) * 0.985);
+      dir.normalize();
+      const along = (la * la + far * far - lb * lb) / (2 * far), out = Math.sqrt(Math.max(0, la * la - along * along)), pole = V(a.s * 0.75, -0.75, 0.1);
+      pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+      const elbow = from.clone().addScaledVector(dir, along).addScaledVector(pole, out), end = from.clone().addScaledVector(dir, far);
+      point(a.up, a.low, elbow.clone().sub(from).normalize());
+      point(a.low, a.hand, end.clone().sub(at(a.low)).normalize());
+      // fingers up, a little towards each other; the palm to the eye
+      const w = at(a.hand), f0 = at(a.middle).sub(w).normalize(), n0 = at(a.index).sub(w).cross(at(a.pinky).sub(w)).multiplyScalar(a.s).normalize();
+      const f1 = V(-a.s * (0.16 + 0.1 * a.lean), 0.93, -0.3 + 0.35 * a.lean).add(shake.clone().multiplyScalar(9)).normalize(), n1 = W.rig.pos.clone().sub(w).normalize();
+      frame(f0, n0, m0); frame(f1, n1, m1);
+      q1.setFromRotationMatrix(m1.multiply(m0.invert())).multiply(a.hand.getWorldQuaternion(new THREE.Quaternion()));
+      turnTo(a.hand, q1.clone());
+      a.fingers.forEach((b, i) => { q0.setFromEuler(new THREE.Euler(0.035 * shiver * Math.sin(t * (37 + (i % 5) * 4) + i * 2.1 + a.s), 0, 0.03 * shiver * Math.sin(t * (43 - (i % 4) * 5) + i))); b.quaternion.multiply(q0); });
+    }
+  };
+  return { sides, pose, gone() { for (const [o, v] of was) o.visible = v; B.Head.scale.setScalar(1); p.dispose(); } };
+}
+
+/** done: the run that just ended. */
+export async function play(done) {
   if (G.auto || new URLSearchParams(location.search).has("capture") || done.over?.by?.includes("stall")) return;
-  const gen = G.gen, TOP = T.TOP, Y = T.BOARD_Y;
-  if (!M.ready("host")) await M.load(["host"]);
-  if (gen !== G.gen) return;
+  const gen = G.gen, TOP = T.TOP, Y = T.BOARD_Y, u = W.uniforms(), still = Film.still();
   U.tip(null);
-  A.scene({ rain: 0.1, dull: true, music: "loss" }, { up: 5 });
+  A.scene({ rain: 0, dull: true, music: null }, { up: 0.3 });
   A.clock.on = false;
-  const set = new THREE.Group();
+  A.play("break1", { gain: 0.4, rate: 0.7 });
+  await W.tween(0.28, (k) => (u.black.value = k));
+  // without the hands it still works: nobody waits here for a slow line
+  await Promise.race([prepare(), W.wait(2.5)]);
+  if (gen !== G.gen) return;
+  const me = await Promise.race([arms().catch(() => null), W.wait(1).then(() => null)]);
+  if (gen !== G.gen) { me?.gone(); return; }
+  const set = new THREE.Group(), was = T.T.root.visible;
   W.scene.add(set);
-  const hidden = [T.T.root];
-  const was = hidden.map((o) => o.visible);
-  hidden.forEach((o) => (o.visible = false));
-  const act = D.ACTS[done.act] || D.ACTS[0];
-  const board = M.board(act.key, 0.9);
+  T.T.root.visible = false;
+  const board = M.board((D.ACTS[done.act] || D.ACTS[0]).key, T.SIDE);
   board.position.y = Y;
   set.add(board);
 
-  // the pieces of the party, the last of them in the middle
+  // the last of your pieces, the one that fell last in the middle
   const lastDead = done.lastDead, dead = Object.keys(done.pieces || {}).filter((id) => done.pieces[id].status === "dead" && id !== lastDead);
-  const ids = [...new Set([...dead, ...(done.party || []), ...(lastDead ? [lastDead] : [])])].filter((id) => M.ready(id)).slice(-3);
-  const last = ids[ids.length - 1] || "guard", headOf = (id) => done.pieces?.[id]?.head || "own";
-  const fallen = new THREE.Group(), felled = new THREE.Group();
-  halves(fallen, last, headOf(last), V(0.0, Y, 0.06), 0.3);
-  ids.slice(0, -1).forEach((id, i) => halves(felled, id, headOf(id), V(i % 2 ? 0.12 : -0.13, Y, i < 2 ? 0.02 : 0.16), 1.2 - i * 0.9, i < 2));
-  set.add(fallen, felled);
+  const ids = [...new Set([...(lastDead ? [lastDead] : []), ...dead.reverse(), ...(done.party || [])])].filter((id) => M.ready(id)).slice(0, 3);
+  const spots = [V(0.015, Y, 0.1), V(-0.17, Y, -0.03), V(0.18, Y, -0.06)];
+  ids.forEach((id, i) => halves(set, id, done.pieces?.[id]?.head || "own", spots[i], [0.3, 1.2, -0.7][i]));
 
-  // its blood finds the groove of the board and comes along it towards you
-  const groove = new THREE.CatmullRomCurve3([V(0.01, 0, 0.08), V(0.035, 0, 0.14), V(0.012, 0, 0.21), V(0.04, 0, 0.29), V(0.03, 0, 0.37), V(0.045, 0, 0.45)]);
-  const runGeo = new THREE.TubeGeometry(groove, 90, 0.0046, 10);
-  { // thick where it starts, a bead where it has got to
-    const q = runGeo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
-    for (let i = 0; i <= 90; i++) { groove.getPointAt(i / 90, c); const k = 1.25 - 0.5 * (i / 90) + 0.3 * Math.sin(i * 0.37) * Math.sin(i * 0.11); for (let j = 0; j <= 10; j++) { v.fromBufferAttribute(q, i * 11 + j).sub(c).multiplyScalar(k).add(c); q.setXYZ(i * 11 + j, v.x, v.y, v.z); } }
-  }
-  const wet = new THREE.MeshPhysicalMaterial({ color: 0x2c0303, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.04 });
-  const run = mesh(runGeo, wet, 0, Y + 0.0012, 0, false);
-  run.scale.set(0.7, 0.18, 1);
-  const tip = mesh(new THREE.SphereGeometry(0.0062, 16, 10), wet, 0, Y + 0.0012, 0, false);
-  tip.scale.y = 0.3;
-  set.add(run, tip);
+  // one thread of it: out from under the last piece, over the board towards you, down the edge, and a little of it on the table
+  const n = Blood.noise(71), H = T.SIDE / 2, maps = [];
+  const sheet = (at, size, w, d, x, y, z, o) => { const map = Blood.field(at, size), m = Blood.sheet(set, map, w, d, o); maps.push(map); m.position.set(x, y, z); return m; };
+  const EDGE = 0.052, way = new THREE.CatmullRomCurve3([V(0.012, 0, 0.105), V(0.034, 0, 0.15), V(0.014, 0, 0.205), V(0.04, 0, 0.26), V(0.03, 0, 0.32), V(0.056, 0, 0.375), V(EDGE - 0.004, 0, 0.42), V(EDGE, 0, H + 0.01)]), line = way.getSpacedPoints(160);
+  const LONG = 0.4, MID = 0.28; // the piece of the board it runs over
+  const over = sheet((x, y) => {
+    const X = (x * LONG) / 2, Z = MID - (y * LONG) / 2, wx = X + 0.006 * (n(X * 60, Z * 60) - 0.5), wz = Z + 0.006 * (n(X * 60 + 9, Z * 60) - 0.5);
+    let best = 9;
+    for (let i = 0; i <= 160; i++) {
+      const p = line[i], k = i / 160, d = Math.hypot(wx - p.x, wz - p.z), wide = 0.0052 + 0.0038 * n(k * 13, 3) - 0.0012 * k, q = d / wide;
+      const f = k + 0.07 * q * q + Math.max(0, q - 1) * 1.5; // it comes as a round head and is a little wider behind it
+      if (f < best) best = f;
+    }
+    // what lies under the piece
+    const under = Math.hypot(wx - 0.012, (wz - 0.1) * 1.25) / 0.036 + 0.9 * (n(X * 45 + 4, Z * 45) - 0.5);
+    return Blood.join(best, under * 0.45 - 0.22 + Math.max(0, under - 1) * 1.6, 0.05);
+  }, 512, LONG, LONG, 0, Y + 0.0009, MID, { rim: 0.07, high: 0.0016, sink: 0.3 });
+  const DOWN = Y - TOP, side = sheet((x, y) => { const v = (1 - y) / 2, w = 0.13 * (1 - 0.35 * v) + 0.05 * (n(v * 4, 8) - 0.5), q = Math.abs(x + 0.06 * (n(v * 3, 2) - 0.5)) / w; return v + 0.12 * q * q + Math.max(0, q - 1) * 2; }, 128, DOWN, DOWN, EDGE, (Y + TOP) / 2, H + 0.0022, { rim: 0.1, high: 0.0012, sink: 0.3 });
+  side.rotation.x = 0;
+  const puddle = sheet((x, y) => Math.hypot(x, y * 1.35) * 1.1 + 0.4 * (n(x * 3 + 7, y * 3) - 0.5) + 0.1 * (n(x * 9, y * 9) - 0.5), 256, 0.16, 0.16, EDGE + 0.004, TOP + 0.0014, H + 0.022, { rim: 0.09, high: 0.0016, sink: 0.25 });
+  const flow = (m, v) => (m.userData.u.lvl.value = v), drips = [0, 1, 2].map(() => { const d = Blood.drop(set, V(0, 0, 0)); d.visible = false; d.scale.setScalar(0.85); return d; });
 
-  const one = theOneAtTheEnd();
-  const hands = [arm(), arm()], blade = knife(), wood = pale(), carved = stages(wood);
-  carved.position.set(0, Y, -0.12);
-  const curls = [0, 1, 2, 3].map((i) => shaving(wood));
-  const grains = new Float32Array(240 * 3);
-  const puffGeo = new THREE.BufferGeometry();
-  puffGeo.setAttribute("position", new THREE.BufferAttribute(grains, 3));
-  const puff = new THREE.Points(puffGeo, new THREE.PointsMaterial({ color: 0xc9b48c, size: 0.0028, transparent: true, depthWrite: false, map: canvasTex(32, 32, (x) => { const g = x.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, "#fff"); g.addColorStop(1, "#fff0"); x.fillStyle = g; x.fillRect(0, 0, 32, 32); }) }));
-  puff.frustumCulled = false;
-  // the lid from inside, carried in front of the eye: every name, and the points of the nails
-  const lid = new THREE.Group(), names = baked("box_names").clone();
-  names.emissive.set(0x8a5f34);
-  names.emissiveMap = names.map;
-  put(lid, rbox(0.52, 0.32, 0.012, 0.003), oldWood(0x6b4630), 0, 0, -0.0065);
-  put(lid, new THREE.PlaneGeometry(0.5, 0.375 * 0.8), names, 0, 0, 0.0002);
-  for (let i = 0; i < 6; i++) put(lid, new THREE.ConeGeometry(0.0034, 0.02, 24), metal("iron"), -0.2 + i * 0.08, i % 2 ? 0.138 : -0.138, 0.01, Math.PI / 2);
-  lid.traverse((o) => { o.castShadow = false; });
-  set.add(one, ...hands, blade, carved, ...curls, puff, lid);
-
-  const u = W.uniforms(), lantern = W.lights.lantern, lanternColour = lantern.color.getHex();
-  const sound = (name, o) => () => A.play(name, o);
-  const lamp = (level) => { W.lights.level = level; W.lights.hemi.intensity = 0.1 + level * 0.25; };
-  const glow = (at, level, colour = 0xffb46a) => { lantern.position.copy(at); W.lights.lanternLevel = level; lantern.color.set(colour); };
-  const calm = () => Film.still();
-  const headAt = (y, z, bow = 0) => { one.head.position.set(0, y, z + 1.45); one.head.rotation.x = bow; };
-  /** The sleeves reach from the far side of the table. */
-  const reach = (a, b) => { hands[0].set(a, V(-0.3, 1.25, -1.15)); hands[1].set(b, V(0.3, 1.25, -1.15)); };
-  const seat = V(0.02, TOP + 0.02, -0.34);
-
-  function reset() {
-    u.black.value = 0;
-    u.wood.value = 0;
-    lamp(0.8);
-    W.lights.cold.intensity = 0.5;
-    glow(V(0, 1, 0), 0, lanternColour);
-    T.lampOn(true);
-    one.visible = false;
-    one.position.set(0, 0, -1.45);
-    headAt(2.02, -1.4);
-    for (const o of [...hands, blade, carved, ...curls, puff, lid, felled]) o.visible = false;
-    fallen.visible = run.visible = tip.visible = true;
-    carved.show(0);
-    carved.position.set(0, Y, -0.12);
-    carved.rotation.set(0, 0, 0);
-    runGeo.setDrawRange(0, runGeo.index.count);
-    tip.position.set(0.045, Y + 0.0012, 0.45);
-  }
-
-  /** One cut: the knife passes, a curl falls, the block is more a figure and the edges of your view more wood. */
-  const cutting = (times, full) => ({
-    dur: times[times.length - 1] + 1.3, shake: 0.6,
-    enter() { fallen.visible = run.visible = tip.visible = false; one.visible = true; carved.visible = blade.visible = true; hands.forEach((h) => (h.visible = true)); lamp(0.5); glow(V(0.18, 1.02, 0.08), 0.35); },
-    cam: () => ({ pos: V(0.17, Y + 0.3, 0.19), to: V(0.14, Y + 0.28, 0.17), look: V(0, Y + 0.06, -0.12), fov: 36 }),
-    cues: times.flatMap((at, i) => [[at - 0.12, sound("crack" + (1 + i), { gain: 0.22, rate: 1.7, dur: 0.25 })], [at, sound("wooden_02", { gain: 0.18, rate: 1.8 })]])
-      .concat([0.2, 1.9].filter((t) => t < times[0]).map((t) => [t, sound("breath", { gain: 0.3 })]), [0.1, 1.1, 2.1].filter((t) => t < times[1]).map((t) => [t, sound("heart", { gain: 0.35, dur: 0.9 })])).sort((a, b) => a[0] - b[0]),
-    frame(t) {
-      const made = times.filter((at) => t >= at).length, next = times[made] ?? 99, k = span(t, next - 0.45, next + 0.02);
-      carved.show(full ? made : made * 2 - (made > 1 ? 1 : 0));
-      const stroke = V(0.07 - 0.1 * k, Y + 0.14 - 0.09 * k, -0.085);
-      blade.position.copy(stroke);
-      blade.rotation.set(0, Math.PI - 0.25, -0.6);
-      hands[1].set(stroke.clone().add(V(0.09, -0.07, -0.085)), V(0.4, 1.2, -1.0));
-      hands[0].set(V(-0.1, Y - 0.005, -0.21), V(-0.45, 1.15, -1.0));
-      curls.forEach((c, i) => {
-        const at = times[i];
-        c.visible = i < made;
-        if (!c.visible) return;
-        const f = Math.min(1, (t - at) / 0.55), side = i % 2 ? 1 : -1;
-        c.position.set(side * (0.03 + 0.05 * f) + i * 0.006, Y + 0.006 + 0.1 * (1 - f * f), -0.1 + 0.05 * f + i * 0.012);
-        c.rotation.set(f * 5 + i, i * 1.3, f * 3);
-      });
-      // the picture goes stiff
-      const stiff = G.thinView ? 0.4 : 1;
-      u.wood.value = (made / times.length) * (full ? 0.8 : 0.65) * stiff + 0.06 * stiff;
-      this.shake = 0.9 * (1 - made / times.length);
-      this.stiff = made;
-    },
-  });
-
-  /** You, a hand high, on the first square. Looking up. */
-  const eyeAt = V(-0.02, Y + 0.075, 0.33);
-  const lookUp = () => V((calm() ? 0 : W.rig.mouse.x * 0.09), Y + 0.23 - (calm() ? 0 : W.rig.mouse.y * 0.04), -0.16);
-  let creak = 0, lastLook = 0;
-  const below = (t, dt) => {
-    W.rig.look.copy(lookUp());
-    creak -= dt;
-    if (Math.abs(W.rig.mouse.x - lastLook) > 0.12 && creak <= 0) { creak = 0.7; lastLook = W.rig.mouse.x; A.play("creak", { gain: 0.16, rate: 0.6 + Math.random() * 0.2, dur: 0.6 }); }
-  };
-  const looming = (k) => {
-    one.visible = true;
-    // the face comes down over the lamp
-    one.position.set(0, -0.25 * k, -1.45 + 0.72 * k);
-    one.head.position.set(0, 2.02 - 0.62 * k, 0.05 + 0.27 * k);
-    one.head.rotation.x = 0.6 * k;
-    one.head.scale.setScalar(1 + 0.5 * k);
-  };
-
-  const shots = [
-    { id: "last", dur: 6.5, shake: 0.5,
-      enter() { lamp(1); glow(V(0.05, Y + 0.3, 0.1), 0.12); },
-      cam: () => ({ pos: V(0.12, Y + 0.5, 0.66), to: V(0.1, Y + 0.14, 0.34), look: V(0, Y + 0.01, 0.07), lookTo: V(0.02, Y + 0.0, 0.14), fov: 40, fovTo: 36 }),
-      cues: [[1.6, sound("wooden_03", { gain: 0.3, rate: 0.6 })]],
-      frame(t) {
-        const k = 0.5 * span(t, 1.2, 6);
-        runGeo.setDrawRange(0, Math.floor((runGeo.index.count * k) / 60) * 60);
-        tip.visible = k > 0.02;
-        tip.position.copy(groove.getPointAt(Math.min(1, Math.floor(k * 90) / 90))).setY(Y + 0.0012);
-      } },
-    { id: "chair", dur: 5.5, shake: 0.6,
-      enter() { one.visible = false; },
-      cam: () => ({ pos: V(0, 1.2, 1.12), to: V(0, 1.22, 1.06), look: V(0, 1.22, -0.9), lookTo: V(0, 1.42, -1.2), fov: 50 }),
-      cues: [[0.5, sound("switch", { gain: 0.12, rate: 0.5 })], [2.7, sound("creak", { gain: 0.6, rate: 0.55, pos: [0, 1, -1.4] })]],
-      frame(t) {
-        const down = span(t, 0.4, 1.8), up = span(t, 2.6, 4.6);
-        lamp(0.85 - 0.82 * down + 0.45 * up);
-        one.visible = t > 2.1;
-        W.lights.cold.intensity = 0.5 * (1 - down);
-        // just enough to tell a face from the dark
-        glow(V(0.42, 1.8, -0.5), 0.6 * up, 0xd8a070);
-      } },
-    { id: "wood", dur: 9, shake: 0.6,
-      enter() { one.visible = true; hands.forEach((h) => (h.visible = true)); fallen.visible = run.visible = tip.visible = false; lamp(0.6); glow(V(0.4, 1.35, -0.4), 0.3, 0xd8a070); },
-      cam: () => ({ pos: V(0.08, 1.2, 0.56), to: V(0.06, 1.19, 0.5), look: V(0, 0.9, -0.2), fov: 44 }),
-      cues: [[1.9, sound("woodhit1", { gain: 0.4, rate: 0.8 })], [3.6, sound("metal2", { gain: 0.12, rate: 0.7, low: 2000 })], [4.4, sound("breath", { gain: 0.35 })], [6.6, sound("breath", { gain: 0.4 })]],
-      aim(t) {
-        if (t < 5) return;
-        // then it looks at you, as at something to be measured
-        W.rig.pos.set(0.03, 1.02, 0.16);
-        W.rig.look.set(0, 1.83 - 0.02 * (t - 5), -1.2);
-        W.rig.fov = 34;
-      },
-      frame(t) {
-        const put = span(t, 0.4, 1.9), away = span(t, 2.2, 3.2), lay = span(t, 2.6, 3.6), back = span(t, 3.9, 4.8);
-        const at = V(0, Y + 0.14 * (1 - put), -0.3 + 0.18 * put);
-        carved.visible = true;
-        carved.position.copy(at);
-        blade.visible = t > 2.4;
-        blade.position.set(0.13, Y + 0.006 + 0.1 * (1 - lay), -0.2 + 0.12 * lay);
-        blade.rotation.set(0, Math.PI - 0.5, 0);
-        hands[0].set(at.clone().add(V(-0.055, 0, 0)).lerp(seat.clone().add(V(-0.22, 0, 0)), away), V(-0.45, 1.15, -1.0));
-        hands[1].set(seat.clone().add(V(0.22, 0.1, 0)).lerp(blade.position.clone().add(V(0.05, 0, -0.01)), lay).lerp(seat.clone().add(V(0.24, 0, 0)), back), V(0.45, 1.15, -1.0));
-        if (t >= 5) { lamp(0.35); glow(V(0.34, 1.86, -0.62), 0.62, 0xd8a070); headAt(2.0 - 0.07 * span(t, 5.4, 8), -1.36, 0.22 * span(t, 5.4, 8)); }
-      } },
-    cutting([1.4, 2.8, 4.2, 5.6], true),
-    { id: "likeness", dur: 6, shake: 0.4,
-      enter() { fallen.visible = run.visible = tip.visible = false; one.visible = true; carved.visible = true; carved.show(3); hands[0].visible = true; lamp(0.55); u.wood.value = G.thinView ? 0.35 : 0.8; },
-      cam: () => ({ pos: V(0.06, Y + 0.24, 0.24), to: V(0.04, Y + 0.21, 0.17), look: V(-0.012, Y + 0.13, -0.12), fov: 30 }),
-      cues: [[0.4, sound("creak", { gain: 0.2, rate: 1.4 })], [3.5, sound("breath", { gain: 0.5, rate: 1.15 })]],
-      frame(t) {
-        const up = span(t, 0, 0.8), turn = span(t, 0.9, 2.8);
-        carved.position.set(0, Y + 0.02 + 0.045 * up, -0.12);
-        carved.rotation.y = Math.PI * (1 - turn);
-        hands[0].set(carved.position.clone().add(V(-0.052, -0.035, -0.085)), V(-0.45, 1.1, -0.95)); // from behind, out of the way
-        glow(V(0.14, Y + 0.24, 0.06), 0.3);
-        // it blows the dust off
-        const b = (t - 3.7) / 1.6;
-        puff.visible = b > 0 && b < 1;
-        if (puff.visible) {
-          for (let i = 0; i < 240; i++) {
-            const a = (i * 2.399) % 6.283, r = ((i * 37) % 100) / 100, go = 1 - (1 - b) ** 3;
-            grains.set([carved.position.x + Math.cos(a) * r * 0.09 * go + ((i % 7) - 3) * 0.004, carved.position.y + 0.02 + ((i * 53) % 100) / 1000 + Math.sin(a) * r * 0.04 * go - 0.04 * b * b, carved.position.z + 0.02 + go * (0.03 + r * 0.09)], i * 3);
-          }
-          puffGeo.attributes.position.needsUpdate = true;
-          puff.material.opacity = 1 - b;
-        }
-      } },
-    { id: "below", dur: 6.5, shake: 0.25,
-      enter() { felled.visible = true; run.visible = tip.visible = false; lamp(0.65); u.wood.value = G.thinView ? 0.3 : 0.62; glow(V(0.1, 1.25, -0.1), 0.25); },
-      cam: () => ({ pos: eyeAt, look: lookUp(), fov: 64 }),
-      cues: [[0.3, sound("creak", { gain: 0.35, rate: 0.5 })], [3.4, sound("creak", { gain: 0.45, rate: 0.42 })]],
-      aim(t) { below(t, 1 / 60); },
-      frame(t) { looming(span(t, 0.6, 5.6)); } },
-    { id: "lid", dur: 7, shake: 0.15,
-      enter() { felled.visible = true; run.visible = tip.visible = false; lid.visible = true; lamp(0.65); u.wood.value = G.thinView ? 0.3 : 0.62; glow(V(0.1, 1.25, -0.1), 0.25); looming(1); },
-      cam: () => ({ pos: eyeAt, look: lookUp(), fov: 64 }),
-      cues: [[0.3, sound("hinge", { gain: 0.35, rate: 0.45 })], [3.7, sound("hammer1", { gain: 0.45, rate: 0.8 })], [4.7, sound("hammer2", { gain: 0.45, rate: 0.75 })], [5.7, sound("hammer3", { gain: 0.45, rate: 0.7 })]],
-      aim(t) {
-        W.rig.look.copy(lookUp());
-        const c = W.camera;
-        // a strip, a line, gone: the lid's edge comes down from the top of what you can see
-        const k = span(t, 0.3, 2.3) * 0.8 + span(t, 2.5, 3.3) * 0.2;
-        const dist = 0.09, half = Math.tan((c.fov * Math.PI) / 360) * dist, dir = lookUp().sub(eyeAt).normalize();
-        const up = V(0, 1, 0).addScaledVector(dir, -dir.y).normalize();
-        lid.position.copy(eyeAt).addScaledVector(dir, dist).addScaledVector(up, half * 1.12 - k * half * 2.3 + 0.15);
-        lid.lookAt(eyeAt);
-        u.black.value = span(t, 3.25, 3.5);
-      },
-    },
-  ];
-
+  const lantern = W.lights.lantern, colour = lantern.color.getHex();
+  const light = (level, near) => { W.lights.level = level; W.lights.hemi.intensity = 0.1 + level * 0.25; W.lights.cold.intensity = 0.4; W.lights.lanternLevel = near; };
   const clean = () => {
     W.scene.remove(set);
     Blood.release(set);
-    runGeo.dispose(); wet.dispose(); puffGeo.dispose(); puff.material.dispose(); wood.map.dispose(); wood.dispose();
-    u.wood.value = 0;
-    glow(V(0, 1, 0), 0, lanternColour);
+    maps.forEach((m) => m.dispose());
+    me?.gone();
+    u.red.value = 0;
+    lantern.color.set(colour);
+    W.lights.lanternLevel = 0;
     W.lights.hemi.intensity = 0.35;
     W.lights.cold.intensity = 2.2;
     W.lights.level = 1;
-    hidden.forEach((o, i) => (o.visible = was[i]));
+    T.T.root.visible = was;
   };
   const watch = W.onFrame(() => { if (gen !== G.gen) { watch(); clean(); } });
-  // the first time it runs as it is; the second a click cuts it short; after that it is short to begin with
-  // short: the same four shots run quicker, two cuts for four, about nine seconds in all
-  const brief = (i) => (i === 3 ? cutting([0.5, 1.3], false) : { ...shots[i], rate: shots[i].dur / { 0: 2.3, 5: 2, 6: 2.6 }[i] });
-  const short = n >= 3, list = short ? SHORT.map(brief) : [...shots];
-  let cut = short;
-  const follow = (i) => {
-    if (short || !cut) return i + 1;
-    const j = SHORT.find((s) => s > i);
-    return j ?? list.length;
-  };
-  const clicks = () => n === 2 && !cut;
-  await Film.play(list, { reset, next: follow, clicks, click: (i) => {
-    if (!clicks()) return null;
-    cut = true;
-    for (const j of SHORT) list[j] = brief(j);
-    return follow(i);
-  } });
+  T.lampOn(true);
+  Object.assign(W.rig, { manual: false, sway: false });
+  W.rig.pos.copy(EYE); W.rig.look.copy(LOOK);
+  me?.sides.forEach((a) => a.to.copy(EYE).add(V(a.s * 0.16, -0.52, -0.12)));
+  me?.pose(0, 0);
+  await Promise.race([W.ready(W.scene, W.camera), W.wait(1.2)]); // still dark
+  if (gen !== G.gen) return;
+  const sound = (name, o) => () => A.play(name, o);
+  await Film.play([{
+    id: "hands", dur: 4.7, shake: 1.2,
+    cam: () => ({ pos: EYE, look: LOOK, to: EYE.clone().add(V(0, 0.015, 0.03)), lookTo: LOOK.clone().add(V(0, 0.2, 0)), fov: 46 }),
+    enter() { lantern.color.set(0xffb890); lantern.position.set(0.22, 1.62, 0.98); },
+    cues: [[0.1, sound("heart", { gain: 0.75, rate: 1.25, dur: 4.3 })], [0.25, sound("wet1", { gain: 0.35, rate: 0.7 })], [1.45, sound("wet2", { gain: 0.25, rate: 0.9 })], [1.3, sound("breath", { gain: 0.6, rate: 1.25, dur: 3 })], [2.08, sound("wet3", { gain: 0.2, rate: 0.95 })], [2.6, sound("ghostly", { gain: 0.16, rate: 0.55, dur: 2 })]],
+    frame(t, dt) {
+      flow(over, 0.08 + 1.1 * Math.min(1, t / 1.45) ** 0.85);
+      flow(side, 1.3 * span(t, 1.15, 1.6));
+      flow(puddle, 0.05 + 0.4 * (1 - (1 - Math.min(1, Math.max(0, t - 1.5) / 3)) ** 2));
+      puddle.visible = t > 1.5;
+      // and drops, that come off the edge
+      drips.forEach((d, i) => { const k = (t - 1.35 - i * 0.62) / 0.085; d.visible = k > 0 && k < 1; d.position.set(EDGE + 0.004, Y - (Y - TOP) * k * k, H + 0.007 + 0.004 * k); });
+      light(0.85 - 0.35 * span(t, 1.6, 3.8), 0.75 * span(t, 1, 2.2));
+      if (me) {
+        const up = span(t, 1.5, 2.7), near = span(t, 2.75, 3.95);
+        for (const a of me.sides) {
+          const late = a.s > 0 ? up : span(t, 1.62, 2.85);
+          a.lean = near;
+          a.to.copy(V(a.s * (0.16 - 0.055 * late - 0.033 * near), -0.52 + 0.33 * late + 0.08 * near, -0.12 - 0.2 * late + 0.13 * near)).applyQuaternion(W.camera.quaternion.clone().slerp(new THREE.Quaternion(), 1 - 0.75 * late)).add(W.rig.pos);
+        }
+        me.pose(dt, still ? 0 : 0.5 + 0.7 * up + 0.5 * near);
+      }
+      const beat = still || G.reducedFlicker ? 0 : Math.sin(t * 9) * 0.025 * span(t, 2.6, 3.2);
+      u.red.value = Math.max(0, 0.26 * span(t, 2.5, 3.9) + beat);
+      u.black.value = Math.max(1 - span(t, 0, 0.35), span(t, 3.9, 4.55));
+    },
+  }], { clicks: () => false, click: () => 1 });
   watch();
+  if (gen !== G.gen) return;
   u.black.value = 1;
   clean();
 }

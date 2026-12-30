@@ -25,9 +25,9 @@ export function build(parlour, ctx) {
   T = { root, ctx, parlour, boardKey: "", tiles: {}, sides: {}, zoom: 0, view: "board", handlers: {}, pickables: new Set(), arena: null };
 
   const lamp = W.model("Lantern_01", { h: 0.3 });
-  lamp.position.set(-0.6, TOP, -0.34);
+  lamp.position.set(-0.545, TOP, -0.268);
   lamp.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  T.flame = mesh(new THREE.SphereGeometry(0.012, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd394 }), -0.6, TOP + 0.106, -0.34, false);
+  T.flame = mesh(new THREE.SphereGeometry(0.012, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd394 }), -0.545, TOP + 0.106, -0.268, false);
   T.flame.scale.y = 2.1;
   const glow = W.lightLantern(lamp, 0.3);
   glow.position.copy(T.flame.position);
@@ -425,14 +425,14 @@ export async function dieBack(dur = 0.42) {
   const q2 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.25).multiply(q);
   await tween(dur * (T.pace || 1), (k) => { die.position.lerpVectors(from, to, k); die.position.y += Math.sin(k * Math.PI) * 0.09; die.quaternion.copy(q).slerp(q2, k); });
 }
-/** The moment in which the die can be knocked. Resolves true if it was. extra: nodes to show beside the die. */
-export function knockWindow(label, hold = 1.3) {
+/** The moment in which the die can be knocked. Resolves true if it was. teach: what is said the first time, when it waits until it has been. */
+export function knockWindow(label, hold = 1.3, teach = null) {
   const r = run();
   if (G.auto) return Promise.resolve(false);
   const gen = G.gen;
   const box = U.el("div", "dietag");
   if (label !== undefined) box.append(U.el("span", "paper dietag__value", label));
-  const can = r.knocks > 0 && !r.roll?.fixed; // where it always comes up the same there is nothing to knock for
+  const can = teach || r.knocks > 0 && !r.roll?.fixed; // where it always comes up the same there is nothing to knock for
   return new Promise((resolve) => {
     let done = false;
     const end = (knocked) => {
@@ -444,11 +444,13 @@ export function knockWindow(label, hold = 1.3) {
     };
     if (can) {
       const b = U.button("", () => end(true), "tagbtn knock");
-      b.append(U.ico("knock"), U.el("span", "", "Knock"), U.el("span", "knock__left", r.knocks), U.el("kbd", "", "K"));
+      b.append(U.ico("knock"), U.el("span", "", "Knock"), ...(teach ? [] : [U.el("span", "knock__left", r.knocks)]), U.el("kbd", "", "K"));
+      if (teach) { b.classList.add("knock--first"); const say = U.el("div", "dietag__teach"); say.append(U.el("strong", "", teach[0]), U.el("span", "", teach[1])); box.classList.add("dietag--teach"); box.append(say); }
       box.append(b);
       T.knockNow = () => end(true);
     }
     U.pin("die", () => T.die.position.clone().setY(T.die.position.y + 0.055), box, { fixed: true });
+    if (teach) { T.settleNow = null; return; } // it waits
     T.settleNow = () => end(false);
     wait(can ? hold : 0.55).then(() => end(false));
   });
@@ -500,14 +502,18 @@ export async function toArena(key, dur = 1.2) {
   A.clack([0, 0.8, 0], 0.55);
   await cam;
 }
-export async function toPath(dur = 1) {
-  if (T.view !== "fight") return;
-  T.view = "board";
+/** Clears the fight off the table. What stands there next comes after this. */
+export function clearFight() {
   dieHome("board");
   T.field.clear();
   for (const m of [...T.pickables]) { const k = m.userData.pick.kind; if (k === "piece" || k === "foe") T.pickables.delete(m); }
   T.arena = null;
   T.bell.visible = false;
+}
+export async function toPath(dur = 1) {
+  if (T.view !== "fight") return;
+  T.view = "board";
+  clearFight();
   T.board.visible = true;
   T.side.visible = true;
   syncBoard();

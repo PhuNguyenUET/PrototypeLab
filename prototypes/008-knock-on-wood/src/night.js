@@ -1,5 +1,5 @@
 // The night after a game: you wake inside the front door, and the house is not as it was. One place is shown at a time
-// (hall, cabinet, or a room of places.js); what you lift up is yours from then on (meta.js). Ends when you sit down.
+// (hall, cabinet, parlour, or a room of places.js); what you lift up is yours from then on (meta.js). Ends when you sit down.
 import * as W from "./world.js";
 import * as A from "./audio.js";
 import * as M from "./minis.js";
@@ -11,11 +11,12 @@ import { hall, cabinet } from "./hall.js";
 import { PLACES, ready as carved } from "./places.js";
 import { UPSTAIRS } from "./upstairs.js";
 import { ATTIC, letterIn } from "./attic.js";
+import { parlour, fill } from "./oldroom.js";
 import { haunt } from "./haunt.js";
 
 const { THREE, G, wait, tween } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const BUILD = { hall, cabinet, ...PLACES, ...UPSTAIRS, ...ATTIC };
+const BUILD = { hall, cabinet, parlour, ...PLACES, ...UPSTAIRS, ...ATTIC };
 let api = null, now = null, ctx = null, before = null, sat = null, offs = [];
 export const state = () => now;
 export const devGo = (id) => go(id, now?.id);
@@ -59,6 +60,14 @@ function air(r) {
 }
 
 // ---------- going from one place to the next ----------
+/** Makes the shaders of what can be seen, and only of that: the table's own things are put away and would be made again for this light. */
+function shaders() {
+  const all = W.scene.children;
+  W.scene.children = all.filter((o) => o.visible);
+  const p = W.ready(W.scene, W.camera);
+  W.scene.children = all;
+  return p;
+}
 /** Builds a place in the dark and stands you in it. from: where you come from. */
 async function go(id, from = null, { dur = 0.7, quiet = false } = {}) {
   const gen = G.gen, w = api.walk;
@@ -72,6 +81,7 @@ async function go(id, from = null, { dur = 0.7, quiet = false } = {}) {
   await Promise.all([Goods.need(Goods.NEED[id] || []), W.loadModels(null, Goods.MODELS[id] || [])]);
   await M.load(Goods.MINIS.filter((n) => !M.ready(n)));
   if (id === "workshop") await carved();
+  if (id === "hall" || id === "parlour") await fill(ctx.P, ctx.meta);
   if (gen !== G.gen) return;
   const r = (now = BUILD[id](ctx));
   r.id = id;
@@ -87,7 +97,7 @@ async function go(id, from = null, { dur = 0.7, quiet = false } = {}) {
   W.rig.fov = r.fov || 64;
   api.held.visible = !r.noLantern;
   A.scene({ rain: 0.1, music: "walk", ...r.sound });
-  await W.ready(W.scene, W.camera);
+  await shaders();
   await wait(0.05);
   if (gen !== G.gen) return;
   await api.fade(0, dur * 1.4);
@@ -124,15 +134,16 @@ export async function play(meta, told, commit, a) {
   if (R.hint(meta, "night")) wait(1.5).then(() => gen === G.gen && U.hint(D.HINTS.night)).then(() => gen === G.gen && R.hint(meta, "run") && U.hint(D.HINTS.run));
   await home;
   if (gen !== G.gen) return;
-  api.stand();
+  const there = now?.id === "parlour";
+  if (there) api.held.visible = false;
   A.play("creak", { gain: 0.3 });
-  await api.fade(1, 1);
+  await Promise.all([there ? api.settle() : api.stand(), api.fade(1, there ? 1.7 : 1)]);
 }
 
 // ---------- what a place can ask for ----------
 function context(meta, commit) {
   const c = {
-    meta, commit, get walk() { return api.walk; }, get held() { return api.held; }, halo: api.halo,
+    meta, commit, P: api.P, get walk() { return api.walk; }, get held() { return api.held; }, halo: api.halo,
     go: (id, from) => go(id, from ?? now?.id),
     sit: () => sat?.(),
     /** Out by the side door: the game is left as it is (main.js shows what comes of it). */
@@ -169,6 +180,8 @@ function context(meta, commit) {
 }
 export const nameOf = (id) => { const x = D.LOOT[id]; return x.kind === "statue" ? D.ROLES[x.role].name : x.kind === "heirloom" ? D.HEIRLOOMS[x.id].name : x.name; };
 /** What is said of a thing: [name, what it does, its line, icon] */
+/** A find that is yours already, for looking at it again. */
+export const aboutLoot = (id) => { const x = D.LOOT[id], h = x.kind === "heirloom" ? D.HEIRLOOMS[x.id] : null; return h ? { name: h.name, icon: h.icon, effect: h.effect[x.level - 1], text: h.text } : { name: x.name, icon: x.icon, effect: x.effect || "", text: x.text }; };
 function about(id) {
   const x = D.LOOT[id];
   if (x.kind === "statue") return { name: nameOf(id), icon: D.ROLES[x.role].post.icon, effect: D.ROLES[x.role].post.text, note: D.NIGHT.guest, text: x.text };

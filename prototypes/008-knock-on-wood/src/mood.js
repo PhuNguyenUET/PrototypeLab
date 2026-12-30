@@ -47,7 +47,7 @@ export function start(types, deep = () => 0) {
   u.mood.value = m.id;
   u.tone.value.set(...m.tone.slice(0, 3));
   u.cut.value ??= W.tex("outside", true);
-  let next = 9, at = -1; // the next time it closes its eyes
+  let next = 9, at = -1; // the next time the lids sink
   const spot = new THREE.Color(m.spot ?? me.base.spot), foe = new THREE.Color(m.foe ?? me.base.foe);
   me.off = W.onFrame((dt) => {
     const t = G.time, k = me.amt, calm = G.reducedFlicker ? 0.35 : 1;

@@ -136,7 +136,7 @@ export function describe(run, pid) {
       const def = C.skillDef(s.id, s.up, s.mod);
       const plus = (def.base || 0) + p.roll + (def.ops.some((o) => o.dmg) ? p.atk : def.ops.some((o) => o.guard === "roll") ? p.guard : 0);
       return { id: s.id, name: def.name, icon: def.icon, cd: C.cdOf(run, def), up: s.up, own: s.own, slow: !!def.slow, mod: D.MODS[s.mod] || null, left: (def.slow && p.slow?.[s.id]) || 0,
-        text: def.text.replace("{v}", plus ? `die + ${plus}` : "the die") };
+        value: plus ? `die + ${plus}` : "the die" };
     }),
   };
 }

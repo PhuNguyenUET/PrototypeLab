@@ -214,6 +214,13 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .tagbtn--call { font-size: 18px; }
 @media (prefers-reduced-motion: reduce) { .dietag--told, .ui--told .order__sum b, .thread__line, .thread__shade { animation: none; } }
 .dietag__value { font-size: 24px; padding: 0 0.55em; }
+/* the first throw of all: it waits to be knocked */
+.dietag--teach { flex-direction: column; gap: 6px; }
+.dietag__teach { display: grid; text-align: center; font-size: 18px; color: #f0e0bc; text-shadow: 0 1px 2px #000, 0 0 8px #000, 0 0 14px #000; white-space: nowrap; }
+.dietag__teach strong { font-weight: 500; font-size: 22px; }
+.knock--first { animation: knockfirst 1.5s ease-in-out infinite; }
+@keyframes knockfirst { 50% { transform: scale(1.09); box-shadow: 0 0 18px #ffb45e99; } }
+@media (prefers-reduced-motion: reduce) { .knock--first { animation: none; } }
 .knock__left { background: var(--red); color: #ffeccc; border-radius: 50%; min-width: 1.35em; text-align: center; }
 .way { font-size: 15px; }
 
@@ -275,7 +282,7 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .card--choice { width: 230px; min-height: 86px; justify-content: center; }
 .card--back { width: 130px; justify-content: center; }
 .card--piece { width: 208px; }
-.card .numbers { gap: 7px; font-size: 16px; }
+.card .numbers { gap: 3px 8px; font-size: 16px; flex-wrap: wrap; }
 .card--sharp .portrait { height: 110px; }
 .card__body { display: grid; gap: 4px; justify-items: center; }
 .card__skills { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; font-size: 15px; }
@@ -429,3 +436,28 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .chip--break { color: #ffd98a; border-style: dashed; }
 .pip--safe { color: #b3cbe6; }
 .pin .arc .orb .orb__reach { position: absolute; right: 7px; top: 7px; width: 13px; height: 13px; opacity: 0.8; }
+
+/* what a skill does, a line for each thing */
+.card--lines { width: 236px; }
+.spread--shop .card--lines { width: 214px; }
+.does { display: grid; gap: 6px; width: 100%; text-align: left; font-size: 16px; line-height: 1.25; }
+.does__line { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: start; }
+.does__line > svg { width: 20px; height: 20px; color: #4c2a14; }
+.does__line--rest { font-style: italic; opacity: 0.8; }
+.does__title { display: flex; align-items: center; gap: 6px; font-size: 1.1em; }
+.does__title svg { width: 18px; height: 18px; }
+.does__title:not(:first-child) { margin-top: 5px; }
+.term { white-space: nowrap; border-bottom: 1.5px dotted #7c1d12; color: #7c1d12; cursor: help; }
+.card .does { margin-top: 6px; }
+.card .does__line + .does__line { border-top: 1px solid #4c2a1430; padding-top: 6px; }
+
+/* a relic is yours: its name under it, while it hangs in the light */
+.found { position: absolute; left: 0; right: 0; bottom: 14%; z-index: 6; text-align: center; pointer-events: none; animation: found 1.2s .35s both; text-shadow: 0 1px 3px #000, 0 0 14px #000; }
+.found h2 { margin: 0 0 4px; font-size: 34px; font-weight: 500; letter-spacing: .04em; color: #f3dfb2; }
+.found p { margin: 2px 0; font-size: 20px; color: #e9d7ae; }
+.found .term { color: inherit; }
+.found .found__cost { color: #d9917c; }
+@keyframes found { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* melee or ranged, on a skill's card */
+.card__kind { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 17px; }

@@ -14,8 +14,8 @@ const { THREE, G, tween } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const LANES = { front: { z: -0.17, y: 0 }, back: { z: 0.035, y: 0 }, shelf: { z: 0.255, y: 0.016 } }, GAP = 0.175;
 
-/** Shows the team on a bare board until it is said to be right. Changes the run through the rules only. */
-export async function arrange() {
+/** Shows the team on a bare board until it is said to be right. Changes the run through the rules only. dim: puts the light out before it is cleared away. */
+export async function arrange(dim) {
   const r = T.run(), gen = G.gen, P = D.PIECE_TEXT, g = new THREE.Group(), men = new Map(), hits = [];
   T.T.board.visible = T.T.side.visible = T.T.die.visible = false;
   const slab = M.board("wood", T.SIDE);
@@ -108,6 +108,8 @@ export async function arrange() {
   T.handle(null);
   await place();
   A.play("woodhit1", { gain: 0.3, rate: 0.8 });
+  await dim?.();
+  if (gen !== G.gen) return;
   for (const m of men.values()) T.unpickable(m.hit);
   for (const h of hits) T.unpickable(h);
   for (const s of Object.values(strips)) { s.geometry.dispose(); s.material.dispose(); }

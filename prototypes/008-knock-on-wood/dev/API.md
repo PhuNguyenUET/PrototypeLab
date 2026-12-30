@@ -32,7 +32,7 @@ On load: `fight.ringing` with `run.roll` -> `applyAction`; without -> `nextOrder
 Board roll: `{kind:"board", die, value, fixed}`.
 
 ## State
-- `run`: as before (`v` is 6; older saved runs are dropped, meta is kept), plus `omens{blood 0..6, red, soil, doll, tv}`,
+- `run`: as before (`v` is 6; older saved runs are dropped, meta is kept), plus `omens{blood 0..6, red, soil, doll}`,
   `warmed{pid:n}`, `lastEvent`, `heirlooms{id:level}`, `tally` (milestone counters), `ringUsed`, `foesNext{sharp?}`, `met[]` (encounter ids "act:i"), `lastTag`, `plain` (plain fights on this board).
   `omens` except `blood` reset on a new board.
 - `nodes[i]`: `{id,x,z,a,lane,fork,next[],kind,stop}`. kind: start fight elite boss event camp saw mouth pedlar chair book. `via[k]`: the trail points between this square and `next[k]`.
@@ -43,7 +43,7 @@ Board roll: `{kind:"board", die, value, fixed}`.
 - `meta`: as before plus `heirlooms{id:level}`, `milestones{elites,runs,boss1,boss2,boss3,wins}`.
 
 ## Exports (changed or new)
-- Fight: `setOrder clearOrder orderOf ringBell nextOrder applyAction endTurn startFight setRow canMove actionsFor targetsFor knock intentOf foeDef finishFight`.
+- Fight: `setOrder clearOrder orderOf ringBell nextOrder applyAction endTurn startFight setRow canMove actionsFor targetsFor intentOf foeDef finishFight`.
   `actionsFor(run,pid)`: adds `base die extra mult sharp value` (exact; `min`=`max`=`value`) and `slow` (a long rest: kept on the piece as
   `piece.slow[id]`, goes on from fight to fight, never cut; all healing has it). Every cooldown goes through `cdOf` (at least `MIN_CD`).
   `basicOf(piece)` -> its entry in `BASIC` (what its Attack does besides damage; the action keeps the id `attack`); `foeBonus(run,pid,key) -> {n,mul}`: what it adds against that enemy.
@@ -51,7 +51,7 @@ Board roll: `{kind:"board", die, value, fixed}`.
   `baseParts(run,pid,"attack"|"guard") -> [[what,n]]`. `pickEncounter(run)`, `startEncounter(run,act,i)`.
 - Encounters: `ACTS[i].fights[] = {foes,rung,tag,title,k?,rule?: waves|hold|twins|captive|dark, waves?, n?, more?}`.
   Extra events: `freed{who}`, `flee{who}`, `skip{who,why:"watched"}`, `buttons{n}`. `hit.mul: [[icon,"×1.5"]]`.
-- Rewards: every fight gives Buttons. `finishFight` may push `{type:"chest", kind: plain|elite|small|middle|large}` (`REWARD`, `CHESTS`, `run.noChest`);
+- Rewards: every fight gives Buttons, and `finishFight` puts `{type:"chest", kind: plain|elite|boss|small|middle|large}` first in line (`REWARD`, `CHESTS`);
   `openChest(run, open=true)` turns it into card and relic choices. Cards add a skill, `p.mods[skillId]` (`MODS`) or `p.edge` (`EDGES`); `skillDef(id, up, mod)`, `defOf(p, id)`.
 - `startDare(run, "small"|"middle"|"large")`: the fight behind one of the three boxes; sets `fight.prize`.
 - Gaps and the dead: pending `{type:"arrange"}`; `campSwap(run)`; `p.back` is one of `BACK`, set by `grave.raise` and `circle.call`.
@@ -66,7 +66,9 @@ Board roll: `{kind:"board", die, value, fixed}`.
   `EXTRA_DIE`, `MILESTONES`. `endRun(meta,run)` also returns `heirlooms: [{id,level}]` earned by counting runs (the thimble
   by the fifth run); those earned in play come as `{t:"heirloom",id,level}` from `finishFight`/`finalChoice`.
 - The end: `finalOptions(run)`, `finalChoice(run, id)`; `friends(run) -> [{pid, who, fate: here|fell|given}]`, `selfGiven(run)`, `letters(meta)`, `nameHint(meta)`; `run.named` (the card is found), `run.first` (who you sat down with).
-- `skillOptions(run, n, only?: "one"|"all")` (rare).
+- `skillOptions(run, n, only?: "one"|"all", who?)` (rare): only what one of `who` (otherwise anybody in the run) can use.
+- Near and far: `handOf(p) -> "melee"|"ranged"|"both"`, `canUse(p, skillId)`, `knows(p, skillId)`, `canLearn(p, skillId)` (both of them).
+- `knock(run, free?)`: throws the die again; free: costs none of the three (the first throw of all).
 
 ## The events
 Pending: `{type:"event", id, ...state}`. `eventInfo(run) -> {id, name, text, acts, tools?, bundles?, digs?, step?, used?}`.
@@ -86,17 +88,26 @@ An act's sub-choice (reward, sharpen, keepsake, carve, piece) is pushed BEFORE t
 | `boxes` | small, middle, large, leave | | every act; the first three start a fight |
 | `camera` | all, develop, leave | | every act |
 | `scales` | blood (piece), head (one act per loose head: `i` in run.heads, `head` id), buttons, leave | `used{blood,head,buttons}` | leave |
-| `tv` | watch, off, leave | `step` 0..3 | off, leave, the third watch, or being caught |
+| `tv` | watch, off, leave | `step` 0..4 | off, leave, the fourth watch, or being caught |
 
 ## Events (`{t, ...}`)
 Fight: `turn{n}` `plan{who,icons,text}` `use{who,id,die,n,target,rep?}` `again{who,by}` (who will act twice; by pid or "spareKey")
 `act{who}` `skip{who}` `toll{id,who}` (what a part of you costs, by relic) `hit{who,by,n,hp,guard}` `block` `miss{who,by}` `heal{who,n,hp}` `guard{who,n,guard}` `status{who,st,n}`
 `row{who,row}` `call{who,type,row,hp}` `die{who}` `wake{who}` `swallow{who,by}` `release{who}` `won`. A lost fight ends with `over{won:false}`.
 Board and choices: `move{who:"statue",from,to}` `land{node,kind}` `verse{kind,text}` (kind: the square's, or the event's behind a door) `event{id}` `say{text}` `dice{mine,theirs}`
-`omen{id: blood|red|soil|doll|tv}` `bundle{i,got}` `taken{who}` (then `lose`) `heirloom{id,level}`
+`omen{id: blood|red|soil|doll}` `bundle{i,got}` `taken{who}` (then `lose`) `heirloom{id,level}`
 `join{who,where}` `lose{who,how}` `die{who}` `carve{who,stat,n}` `max{who,n,hp,max}` `saw{who,head,from,hp,max}`
 `skill{who,id}` `sharpen{who,id}` `keepsake{id}` `relic{id}` `head{id}` `buttons{n,total}` `knocks{n,total}` `puzzle{id,text}` `page{i,text}` `board{act}` `over{won,ending?}`.
 Removed: `nailed`. Sanity never appears in events.
+
+## The view
+- `lines.js`: `skillLines(def) -> [{icon, text}]`, `attackLines`, `guardLines`, `restLine`, `partsOf(text)` (splits off the words in `WORDS`, which have a tip).
+- `Keep.found(id, it)`: a relic is found (await it). `Keep.sync()`: the table shows what the run carries.
+- `T.knockWindow(label, hold, teach)`; `T.clearFight()`: takes a fight off the table without going back to the board.
+- `oldroom.js`: `fill(P, meta)` (the shelf), `show(P, at)` (the room as seen from the hall; returns its undo), `parlour(ctx)` (the room on foot).
+- `loss.js`: `play(done)`. `blood.js`: `field` (a shape), `sheet` (blood in that shape), `pool`, `drop`, `release`.
+- `W.ready(scene, camera)` makes shaders before they are seen, `W.readyLater(things, go)` does it a little in each frame. Shader errors are off (`checkShaderErrors` in `world.js`): switch them on when you write one.
+- `W.rest(…, {key})` remembers how far something had to be moved until it touched.
 
 ## Other changes the view will meet
 `D.EVENTS` is new; `D.BLANK`, `D.TRAPS`, `D.HAND_TEXT`, `D.SHARES` are gone (`D.BOARD` instead). What was cut from you costs something by chance (`D.TOLL`):

@@ -64,7 +64,7 @@ act 1 or early act 2.
   The points in between stay as `via` on each edge, so that the statue walks along the carving and never across it.
 - **One die.** Roll, move that many squares one hop at a time, land. At a fork the player picks a side when the move
   reaches it. **Knock** (K) right after a roll throws it again: `KNOCKS` free ones a board, then none.
-  Never in a fight.
+  Never in a fight. The very first throw of all has to be knocked (`HINTS.knock`): two lines, and nothing else can be done. That one is free, and it is shown once.
 - **One statue**, a hooded figure with a small real light, stands for you. Nothing else of yours is on the path.
 - **Everybody stops** on an elite, at the three gates of a board (a small copy of the thing stands on the square) and at the boss.
 - From the last camp the die always lands exactly on the boss. Never shown, never explained, same after a knock.
@@ -92,14 +92,14 @@ table has to change a run. Every choice, leaving included, is played out by the 
 
 | Event | On the table | What it is for |
 |---|---|---|
-| The Altar (`circle`) | A stone hall, steps, torches, a crowd in hoods | Give one piece up and another gets Attack +6, Guard +6 and its skill. Or its blood. Or call back one of the dead, whole, for 7 HP from each of the others |
+| The Altar (`circle`) | A stone hall, steps, torches, a crowd in hoods | Give one piece up and another gets Attack +6, Guard +6 and its skill. Or its blood. Or call back one of the dead, whole, for 3 HP from each of the others |
 | The Tray | Somebody's instruments on a cloth | A part of yourself for a relic; or 8 most HP of one piece for two sharpened skills |
 | The Small Grave | Earth, a spade | Dig, and dig again: a bet against a hard fight (30%, then 50%; it leaves a chest). Bury one: it comes back much changed, or 30% not at all. Raise one of the dead |
-| The Dead Tree | Three bundles on red thread | A statue that is carved twice; the others lose 5 |
+| The Dead Tree | Three bundles on red thread | A statue that is carved twice; the others lose 2 HP. An empty bundle costs 5 |
 | The Laid Table | A dish under a lid, seats for all | A place for one (healed, +14 most HP, the others lose 9), food for all (and Sharp 4 for whoever comes next), the lid (a coin toss for everybody), or new seats: who stands where |
 | The Television | It films you from behind | Sharpened skills, and one piece it keeps for a while |
 | Three Boxes (`boxes`) | Three nailed crates, and something turning over in them | **You choose the fight:** easy, fair or hard, each with a better chest behind it |
-| The Camera | It takes a picture of all of you | The next enemies stand still for a turn, and one of yours fades by 5 most HP. Or look at the film: 3 knocks, and they are Sharper |
+| The Camera | It takes a picture of all of you | The next enemies stand still for a turn, and one of your pieces loses 5 max HP. Or look at the film: 3 knocks, and they are Sharper |
 | What They Left | A jacket, an umbrella, a telephone | Only on the last board |
 
 **Sometimes there is no way back** (`BOUND`): the steps you came down aren't there any more.
@@ -123,7 +123,7 @@ happens is played out by the figures (`stage.js`, `sets.js`, `sets2.js`). One li
 | Tree | A dead tree, three wrapped bundles on red thread | Cut one down. The shape is the only clue. After the first, each cut hurts | |
 | Dinner | Dolls at a laid table, one empty place | Seat one, let everybody eat, or lift the lid | A doll in the tall chair |
 | Scales | Brass scales, one pan already low | Weigh a piece, a head or Buttons | |
-| Television | This room, filmed from behind your chair. Somebody is in it | Keep watching: more each time, and nearer | It stays on |
+| Television | This room, filmed from behind your chair. Somebody is in it | Keep watching, up to four times: more each time, and nearer (25, 40, 60, 80% to be caught) | It flickers and goes off |
 | Chair | Somebody leaning over the far edge of the table | Dice for Buttons, blood or one of them | |
 
 After a set that changed the room, your head turns to what is different. Nothing is said about it. Blood on the table counts up
@@ -148,6 +148,10 @@ over a whole run (`omens`), drips, and makes the lamp waver.
   | Stiff | +12 most HP | Can't change row, and nothing can move it |
 
 - New pieces: after bosses 1 to 3 (1 of 2). Otherwise only very rarely, wrapped up in the tree. With a full shelf one has to be left.
+- After a new piece comes who stands where, at once, before the board (`team.arrange`).
+- **Near and far** (`ROLES.*.hand`): *melee* Guard, Brute, Knight, Shield, Chieftain, Headsman; *ranged* Wizard, Hunter, Doctor, Abbess, Monk; *both* Priest, Gambler,
+  Soldier, Mourner, Spear, Minstrel, You. Some skills are melee or ranged (`SKILLS.*.kind`), the others are for anybody. A different head adds its own kind (`handOf`).
+  Only skills that somebody can use are offered, and only the pieces that can take one are shown, those waiting on the shelf too.
 - A piece holds its head's own skill and up to two learnt ones. Learning a fourth means forgetting one (never its own).
 - Descriptions: `about[stage]`, kept in `meta`: stage 1 after a run together, stage 2 after it was fed, sold or cut,
   or after five runs. In the run after something was done to it, `MARKED[…]` is shown instead.
@@ -288,6 +292,8 @@ New move for old and new enemies: `crowd` (n for each piece in the fuller of you
 The House has four, any order, each a mix of what came before: *Everybody is home* (lioness, lighthouse, candles) · *You left the door open* (`hold` 5, everything
 small) · *They have met* (angel, neighbour, olddoll) · *Somebody has kept your place* (tiki, `captive`, howl).
 
+A candle burns 3 turns on the first board, then 4, 5, and 5 in the House.
+
 `hold`: enemies that are still there at the end step back into the dark; it counts as won.
 
 ### Passives
@@ -338,14 +344,14 @@ Enemies on a side: at most five (three front, three back). `ai: cycle` starts at
 
 ### What a fight gives
 
-Not every fight gives something. **After some of them there is a chest where the last enemy stood** (`REWARD`, 30%, 20% more after each one without); no chest, no reward. Open it, and take one of the cards in it.
+**Every fight that is won leaves a chest where the last enemy stood**, and you open it before you go back to the board. Take one of the cards in it, or leave it shut.
 
 | Won | Given |
 |---|---|
-| Plain fight | Buttons, which drop onto their stacks beside the board. Sometimes a crate: 1 of 3 cards |
-| Elite | Always the iron-bound chest: 1 of 4 better cards (sharpened, one of them rare), 1 of 3 relics, 12 Buttons |
-| Three Boxes | Small: 1 of 3 cards. Middle: and 1 of 2 relics. Large: as an elite, and 25 Buttons |
-| Boss | Its head, a piece (1 of 2), all heal `ACT_HEAL`, then the house |
+| Plain fight | Buttons, which drop onto their stacks beside the board. A crate: 1 of 3 cards |
+| Elite | The iron-bound chest: 1 of 4 better cards (sharpened, one of them rare), 1 of 3 relics, 25 Buttons |
+| Three Boxes | Small: 1 of 3 cards. Middle: and 1 of 2 relics. Large: as an elite, with 35 Buttons |
+| Boss | A chest with 1 of 4 better cards, its head, a piece (1 of 2), all heal `ACT_HEAL`, then the house |
 
 A card is one of three kinds:
 
@@ -353,11 +359,14 @@ A card is one of three kinds:
 - **Something added to a skill it has** (`MODS`, one per skill): Rot 4, Cracked 1, 5 Guard or Sharp 1 for itself, +4 to its number, or one turn less rest.
 - **A better Attack** (`EDGES`, one per piece): leaves Rot 2 or Cracked 1, hits the rest of the row for 4, gives 4 Guard, +3, or gives its next skill +5.
 
-Skills also come from the lectern, the pedlar and the television. A run that reaches the third board has learnt about 9.
+Skills also come from the lectern, the pedlar and the television. A run that reaches the third board has learnt about 12.
 
 **Sharpen** applies a skill's `up` once: base + n, or cd − 1 (only where there is a turn to take off), or the new ops and text.
 
 ## Relics and heirlooms
+
+**Finding one** (`Keep.found`): it rises out of the dark, turns in a warm light with its name and what it does, then goes to its place on the table. About 3 seconds; a click skips it.
+What the house gave you stands on a shelf in the old room, not on the table.
 
 **Relics** belong to a run: small ones (`KEEPSAKES`) from elites and sets, and the ones given for a piece or a part of you (`RELICS`).
 
@@ -410,20 +419,8 @@ grooves of a board and runs over the table's edge.
 
 ## Losing, and what is kept
 
-**The loss scene** (`src/loss.js`). In Inscryption the one across the table takes you away and makes a card of you. Here somebody makes a piece of you. About 25 seconds, no loud
-noise, nothing jumps; every step can be seen coming, and that is the point.
-
-| Shot | Seen | Heard |
-|---|---|---|
-| 1. The last one | The last piece lies in two halves. The camera goes down to it, slowly. Its blood finds the groove of the board and comes along it towards you | Everything stops at once: rain, clock, drone. Then dripping |
-| 2. The chair | The lamp sinks to an ember and comes up again, lower. The tall chair at the far end, empty until now, is not. A shape, taller than the chair, its face above the light | The chair takes a weight |
-| 3. The wood | Its hands come into the light and put down a pale block. A knife. It looks at you for a while, as one looks at something to be measured | Breathing. Yours |
-| 4. The cuts | Four cuts. With each one a shaving falls, the block is a little more a figure, and **the edges of your view turn to wood**: grain creeps in, the picture gets stiffer, the sway of your breathing gets smaller | The knife. With each cut one more of your sounds is gone: the breath, then the heart |
-| 5. The likeness | It turns the figure round to show you. A coat, a lantern. It is the figure you have been moving along the board all night. It blows the dust off | Nothing, then one breath |
-| 6. From below | Cut: you stand on the first square, a hand high. The board is a field, the halves of your pieces lie on it like felled trees. The mouse still moves your head, a few degrees, creaking. The face comes down over the lamp and looks | Wood creaking |
-| 7. The lid | The lid slides over. The light is a strip, a line, gone | Three nails, unhurried |
-
-Then black, one line from `DEATHS`, and the front door. From the third loss on, or with a click after the first time, it is cut down to shots 1, 4 (two cuts), 6 and 7 (about 9 seconds).
+**The loss scene** (`src/loss.js`): four and a half seconds, so that it can't be taken for an ending. The last piece lies in halves on the board. One thin thread of blood comes from under it,
+over the board towards you, and drips from the edge. Your hands come up, shaking, and cover your eyes; the picture turns slightly red, then black.
 Reduced flicker and reduced view effects are respected; a run lost to a stall or with `?capture` skips it.
 
 You wake inside the front door, lantern in hand. One line from `DEATHS`. Saved after every stable step.
@@ -443,12 +440,17 @@ unearned): so at least half of the finds open something, or change a rule, inste
 3. You walk, and find things. Everything found is kept for ever and works from the next game on. Nothing is missed for good.
 4. You sit down. If you found a statue this time, it stands at the table: choose three for this game. Otherwise the three as always.
 
+### The old room
+You don't sit down at once: the hall ends at the open door of the room with the table (`src/oldroom.js`), and you walk in. E at the table sits you down for the next game. Until then there is
+the shelf with everything the house gave you, to be picked up and read, and the clock, the portrait, the cupboard, the television, the window and the chairs each do something.
+What is behind an opening can be seen from outside: no black doorways. The first time after loading, the door at the end of the hall is shut until the room behind it is ready, and then opens by itself.
+
 ### The places
 `PLACES` in `data.js` holds the conditions. One new place at most on each return.
 
 | Place | Opens after | What it is | To be worked out |
 |---|---|---|---|
-| The cabinet | the first game | A round room by the front door, nineteen niches. Every statue you own stands in one, the empty ones have a ring in the dust; the things you found lie on the table | Nothing: it is the memory of the house, and the only menu |
+| The cabinet | the first game | A round room by the front door, nineteen niches. Every statue you own stands in one, the empty ones have a ring in the dust; five candles on the table | Nothing: it is the memory of the house, and the only menu |
 | The hall | the first game | Four times as long as it was. Later it turns over once along its length, and you with it | One picture hides a hollow. Later four pictures have to be turned to the wall, in the order of a verse |
 | The dining room | 2 games | You come in on its ceiling. The table is laid overhead, rain falls up the window | Sit in the one chair that is the right way up |
 | The nursery | the first boss, 4 games | A doll's house of this house, with a light on in one room | Look in. Then look at your own window. Later the window has to be wound up |
@@ -483,7 +485,7 @@ Winning is not enough, and neither is searching. Everything hangs on something e
 With the door free and the Last Square found, the Carver's board is **turned over**. On the back are the names of everybody who played, crossed out; three aren't yet, and a
 fourth has been started. Eight squares in a line, no fork, and the die only shows one: every square is walked. What the friends left, a book, the Pedlar, the altar, the tray, a fire: here there is always a
 place to give up a piece and one to give up a part of yourself. What was given up on the boards before counts just as much. At
-the end stands **The One Opposite**, large, from the first moment. Its eyelids are yours: the room goes away round the table and now and then it is dark for a breath.
+the end stands **The One Opposite**, large, from the first moment. Its eyelids are yours: the picture gets black edges above and below, and now and then they sink a little further. The middle is never covered.
 
 **The first time is not an ending.** She has two phases, and when both are beaten she sits down again: *“Not until you can say who's asking.”* You wake, she has the last word, and one line says
 that she will only talk to somebody who knows her name. The hall has a new door: the attic. Five letter blocks have come up in the nursery, the cellar, the garden room, the workshop
@@ -576,7 +578,7 @@ object, a hand or a face at a time, and cuts while something moves.
 About 100 seconds. Then on foot in the dark, as before: "Find the lantern." once. The lantern ticks and glows on the hall chest. Everyone is gone; from the front door four
 lines run back over the floorboards. Back at the table: the hooded figure is on the first square and three pieces stand on the edge of the board.
 
-The same film rules hold for ending A and for the loss scene.
+The same film rules hold for ending A.
 
 **Hints:** `HINTS`, each once ever, small, at the bottom, gone in five seconds. No markers, arrows, objective line or glow. If nothing has been
 picked up after 90 seconds in the dark, the lantern ticks louder.
@@ -612,7 +614,7 @@ everything is found opens the front door, and behind it is the hall.
 - **Figures:** `assets/minis`, one GLB each, 1 high, feet at 0, painted per vertex (`_paint`: colour in rgb, crevice shade in a). Yours are all wood on a
   round turned base; enemies stone, clay, wood or paint on no base, elites and bosses on a dark disc. Role pieces have two nodes, `body` (extras: neck, r, h) and `head` (origin at the
   neck). Beheaded: dark red end grain at the cut.
-- **Falling.** Only yours split, and bleed: wet red inside, a pool that spreads under the halves. **Enemies shatter** (`src/shatter.js`): cracks run up from the
+- **Falling.** Only yours split, and bleed: wet red inside, a small pool that spreads under the halves. **Enemies shatter** (`src/shatter.js`): cracks run up from the
   base, then the figure bursts into thick shards of its own surface that fly, ring on the board, lie there for a moment and are gone. Stone is pale inside, painted plaster dark.
   Elites and bosses lose pieces first. No red anywhere.
 - **UI:** icons first, IM Fell type. Plans float over the enemies, HP is a thin bar with a number, Guard a shield on the bar, statuses small icons with a number.
@@ -664,7 +666,8 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | File | Job |
 |---|---|
 | `src/data.js`, `paths.js` | Numbers and text; the squares |
-| `src/core.js` | Pure. Dice, seeded random numbers |
+| `src/core.js` | Pure. Dice, seeded random numbers, who can use which skill |
+| `src/lines.js` | Pure. What a skill says on its card, a line for each thing it does, and the words that can be pointed at |
 | `src/fight.js` | Pure. Fights |
 | `src/rules.js` | Pure. Run, board, squares, fx, economy |
 | `src/meta.js` | Pure. What is kept between runs |
@@ -677,7 +680,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/house.js`, `feet.js`, `story.js`, `unease.js`, `audio.js`, `ui.js`, `main.js` | On foot; its keys; endings; director; sound; interface; flow |
 | `src/film.js`, `opening.js`, `loss.js`, `title.js` | Shots, cuts and captions; the opening; the loss scene; the picture behind the menu |
 | `src/make.js`, `box.js`, `things.js`, `keep.js` | Tools for turned, swept and cut shapes; the box, its nails, the doors; every relic, the Buttons, bell and candle; what you carry, on the table |
-| `src/night.js`, `rooms.js`, `hall.js`, `places.js`, `upstairs.js`, `attic.js`, `clues.js`, `goods.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
+| `src/night.js`, `rooms.js`, `hall.js`, `oldroom.js`, `places.js`, `upstairs.js`, `attic.js`, `clues.js`, `goods.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
 | `src/altar.js`, `telly.js`, `sets3.js`, `three.js`, `team.js` | The altar's hall; the television; more sets with the boxes and the chest; choosing three at the table; who stands where |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
@@ -689,16 +692,16 @@ A careful bot (no feeding or selling, saw rarely), campaigns with the house sear
 
 | Measure | Target |
 |---|---|
-| Boss 1 beaten on run 1 | 25–40% |
+| Boss 1 beaten on run 1 | 25–40% (58% since every fight leaves a chest) |
 | Won on run 1 | under 2% |
 | Median run of the first win | 6–9 |
 | Won with everything found | 45–65% |
 | Same with a bot that feeds and takes from itself | first win 1–3 runs sooner |
 | Bot that never uses skills | clearly worse |
-| HP lost in a plain fight, of the whole party's | 12–24% on average (half as many fights, each one counts) |
+| HP lost in a plain fight, of the whole party's | 12–24% on average |
 | Fights per act, with elite and boss | 7–8; act 4: 3–4 |
 | Turns of a plain fight | 3–5; `hold` as written |
-| Skills learnt in a run that reaches act 3 | 7–11 |
+| Skills learnt in a run that reaches act 3 | 7–11 (12.4 since every fight leaves a chest) |
 | Spread between encounters of one rung (HP lost) | the hardest at most 2.5 times the easiest |
 
 ## Where the v0.6 ideas come from

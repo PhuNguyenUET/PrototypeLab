@@ -26,7 +26,8 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
   enemies plan, not whom they mean.
 - No encounter comes twice in a run, and some have a rule of their own: waves, hold out, twins, a captive, the
   dark. Twelve enemies change how you play, such as an angel that only moves while nobody aims at it.
-- Fights pay Buttons: they drop onto stacks beside the board, and leave them when you pay. After some fights, and after every elite, there is a chest: a new skill, something added to an old one, or a better Attack.
+- Fights pay Buttons: they drop onto stacks beside the board, and leave them when you pay. Every fight you win leaves a chest: a new skill, something added to an old one, or a better Attack. Elites leave a better one.
+  Some pieces learn only melee skills, some only ranged ones, some both.
   No skill can be used two turns running, and strong ones such as heals need a long rest that goes on from one fight to the next.
 - Lines of moving dots show what each order does: red attacks, green heals, blue helps, purple weakens. Fights with a goal of their own say it at the top left, with the number of waves.
 - Swords can't get past a front row; bows and magic can. Enemies shield each other, grow stronger, ward off a blow, draw back for heavy ones you can stop, and push or drag your pieces.
@@ -36,7 +37,7 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
 - Eighteen statues to play with. Eleven stand somewhere in the house, the strongest behind late rooms and wins.
 - Lay a piece under the blade: it loses its head and all it knew, and goes on with one of three others. Feed a piece to the Mouth for what it carried. Give up your
   own eye. Something keeps count, and only the ending shows it.
-- Losing is a scene: somebody sits down across the table and carves a new piece. Win or lose, you wake by the front door, and **the house has
+- Losing is quick: a thread of blood, your hands before your eyes, and dark. Win or lose, you wake by the front door, and **the house has
   changed**: a longer hall, a room on its ceiling, a flooded cellar. What you find there is kept for good: statues, small advantages, keys, clues.
 - No skill tree and no shop between games. Rooms, keys, drawers and puzzles open each other over many games, and only then is there a last
   board, eight squares long, with somebody else at the end of it. Beating her once isn't enough: the house opens its attic, and she only

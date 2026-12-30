@@ -5,14 +5,18 @@ import * as M from "./minis.js";
 import * as U from "./ui.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
+import * as T from "./table.js";
 import * as Goods from "./goods.js";
 import { aboutRole, nameOf } from "./night.js";
 import { V, rbox, turn, sweep, put, metal, wood, plain, drawn } from "./make.js";
 import { room, rnd, motes, seen } from "./rooms.js";
 import { painting, turnRound, sideDoor } from "./clues.js";
+import { show } from "./oldroom.js";
 
 const { THREE, G, surface, model, wait, tween } = W;
 const LOW = () => surface("wood_cabinet_worn_long", 0x7a5a44), PAPER = () => surface("decrepit_wallpaper", 0x8f8674);
+let opened = false; // the parlour, from the hall
+const NICHE_R = 2.25; // the cabinet: from its middle to its niches
 const HALF = 1.02, HIGH = 2.72, SIDE = 4.35;
 
 /** A carpet the length of the hall: worn down the middle, a border on both sides. */
@@ -81,7 +85,7 @@ export function hall(ctx) {
     // a plank over each of the first three; the last went straight in
     h.visible = i >= meta.hung.length;
     r.add(h);
-    if (h.visible) W.rest(h, [-1, 0, 0], { among: [front.group], sink: 0.045 });
+    if (h.visible) W.rest(h, [-1, 0, 0], { among: [front.group], sink: 0.045, key: "nail" + i });
     nails.push(h);
     if (!h.visible) { // it lies where it fell
       const f = Goods.longNail();
@@ -152,13 +156,15 @@ export function hall(ctx) {
     } });
   }
 
-  // ---- the way into the cabinet: an arch, and light in it
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(cab.w + 0.2, cab.h + 0.1), new THREE.MeshBasicMaterial({ color: 0x1c0d04 }));
-  glow.position.set(cab.at, cab.h / 2, -HALF - 0.52);
-  r.add(glow);
+  // ---- the way into the cabinet: an arch, and behind it the room itself, with its candles burning
+  const inner = cabinet(ctx, true);
+  inner.group.position.set(cab.at, 0, -HALF - cab.deep - NICHE_R - 0.02);
+  r.add(inner.group);
+  r.offs.push(() => inner.dispose());
+  r.tick((dt, w) => { inner.group.visible = w.pos.x < 7.5; if (inner.group.visible) for (const f of inner.ticks) f(dt, w); });
+  for (const f of inner.near) { f.light = true; r.fires.push(f); }
   const c1 = r.sconce({ h: 0.06, rad: 0.013 }); stand(c1, cab.at - 0.95, 1.62, -HALF - 0.001);
-  const curtain = (s) => { const geo = new THREE.PlaneGeometry(0.5, 2.1, 150, 40), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.5 + 0.5, v = p.getY(i) / 2.1 + 0.5, pinch = 0.45 + 0.55 * Math.abs(v - 0.45) ** 0.8 * 1.6; p.setXYZ(i, s * (cab.w / 2 - u * 0.42 * Math.min(1, pinch)), v * 2.08, 0.03 * Math.sin(u * 30 + v * 1.5) + 0.012 * Math.sin(u * 67 + v * 4)); } geo.computeVertexNormals(); return new THREE.Mesh(geo, plain(0x3a0e10, { roughness: 1, side: THREE.DoubleSide })); };
-  for (const s of [-1, 1]) { const c = curtain(s); c.castShadow = c.receiveShadow = true; r.put(c, cab.at, 0.02, -HALF - 0.12); }
+  for (const s of [-1, 1]) { const c = curtain(s, cab.w); c.castShadow = c.receiveShadow = true; r.put(c, cab.at, 0.02, -HALF - 0.12); }
   r.solid(cab.at - cab.w / 2, cab.at + cab.w / 2, -HALF - 0.6, -HALF - 0.1);
   r.thing({ at: V(cab.at, 1.4, -HALF), label: D.NIGHT.cabinet, reach: 1.7, fn: () => ctx.go("cabinet") });
 
@@ -186,12 +192,37 @@ export function hall(ctx) {
   }
 
   // ---- the end: the parlour, and the lamp still on
-  const end = r.door([L, 0], [-1, 0], { w: 0.98, h: 2.1, ajar: -0.55, sill: 0xffb366, trim });
-  end.userData.light?.(1.4);
-  r.thing({ at: V(L, 1.2, 0), label: D.NIGHT.sit, reach: 1.8, fn: () => ctx.sit() });
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 2.05), new THREE.MeshBasicMaterial({ color: 0x6b3a12 }));
-  beam.position.set(L + 0.1, 1.04, 0.22); beam.rotation.y = -Math.PI / 2;
-  r.add(beam);
+  const end = r.door([L, 0], [-1, 0], { w: 0.98, h: 2.1, trim });
+  end.userData.dark.visible = false;
+  const OFF = [L + 2.72, 0.4];
+  let gone = false;
+  r.offs.push(show(ctx.P, OFF), () => (gone = true));
+  const lamp = new THREE.Object3D(); lamp.position.set(OFF[0] - 0.4, 1.35, OFF[1] - 0.1); r.add(lamp);
+  const glow = { lamp, on: 0, light: true, at: V(0, 0, 0), set() {} };
+  r.fires.push(glow);
+  // the parlour's own door takes the place of this one, and stands open. The first time the room behind it has to be made ready:
+  // until then it is shut, and then somebody opens it
+  const inSight = (yes) => { ctx.P.group.visible = T.T.root.visible = yes; end.userData.pivot.visible = !yes; glow.on = yes ? 1 : 0; };
+  inSight(opened);
+  ctx.P.door.set(opened ? 1.35 : 0);
+  const opens = async () => {
+    if (opened) return;
+    await wait(1.6);
+    await W.readyLater([ctx.P.group, T.T.root], () => !gone);
+    if (gone) return;
+    // behind the shut door it is put there a thing at a time: all at once would hold everything up for a moment
+    const parts = [ctx.P.group, T.T.root].flatMap((o) => o.children).filter((o) => o.visible), all = () => parts.forEach((o) => { o.visible = true; });
+    parts.forEach((o) => { o.visible = false; });
+    ctx.P.group.visible = T.T.root.visible = true;
+    r.offs.unshift(all);
+    for (const o of parts) { if (gone) return; o.visible = true; await wait(0.03); }
+    if (gone) return;
+    opened = true;
+    inSight(true);
+    A.play("creak", { gain: 0.35, rate: 0.6, pos: [L, 1, 0] });
+    await tween(3.2, (k) => { if (!gone) ctx.P.door.set(1.35 * k); });
+  };
+  r.thing({ at: V(L, 1.2, 0), label: D.NIGHT.parlour, reach: 1.8, fn: () => ctx.go("parlour") });
 
   // ---- candles; they go out behind you
   for (let x = 4.3, i = 0; x < L - 0.8; x += 3.3, i++) {
@@ -266,9 +297,8 @@ export function hall(ctx) {
   const commode = r.put(model("GothicCommode_01", { h: 0.86 }), 4.55, 0, HALF - 0.27, Math.PI, true);
   const top = new THREE.Box3().setFromObject(commode).max.y;
   ctx.lay(r, "tin", 4.5, top, HALF - 0.28, { ry: 0.4 });
-  const cx = 4.86, end1 = doors.length ? at[0].x + 1.05 : 5.9;
-  ctx.lay(r, "wax1", cx, top, HALF - 0.24, { ry: 0.3 });
-  r.candle(4.28, top, HALF - 0.24, { h: 0.12, rad: 0.015, dish: true });
+  const end1 = doors.length ? at[0].x + 1.05 : 5.9;
+    r.candle(4.28, top, HALF - 0.24, { h: 0.12, rad: 0.015, dish: true });
   if (ctx.left("hall").includes("knocker")) {
     const x = Math.min(L - 1.2, 3.45), z = -HALF;
     const t = ctx.lay(r, "knocker", x, 1.3, z + 0.012, { obj: Goods.good("knocker", { h: 0.24 }), reach: 1.8 });
@@ -313,16 +343,17 @@ export function hall(ctx) {
     else ctx.lay(r, d.id, 4.7, top, HALF - 0.16, { ry: Math.PI });
   }
 
-  r.lights(3, { power: 3.4, dist: 7 });
+  r.lights(4, { power: 3.4, dist: 7 });
   motes(r, [0.4, Math.min(L, 12), 0.4, 2.4, -0.9, 0.9], 150);
   r.air = { glow: 6.5, hemi: 0.8, density: 0.075 };
   r.start = (from) => {
+    if (from === "parlour") return { x: L - 0.95, z: 0, yaw: Math.PI / 2 };
     if (from === "cabinet") return { x: cab.at, z: 0.1, yaw: Math.PI };
     const d = at.find((q) => q.id === from);
     if (d) return { x: d.x, z: d.side * (HALF - 0.55), yaw: d.side > 0 ? 0 : Math.PI };
     return { x: 0.95, z: 0.1, yaw: -Math.PI / 2 };
   };
-  r.enter = (from) => { if (!from) { A.play("creak", { gain: 0.25, pos: [L, 1, 0] }); } };
+  r.enter = () => { opens(); };
   // something that is only ever at the far end, and only while you don't walk towards it
   if (meta.runs >= 3) {
     const shade = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.9), new THREE.MeshBasicMaterial({ map: shadow(), transparent: true, depthWrite: false, fog: false }));
@@ -343,9 +374,11 @@ function wetFloor(r, x, z) {
 }
 
 // ---------- the cabinet ----------
-/** A round room of niches: a statue in each that is yours, a ring in the dust in each that isn't. */
-export function cabinet(ctx) {
-  const { meta } = ctx, r = room({ H: 3.3 }), N = D.NICHES.length + 1, RAD = 2.25, wide = 2 * RAD * Math.tan(Math.PI / N), trim = wood(0x4c3526), face = wood(0x5f4433);
+/** One half of a pair of curtains, tied back; w: how wide the way between the walls is. */
+const curtain = (s, w) => { const geo = new THREE.PlaneGeometry(0.5, 2.1, 150, 40), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.5 + 0.5, v = p.getY(i) / 2.1 + 0.5, pinch = 0.45 + 0.55 * Math.abs(v - 0.45) ** 0.8 * 1.6; p.setXYZ(i, s * (w / 2 - u * 0.42 * Math.min(1, pinch)), v * 2.08, 0.03 * Math.sin(u * 30 + v * 1.5) + 0.012 * Math.sin(u * 67 + v * 4)); } geo.computeVertexNormals(); return new THREE.Mesh(geo, plain(0x3a0e10, { roughness: 1, side: THREE.DoubleSide })); };
+/** A round room of niches: a statue in each that is yours, a ring in the dust in each that isn't. seenOnly: as it is seen from the hall. */
+export function cabinet(ctx, seenOnly = false) {
+  const { meta } = ctx, r = room({ H: 3.3 }), N = D.NICHES.length + 1, RAD = NICHE_R, wide = 2 * RAD * Math.tan(Math.PI / N), trim = wood(0x5a3d28), face = wood(0x37443c); // painted, a long time ago
   const owned = R.statuesOf(meta), guests = meta.guests || [], half = wide / 2, NW = 0.24, y0 = 1.02, y1 = 1.56, deep = 0.3;
   // one side of the room: a panel with an arched niche, made once
   const shape = new THREE.Shape([[-half, 0], [half, 0], [half, 3.3], [-half, 3.3]].map((p) => new THREE.Vector2(...p))), hole = new THREE.Path();
@@ -356,7 +389,7 @@ export function cabinet(ctx) {
   const shaft = new THREE.CylinderGeometry(NW, NW, y1 - y0, 40, 1, true, Math.PI / 2, Math.PI).scale(1, 1, deep / NW).translate(0, (y0 + y1) / 2, 0), dome = new THREE.SphereGeometry(NW, 40, 20, Math.PI, Math.PI, 0, Math.PI / 2).scale(1, 1, deep / NW).translate(0, y1, 0);
   const arch = []; for (let i = 0; i <= 24; i++) { const a = Math.PI * (1 - i / 24); arch.push([Math.cos(a) * (NW + 0.02), y1 + Math.sin(a) * (NW + 0.02), 0.012]); }
   const frame = sweep([[-NW - 0.02, y0, 0.012], [-NW - 0.02, (y0 + y1) / 2, 0.012], ...arch, [NW + 0.02, (y0 + y1) / 2, 0.012], [NW + 0.02, y0, 0.012]], (t, a) => 0.017 + 0.005 * Math.cos(a * 3), { seg: 160, sides: 18 });
-  const inside = surface("worn_plaster_wall", 0x6d5a4a).clone(); inside.side = THREE.DoubleSide; inside.emissive = new THREE.Color(0x120904);
+  const inside = surface("worn_plaster_wall", 0x6d5a4a).clone(); inside.side = THREE.DoubleSide; inside.emissive = new THREE.Color(0x2c1608);
   const sill = rbox(2 * NW + 0.14, 0.035, 0.12, 0.008, 5), floor = new THREE.CircleGeometry(NW, 40, 0, Math.PI).rotateX(-Math.PI / 2).scale(1, 1, deep / NW).translate(0, y0 + 0.001, 0);
   const pil = rbox(0.09, 3.3, 0.05, 0.012, 4);
   for (let i = 0; i < N; i++) {
@@ -366,7 +399,6 @@ export function cabinet(ctx) {
     r.add(g);
     put(g, pil, trim, half, 1.65, 0.015).castShadow = false;
     if (i === 0) { // the way you came
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(wide, 3.3), new THREE.MeshBasicMaterial({ color: 0x0c0603 })); back.position.set(0, 1.65, -0.35); g.add(back);
       const lintel = put(g, new THREE.BoxGeometry(wide, 1.16, 0.1), face, 0, 2.72, -0.02); lintel.castShadow = false;
       continue;
     }
@@ -381,9 +413,9 @@ export function cabinet(ctx) {
       f.position.set(0, y0 + 0.002, -0.1); g.add(f);
       const c = r.candle(NW * 0.72, y0, 0.02, { h: rnd(0.02, 0.06), rad: 0.011, size: 0.036, parent: g });
       void c;
-      const shine = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.8), new THREE.MeshBasicMaterial({ color: 0xc46a20, map: glowTex(), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const shine = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.8), new THREE.MeshBasicMaterial({ color: 0xc46a20, map: glowTex(), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
       shine.position.set(0.02, y0 + 0.24, -0.2); g.add(shine);
-      const seed = i * 7; r.tick(() => { shine.material.opacity = 0.5 + (G.reducedFlicker ? 0 : 0.07 * Math.sin(G.time * 7 + seed) + 0.04 * Math.sin(G.time * 17 + seed)); });
+      const seed = i * 7; r.tick(() => { shine.material.opacity = 0.75 + (G.reducedFlicker ? 0 : 0.07 * Math.sin(G.time * 7 + seed) + 0.04 * Math.sin(G.time * 17 + seed)); });
       r.thing({ at: world, label: D.ROLES[role].name, reach: 2, fn: () => ctx.lift(f, { ...aboutRole(role), note: guests.includes(role) ? D.NIGHT.guest : D.NIGHT.owned, statue: true,
         act: guests.includes(role) || D.STARTERS.includes(role) ? null : [D.CLUE.stand, () => { guests.push(role); meta.guests = guests; ctx.commit(); A.play("woodhit3", { gain: 0.3 }); ctx.say(D.NIGHT.guest, { hold: 3 }); }] }) });
     } else {
@@ -401,32 +433,34 @@ export function cabinet(ctx) {
   const vault = new THREE.Mesh(new THREE.CylinderGeometry(0.5, RAD + 0.06, 2.6, N, 1, true, Math.PI / N).translate(0, 4.6, 0), new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 1, side: THREE.BackSide }));
   r.add(vault);
   put(r.group, new THREE.TorusGeometry(RAD + 0.02, 0.05, 14, N, Math.PI * 2).rotateX(Math.PI / 2).rotateY(Math.PI / N + Math.PI / 2), trim, 0, 3.28, 0);
-  // the table in the middle, and everything you brought
+  // the table in the middle, and on hangers what has no hook yet. The rest of what you found stands in the parlour
   const table = model("round_wooden_table_01", { h: 0.78 });
   r.put(table, 0, 0, 0); r.post(0, 0, 0.6);
   const tb = new THREE.Box3().setFromObject(table), top = tb.max.y, big = Math.min(0.62, (tb.max.x - tb.min.x) / 2 - 0.09);
   const cloth = put(r.group, new THREE.CircleGeometry(big + 0.02, 90).rotateX(-Math.PI / 2), plain(0x2c0c0d, { roughness: 1 }), 0, top + 0.002, 0); cloth.castShadow = false;
-  const got = Object.keys(meta.found).filter((id) => D.LOOT[id] && !["statue", "letter"].includes(D.LOOT[id].kind) && !meta.hung.includes(id));
-  const hang = got.filter((id) => ["ines", "jewel2", "tobias"].includes(id)), lie = got.filter((id) => !hang.includes(id));
-  lie.forEach((id, i) => {
-    const ringOf = i < 9 ? 0 : i < 17 ? 1 : 2, n = [Math.min(9, lie.length), Math.min(8, lie.length - 9), lie.length - 17][ringOf], k = [i, i - 9, i - 17][ringOf], rad = [big - 0.05, big - 0.24, big - 0.42][ringOf], a = (k / n) * Math.PI * 2 + ringOf * 0.4, o = Goods.find(id);
-    const b = new THREE.Box3().setFromObject(o), s = b.getSize(V(0, 0, 0)), fit = Math.min(1.35, 0.15 / Math.max(s.x, s.z), 0.2 / s.y);
-    o.scale.multiplyScalar(fit);
-    r.put(o, Math.sin(a) * rad, top + 0.003, Math.cos(a) * rad, a);
-    r.thing({ at: V(Math.sin(a) * rad, top + 0.06, Math.cos(a) * rad), label: nameOf(id), reach: 1.5, fn: () => ctx.lift(o, aboutLoot(id)) });
-  });
-  hang.forEach((id, i) => { const o = Goods.find(id); r.put(o, 0.6 * (i - 1) + 0.6, id === "ines" ? 0 : 0.4, RAD - 0.12, Math.PI); });
+  if (!seenOnly) Object.keys(meta.found).filter((id) => ["ines", "jewel2", "tobias"].includes(id) && !meta.hung.includes(id)).forEach((id, i) => { const o = Goods.find(id); r.put(o, 0.95 + 0.5 * i, id === "ines" ? 0 : 0.4, RAD - 0.35 - 0.3 * i, Math.PI); });
   const chand = [0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return r.candle(Math.sin(a) * 0.12, top, Math.cos(a) * 0.12, { h: 0.12 + (i % 3) * 0.05, rad: 0.014, light: i === 0 }); });
-  void chand;
+  r.near = [chand[0], chand[3]]; // whose light falls out into the hall
+  if (seenOnly) return r;
+  // the way back: the hall through the curtains
+  for (const s of [-1, 1]) { const c = curtain(s, wide); r.put(c, 0, 0.02, RAD + 0.12); }
+  const z = RAD + 0.3, low = LOW(), paper = PAPER(), far = z + 2 * HALF;
+  r.wall([2.2, far], [-1, 0], [0, -1], 4.4, { low, paper, trim, solid: false, top: null });
+  r.strip([-2.2, z - 0.4], [1, 0], [0, 1], [[-0.001, 2 * HALF + 0.4], [-0.001, 0]], surface("wood_floor_worn", 0x9a8474), [[0, 4.4]], { tile: 1.7 });
+  r.strip([-2.2, z + HALF - 0.42], [1, 0], [0, 1], [[0.006, 0.84], [0.006, 0]], runner(), [[0, 4.4]], { tile: 0.84 });
+  const pic = painting("isle", 0.5); r.put(pic, 0.12, 1.5, far - 0.002, Math.PI);
+  r.put(r.sconce({ h: 0.06, rad: 0.013 }), -0.3, 1.62, far, Math.PI);
+  // its light on the paper, seen from in here
+  const lit = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: 0xa8662c, map: glowTex(), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+  lit.position.set(-0.1, 1.55, far - 0.06); r.add(lit);
   r.thing({ at: V(0, 1.3, RAD), label: D.NIGHT.back, reach: 1.5, fn: () => ctx.go("hall", "cabinet") });
-  r.lights(4, { power: 2.6, dist: 5 });
+  r.lights(4, { power: 5.5, dist: 6 });
   motes(r, [-2, 2, 0.6, 3, -2, 2], 120);
-  r.air = { glow: 3.2, hemi: 1.5, density: 0.04 };
+  r.air = { glow: 5, hemi: 2.4, hemiColor: 0x6a5140, density: 0.03 };
   r.start = () => ({ x: 0, z: RAD - 0.75, yaw: 0 });
   r.sound = { rain: 0.05, dull: true };
   return r;
 }
-const aboutLoot = (id) => { const x = D.LOOT[id], h = x.kind === "heirloom" ? D.HEIRLOOMS[x.id] : null; return h ? { name: h.name, icon: h.icon, effect: h.effect[x.level - 1], text: h.text } : { name: x.name, icon: x.icon, effect: x.effect || "", text: x.text }; };
 let glowMap = null;
 const glowTex = () => (glowMap ??= W.canvasTex(128, 128, (x) => { x.fillStyle = "#000"; x.fillRect(0, 0, 128, 128); const g = x.createRadialGradient(64, 88, 0, 64, 70, 62); for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(255,255,255,${((1 - i / 10) ** 1.8).toFixed(3)})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }));
 let ringTex = null;

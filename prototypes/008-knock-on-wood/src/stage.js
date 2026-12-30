@@ -200,7 +200,7 @@ export function ask({ spots = [], pieces, text, foot = [] }) {
   }
   return new Promise((resolve) => {
     let live = true;
-    const tipOf = (s) => [U.el("strong", "", s.name || s.label), s.body?.(), s.tip, s.why ? U.el("p", "tip__flavour", s.why) : null];
+    const tipOf = (s) => [U.el("strong", "", s.name || s.label), s.body?.(), ...[].concat(s.tip), s.why ? U.el("p", "tip__flavour", s.why) : null];
     const shine = (s, k) => s.glow?.(s.off ? 0x000000 : 0xffa850, k);
     const done = (id) => {
       if (!live || gen !== G.gen) return;
@@ -287,11 +287,13 @@ export async function open(kind, set, data) {
   if (S) await close(true);
   U.unpinAll();
   T.handle(null);
+  const fought = T.T.view === "fight"; // straight from a fight: the board isn't back yet
   T.T.view = "stage";
   U.root.classList.add("ui--stage");
   A.play("creak", { gain: 0.16, rate: 0.8 });
   if (!set.quick) await stutter(2);
   await light({ lamp: 0, glow: 0 }, 0.4);
+  if (fought) { T.clearFight(); T.T.board.position.y = T.BOARD_Y; T.T.board.rotation.x = 0; T.T.side.position.x = 0; W.lights.fight = 0; }
   for (const o of ["board", "side", "die"]) T.T[o].visible = false;
   for (const k in T.T.extra || {}) T.T.extra[k].visible = false;
   S = { kind, key, g: new THREE.Group(), men: new Map(), set, data, offs: [] };

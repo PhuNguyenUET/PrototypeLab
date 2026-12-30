@@ -72,6 +72,7 @@ eyes.position.set(0, h * 0.7, -d * 0.2); eyes.visible = false; g.add(eyes);
   return { g, lid, nails, eyes, w, h, d };
 }
 const CHEST = { plain: { id: "wooden_crate_01", w: 0.25, back: [0.2993, -0.196], with: ["wooden_crate_01_latch"] }, elite: { id: "treasure_chest", w: 0.29, with: ["treasure_chest_lock"] } };
+CHEST.boss = CHEST.elite;
 /** The two chests. Their lids are pieces of their own: lid.rotation.x opens them. */
 function coffer(kind) {
   const c = CHEST[kind], g = W.model(c.id, { max: c.w }), part = (n) => g.getObjectByName(n), inner = part(c.id + "_lid"), at = inner.position.clone();
@@ -83,12 +84,12 @@ function coffer(kind) {
 }
 
 export const LATER = {
-  // ------------------------------------------------ the chest: only there sometimes, when a fight is over
+  // ------------------------------------------------ the chest: there when a fight is over
   chest: {
     models: ({ kind }) => (CHEST[kind] ? [CHEST[kind].id] : []),
     cam: { pos: [0.02, 1.27, 0.86], look: [0, 0.86, 0], fov: 34 }, lamp: 0.12, glow: 1.5, color: 0xffb070, at: [0.26, 0.36, 0.3], flick: 0.7,
     build({ kind }) {
-      const s = S(), fine = kind === "elite", box = !!CRATES[kind];
+      const s = S(), fine = CHEST[kind] === CHEST.elite, box = !!CRATES[kind];
       s.c = box ? crate(kind) : coffer(kind);
       add(s.c.g, 0, -0.06, box ? 0.2 : -0.16);
       if (box) { s.c.lid.rotation.x = -2.02; s.c.nails.forEach((n) => (n.visible = false)); }
@@ -108,10 +109,10 @@ export const LATER = {
       if (!CRATES[kind]) {
         await wait(0.5);
         // the lock tries it first, from the inside
-        if (kind === "elite") for (const g of [1, 1.6]) { A.play("metal2", { gain: 0.3 * g, rate: 0.6, low: 2200 }); await tween(0.34, (k) => { c.lock.rotation.x = -0.12 * g * Math.sin(k * Math.PI * 3) * (1 - k); }); await wait(0.3); }
+        if (CHEST[kind] === CHEST.elite) for (const g of [1, 1.6]) { A.play("metal2", { gain: 0.3 * g, rate: 0.6, low: 2200 }); await tween(0.34, (k) => { c.lock.rotation.x = -0.12 * g * Math.sin(k * Math.PI * 3) * (1 - k); }); await wait(0.3); }
         A.play("wooden_01", { gain: 0.3, rate: 0.6 }); await tween(0.2, (k) => { c.lid.rotation.x = -0.06 * k; }); await wait(0.45);
-        A.play("creak", { gain: 0.4, rate: kind === "elite" ? 0.5 : 0.75 });
-        await tween(kind === "elite" ? 1.9 : 1.3, (k) => { c.lid.rotation.x = -0.06 - 1.75 * k; s.in.intensity = 0.55 * k; });
+        A.play("creak", { gain: 0.4, rate: CHEST[kind] === CHEST.elite ? 0.5 : 0.75 });
+        await tween(CHEST[kind] === CHEST.elite ? 1.9 : 1.3, (k) => { c.lid.rotation.x = -0.06 - 1.75 * k; s.in.intensity = 0.55 * k; });
       } else await tween(1, (k) => { s.in.intensity = 0.55 * k; });
       St.burst(V(0, c.h, -0.05), { n: 12, color: 0x8a7a60, size: 0.002, spread: 0.07, up: 0.1 });
       // what is in it comes up by itself, and waits in the air

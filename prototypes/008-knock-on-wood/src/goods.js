@@ -80,7 +80,7 @@ export function frontDoor(h = 2.62) {
   lock.add(knob);
   lock.position.set(face, 1.06, -hinge + 0.07);
   out.right.add(lock);
-  W.rest(lock, [-1, 0, 0]); // the leaf is not flat
+  W.rest(lock, [-1, 0, 0], { key: "lock" }); // the leaf is not flat
   out.handle = knob;
   out.set = (a) => { out.left.rotation.y = -a * 1.5; out.right.rotation.y = a * 1.5; };
   return out;

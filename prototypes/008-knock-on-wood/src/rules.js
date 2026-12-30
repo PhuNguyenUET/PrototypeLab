@@ -328,9 +328,10 @@ function eventState(run, id) {
   return {};
 }
 const fillIn = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]);
-const unknownSkills = (run, rare) => {
+/** What nobody here knows yet, and one of who can use. */
+const unknownSkills = (run, rare, who = C.held(run)) => {
   const known = new Set(C.held(run).flatMap((p) => C.skillsOf(p).map((s) => s.id)));
-  return Object.keys(D.SKILLS).filter((id) => !D.SKILLS[id].own && !known.has(id) && (!rare || D.SKILLS[id].rare));
+  return Object.keys(D.SKILLS).filter((id) => !D.SKILLS[id].own && !known.has(id) && who.some((p) => C.canUse(p, id)) && (!rare || D.SKILLS[id].rare));
 };
 
 /** The dead that can be brought back here, each with what it would come back as. Never the only thing that can be done. */
@@ -375,7 +376,7 @@ const ACTS_OF = {
     add("bury", e.bury.label, fillIn(e.bury.note, { back: Math.round((1 - e.bury.gone) * 100), gone: Math.round(e.bury.gone * 100) }), "piece", C.held(run).length < 2 && "two");
   },
   tree(run, p, e, add) {
-    p.bundles.forEach((id, i) => { const post = id && D.ROLES[id].post; add("cut", e.cut.label, id ? fillIn(e.cut.note, { row: post.row ? `{row-${post.row}}` : e.cut.any, icon: `{${D.SKILLS[D.ROLES[id].skill].icon}}`, hurt: e.hurt }) : fillIn(e.cut.empty, e), "bundle", false, { i, ...(id && { icon: D.SKILLS[D.ROLES[id].skill].icon }) }); });
+    p.bundles.forEach((id, i) => { const post = id && D.ROLES[id].post; add("cut", e.cut.label, id ? fillIn(e.cut.note, { row: e.cut.rows[post.row || "any"], skill: D.SKILLS[D.ROLES[id].skill].name, hurt: e.hurt }) : fillIn(e.cut.empty, e), "bundle", false, { i, ...(id && { icon: D.SKILLS[D.ROLES[id].skill].icon }) }); });
   },
   dinner(run, p, e, add) {
     add("sit", e.sit.label, fillIn(e.sit.note, e.sit), "piece");
@@ -390,7 +391,7 @@ const ACTS_OF = {
   },
   friends(run, p, e, add) { for (const id of ["tobias", "ines", "wren"]) add(id, e[id].label, fillIn(e[id].note, e[id])); },
   tv(run, p, e, add) {
-    const n = Math.min(p.step, 2), risk = e.watch.risk[n];
+    const n = Math.min(p.step, e.watch.notes.length - 1), risk = e.watch.risk[n];
     add("watch", e.watch.label, fillIn(e.watch.notes[n], e.watch) + (risk ? fillIn(e.watch.riskNote, { p: Math.round(risk * 100) }) : ""));
   },
 };
@@ -563,7 +564,7 @@ const DO = {
       const id = p.bundles[act.i];
       events.push({ t: "bundle", i: act.i, got: id ? "piece" : "buttons", id });
       say(events, id ? e.cut.say : e.cut.none);
-      for (const x of C.held(run)) C.scratch(run, x.id, e.hurt, events);
+      for (const x of C.held(run)) C.scratch(run, x.id, id ? e.hurt : e.toll, events);
       if (id) push(run, { type: "piece", options: [id], carved: e.carved }); else C.addButtons(run, e.buttons, events);
       return true;
     },
@@ -618,7 +619,6 @@ const DO = {
     watch(run, p, e, act, events) {
       const risk = e.watch.risk[p.step];
       C.addSanity(run, e.watch.sanity);
-      C.omen(run, "tv", events);
       if (risk && rand(run) < risk) {
         arrive(run, e, events);
         return true;
@@ -626,7 +626,7 @@ const DO = {
       say(events, e.watch.say[p.step]);
       p.step++;
       if (!unknownSkills(run).length) C.addButtons(run, 15, events);
-      else { freeSkill(run, e.watch.options, p.step > 1 ? "one" : undefined); if (p.step === 3) freeSkill(run, e.watch.options); }
+      else { const rare = [undefined, "one", undefined, "all"][p.step - 1]; for (let i = p.step > 2 ? 2 : 1; i--;) freeSkill(run, e.watch.options, rare); }
       return p.step >= e.watch.notes.length;
     },
   },
@@ -683,8 +683,8 @@ function runFx(run, list, events) {
 
 // ---------------------------------------------------------------- rewards
 /** only: "one" puts at least one rare among them, "all" offers nothing else. */
-export function skillOptions(run, n, only) {
-  const all = unknownSkills(run, only === "all");
+export function skillOptions(run, n, only, who) {
+  const all = unknownSkills(run, only === "all", who);
   const rare = shuffle(run, all.filter((id) => D.SKILLS[id].rare)), plain = shuffle(run, all.filter((id) => !D.SKILLS[id].rare));
   const out = only === "one" && rare.length ? [rare.pop()] : [];
   while (out.length < n && (rare.length || plain.length)) out.push((rand(run) < D.REWARD.rare && rare.length) || !plain.length ? rare.pop() : plain.pop());
@@ -826,18 +826,15 @@ export function finishFight(run) {
       events.push({ t: "over", won: true, shut: true });
       return events;
     }
+    run.pending.unshift({ type: "chest", kind: "boss" });
     pieceChoice(run, 2, events);
     for (const id of [...run.party, ...run.shelf]) C.healPiece(run, id, Math.ceil(run.pieces[id].max * D.ACT_HEAL), events);
     push(run, { type: "house", visit: run.act });
     return events;
   }
-  // a plain fight gives Buttons, and sometimes there is a chest. What was fought for has its own
-  let kind = f.prize || (f.kind === "elite" ? "elite" : null);
-  if (!kind && f.kind === "fight") {
-    if (rand(run) < D.REWARD.chest + D.REWARD.more * (run.noChest || 0)) { run.noChest = 0; kind = "plain"; }
-    else run.noChest = (run.noChest || 0) + 1;
-  }
-  if (kind) push(run, { type: "chest", kind });
+  // there is a chest after every fight; what was fought for, and what an elite guards, is better
+  const kind = f.prize || (f.kind === "elite" ? "elite" : f.kind === "fight" ? "plain" : null);
+  if (kind) run.pending.unshift({ type: "chest", kind }); // before anything else: it stands where they fought
   if (f.kind === "elite") { C.mark(run, "elites"); run.stats.elites++; }
   return events;
 }
@@ -956,7 +953,7 @@ export function sawCut(run, pid) {
   const odd = shuffle(run, Object.keys(D.HEADS).filter((h) => !worn.has(h))), folk = shuffle(run, Object.keys(D.ROLES).filter((h) => !D.ROLES[h].hidden && !worn.has(h)));
   const out = [...odd.slice(0, 1), ...folk.slice(0, 1)], more = shuffle(run, [...odd.slice(1), ...folk.slice(1)]);
   while (out.length < D.SAW_HEADS && more.length) out.push(more.pop());
-  const knows = skillOptions(run, out.length).filter((id) => C.canLearn(p, id));
+  const knows = skillOptions(run, out.length, undefined, [p]);
   s.offers = shuffle(run, out).map((head, i) => ({ head, knows: knows[i] || null }));
   s.lost = lost;
   events.push({ t: "cut", who: pid, lost });

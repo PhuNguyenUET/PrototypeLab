@@ -274,6 +274,14 @@ function onFoot(lantern, level = 4.6) {
   W.lights.lanternLevel = lantern ? level : 0;
   P.door.set(1.5);
 }
+/** The same, for the camera alone: the lights are somebody else's. */
+async function settle() {
+  const from = walk.pos.clone(), look = V(0, 0, -1).applyEuler(new THREE.Euler(walk.pitch, walk.yaw, 0, "YXZ")).add(from);
+  stand();
+  W.rig.pos.copy(from);
+  W.rig.look.copy(look);
+  await W.camTo([0, 1.5, 1.0], [0, 0.79, 0.02], 1.5, 48);
+}
 /** From where you stand, into your chair. */
 async function sitDown() {
   const from = walk.pos.clone(), look = V(0, 0, -1).applyEuler(new THREE.Euler(walk.pitch, walk.yaw, 0, "YXZ")).add(from);
@@ -395,7 +403,7 @@ async function darkRoom(meta) {
 /** You wake inside the front door, and the house is not as it was (night.js). Ends when you sit down. */
 export async function wake(meta, told, commit) {
   if (G.auto) return;
-  await Night.play(meta, told, commit, { walk, begin, stand, fade, every, held, halo, dom, use, cleanup });
+  await Night.play(meta, told, commit, { P, settle, walk, begin, stand, fade, every, held, halo, dom, use, cleanup });
 }
 
 // ---------- the three visits ----------
