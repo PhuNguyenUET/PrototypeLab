@@ -4,7 +4,6 @@ import * as W from "./world.js";
 import * as M from "./minis.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
-import * as Voice from "./voice.js";
 import * as T from "./table.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
@@ -38,7 +37,7 @@ export async function announce(events, { won = false } = {}) {
   for (const e of events) {
     const who = nameOf(e.who);
     switch (e.t) {
-      case "say": Voice.say(e.voice); await U.line(e.text, e.voice ? { hold: Math.max(4, Voice.secs(e.voice) + 0.6) } : undefined); if (e.voice) Voice.hush(); break;
+      case "say": await U.line(e.text); break;
       case "verse": U.line(e.text, { cls: "verse", hold: 4 }); break;
       case "move": await T.hop(e.from, e.to); break;
       case "heal": if (e.n > 0) toast(`${who} +${e.n}`, "heart"); break;

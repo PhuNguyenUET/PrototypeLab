@@ -29,8 +29,9 @@ export function end() { live?.stop(); }
 export function play(shots, { reset, click, next, clicks = () => true } = {}) {
   end();
   if (G.auto) return Promise.resolve();
-  // a shot lasts at least as long as what is said in it
-  shots = shots.map((s) => (Voice.secs(s.line?.id) ? { ...s, dur: Math.max(s.dur, (s.line.at ?? 0.35) + Voice.secs(s.line.id) + 0.7) } : s));
+  // a shot lasts at least as long as it takes to say its line, or to read it
+  const need = (l) => (l.at ?? 0.35) + Math.max(Voice.secs(l.id) + 0.7, 1.4 + l.text.length * 0.05);
+  shots = shots.map((s) => (s.line ? { ...s, dur: Math.max(s.dur, need(s.line) * (s.rate || 1)) } : s));
   Voice.need(shots.map((s) => s.line?.id));
   const gen = G.gen;
   const after = next || ((i) => i + 1), onClick = click || after;
@@ -81,7 +82,8 @@ export function play(shots, { reset, click, next, clicks = () => true } = {}) {
         cap.className = "film__cap" + (l.far ? " film__cap--far" : "");
         if (l.who) cap.append(U.el("strong", "", l.who + (l.far ? " (far)" : "") + ". "));
         cap.append(U.el("span", "", l.text));
-        if (l.id && hold === null) Voice.say(l.id, { far: l.far, pos: l.far ? [-3.2, 1.3, -0.4] : undefined });
+        if (!l.who) A.tell();
+        else if (hold === null) Voice.say(l.id, { far: l.far, pos: l.far ? [-3.2, 1.3, -0.4] : undefined });
       }
     };
     const stop = () => {

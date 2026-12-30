@@ -536,8 +536,9 @@ lets grain show. Hands are never shown closing on something: an arm between the 
 **The house is heard** (`haunt.js`): somebody crosses the floor above you and stops, a door closes far away, three knocks inside a wall, a step that
 comes after your last one. The lantern sinks for a moment when they pass. At the table the same, much more rarely. Nothing rings, twinkles or shimmers.
 
-**Voices** (`voice.js`): the opening and every ending are spoken, by a man who was one of the four, by Ines and by Tobias. The voices are generated
-(see `assets/CREDITS.md`). A shot waits until its line has been said, the music steps back under it, and Settings has a slider for them.
+**Voices** (`voice.js`): only people speak. Ines and Tobias do, eight lines in the opening, with generated voices (see `assets/CREDITS.md`). A shot waits until its
+line has been said, the music steps back under it, and Settings has a slider for them. **The narrator has no voice:** each new line, in the films and while
+playing, begins with one low, muffled tap on wood (`tell` in `audio.js`), quieter while playing. Hints have none.
 
 Rain never stops while the game runs, it only gets nearer or duller. Over it lies one piece of music at a time (`audio.js`, `PIECES`): one for each
 board, one for each act's fights, one for elites and one for each boss, and one each for the camp, the Pedlar, the blade, the events, the walk through the house, losing and the end. A piece that comes back goes

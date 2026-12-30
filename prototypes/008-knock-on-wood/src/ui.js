@@ -1,6 +1,7 @@
 // The paper layer: elements, icons, tags that follow 3D points, lines of print, cards. Text only ever by textContent.
 import { G, wait, onFrame, project, THREE } from "./world.js";
 import { icon } from "./icons.js";
+import { tell } from "./audio.js";
 
 export const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -161,6 +162,7 @@ export function line(text, { cls = "", hold, who } = {}) {
   p.append(el("span", "", text));
   layers.lines.querySelectorAll(cls === "hint" ? ".hint" : ".print:not(.hint)").forEach((x) => x.remove());
   layers.lines.append(p);
+  if (cls !== "hint" && !who) tell(cls === "talk" ? 1 : 0.55); // quieter while playing
   return new Promise((resolve) => {
     const gen = G.gen;
     const end = () => { if (gen !== G.gen) return; p.remove(); if (skip === end) skip = null; resolve(); };

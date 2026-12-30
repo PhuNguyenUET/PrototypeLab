@@ -1,4 +1,4 @@
-// The voices of the opening and the endings: one file for each line, in assets/voice, named by its id. How long each one
+// The voices of Ines and Tobias (the narrator has none, see tell in audio.js): one file for each line, in assets/voice, named by its id. How long each one
 // lasts is in voices.js, written by the tool that made them, so that a shot can wait for its line without loading anything.
 import { G } from "./world.js";
 import * as A from "./audio.js";

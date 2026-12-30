@@ -38,7 +38,7 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
 - No skill tree and no shop between games. Rooms, keys, drawers and puzzles open each other over many games, and only then is there a last
   board, eight squares long, with somebody else at the end of it. Five endings; one is running away.
 - Texts change with what you did to the pieces in earlier games. Somebody's shadow sits in the empty chair.
-- A piece of music for each board, boss and kind of room, over rain that never stops. The opening and the endings are spoken (generated voices).
+- A piece of music for each board, boss and kind of room, over rain that never stops. In the opening Ines and Tobias speak (generated voices); the narrator is read, and each new line begins with a low tap on wood.
 - Smoke in the lamplight, the moon on the floors, a light of its own for every board, and somebody walking about upstairs.
 - Every relic you carry stands on the table as the thing it is; point at one to read what it does. Relics last for one run. Heirlooms are found in the house and stay, such as a tooth that adds a d4, later a
   d6, to every attack.

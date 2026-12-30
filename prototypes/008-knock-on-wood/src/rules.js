@@ -1053,7 +1053,7 @@ export function finalChoice(run, id) {
   done(run, p);
   const ending = { all: "A", go: "B", leave: "C", low: "D" }[id];
   if (ending !== "A") for (const x of C.held(run)) if (C.isStarter(x.id)) C.deed(run, x.id, "left");
-  if (ending === "D") events.push({ t: "say", text: D.FINAL.low, voice: "d0" });
+  if (ending === "D") events.push({ t: "say", text: D.FINAL.low });
   C.mark(run, "wins");
   run.over = { won: true, ending, act: run.act };
   events.push({ t: "over", won: true, ending });

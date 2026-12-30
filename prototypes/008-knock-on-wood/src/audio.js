@@ -24,7 +24,7 @@ export function start() {
   master = ctx.createGain();
   master.gain.value = volume;
   master.connect(ctx.destination);
-  for (const n of ["dice1", "dice2", "dice3", "dice4", "knock1", "knock2", "woodhit1", "woodhit2", "woodhit3", "woodhit4", "wooden_01", "wooden_02", "creak", "tick1", "tick2", "bell1", "toll", "switch"]) load(n);
+  for (const n of ["dice1", "dice2", "dice3", "dice4", "knock1", "knock2", "woodhit1", "woodhit2", "woodhit3", "woodhit4", "woodhit7", "woodhit9", "wooden_01", "wooden_02", "creak", "tick1", "tick2", "bell1", "toll", "switch"]) load(n);
   // what was asked for before there was any sound
   const t = tune;
   tune = null;
@@ -223,6 +223,16 @@ export function music(name, { out = 1.8, up = 2.4 } = {}) {
   });
 }
 const left = new Map([["m_title", 10.4]]); // it takes that long to be heard at all
+
+/** A line of the story begins: something small is set down on wood, somewhere close. Always the same sound, never quite the same height. */
+let told = 0;
+export function tell(gain = 1) {
+  if (!ctx || ctx.currentTime < told + 0.25) return;
+  told = ctx.currentTime;
+  const rate = 0.97 + Math.random() * 0.06;
+  play("woodhit7", { gain: 0.25 * gain, rate: 0.72 * rate, low: 1100 });
+  play("woodhit9", { gain: 0.28 * gain, rate: 0.55 * rate, low: 420, delay: 0.012 });
+}
 
 // ---------- voices ----------
 let voiceVolume = 1, under = 1, saying = 0;

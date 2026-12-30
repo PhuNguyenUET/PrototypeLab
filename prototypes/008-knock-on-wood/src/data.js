@@ -630,24 +630,24 @@ export const PUZZLES = { clock: { answer: [4, 10], reward: { knocks: 1 }, got: "
 // ---------------------------------------------------------------- story
 export const SLIDES = {
   A: [
-    { id: "a1", art: "door", text: "The front door was open. It was just a door." }, { id: "a2", art: "four", text: "Nobody talked about it. One of them held on to my sleeve the whole way." },
-    { id: "a3", art: "dig", text: "We buried it in the wood behind Alder Lane, as deep as we could dig." }, { id: "a4", art: "box", text: "There were still pieces in it. We'd put them all in the bottom, side by side. None of us wanted to be the one to say it." },
-    { id: "a5", art: "field", text: "Wren said, “They'll be cold.” It was the first thing Wren had said all night." }],
+    { art: "door", text: "The front door was open. It was just a door." }, { art: "four", text: "Nobody talked about it. One of them held on to my sleeve the whole way." },
+    { art: "dig", text: "We buried it in the wood behind Alder Lane, as deep as we could dig." }, { art: "box", text: "There were still pieces in it. We'd put them all in the bottom, side by side. None of us wanted to be the one to say it." },
+    { art: "field", text: "Wren said, “They'll be cold.” It was the first thing Wren had said all night." }],
   Achanged: "One of them is all right now. It just took a while to learn which house was home.",
   B: [
-    { id: "b1", art: "door", text: "The front door was open. You didn't look at the table." }, { id: "b2", art: "street", text: "They asked you where the others were. You told them the truth. They asked you again." },
-    { id: "b3", art: "chairs", text: "There were three empty desks until the summer. Then they moved the desks." }, { id: "b4", art: "box", text: "You're doing well. Everybody says so. You keep something in your coat pocket and you don't take it out." }],
+    { art: "door", text: "The front door was open. You didn't look at the table." }, { art: "street", text: "They asked you where the others were. You told them the truth. They asked you again." },
+    { art: "chairs", text: "There were three empty desks until the summer. Then they moved the desks." }, { art: "box", text: "You're doing well. Everybody says so. You keep something in your coat pocket and you don't take it out." }],
   C: [
-    { id: "c1", art: "door", text: "You put them down on the last square, all facing the same way. You said you'd be right back." }, { id: "c2", art: "street", text: "It gets easier not to think about. Then it gets hard to think about. Then there's nothing there." },
-    { id: "c3", art: "house", text: "You have a house of your own now, and a boy who's nearly sixteen." }, { id: "c4", art: "box", text: "He found a game in the attic. He says it's got your name in it." }],
-  D: [{ id: "d1", art: "dark", text: "It's quiet. You're standing on something smooth. You can't quite turn your head." }, { id: "d2", art: "hand", text: "There is a light, a long way up. There is a hand." }],
-  E: [{ id: "e1", text: "You ran. You didn't shout for them. You've told yourself since that you did." }, { id: "e2", text: "They were on every fence by Monday." }, { id: "e3", text: "You put some of them up yourself. You were the only one who knew it was no use." },
-    { id: "e4", text: "The first night, you dreamt that somebody had pulled a chair out for you." }, { id: "e5", text: "The second night, it was at the end of your bed." }, { id: "e6", text: "That was a long time ago. It has been every night." },
-    { id: "e7", text: "They aren't angry. They only want to know whose turn it is." }, { id: "e8", text: "You've tried to forget it. It is very patient about that." }],
+    { art: "door", text: "You put them down on the last square, all facing the same way. You said you'd be right back." }, { art: "street", text: "It gets easier not to think about. Then it gets hard to think about. Then there's nothing there." },
+    { art: "house", text: "You have a house of your own now, and a boy who's nearly sixteen." }, { art: "box", text: "He found a game in the attic. He says it's got your name in it." }],
+  D: [{ art: "dark", text: "It's quiet. You're standing on something smooth. You can't quite turn your head." }, { art: "hand", text: "There is a light, a long way up. There is a hand." }],
+  E: [{ text: "You ran. You didn't shout for them. You've told yourself since that you did." }, { text: "They were on every fence by Monday." }, { text: "You put some of them up yourself. You were the only one who knew it was no use." },
+    { text: "The first night, you dreamt that somebody had pulled a chair out for you." }, { text: "The second night, it was at the end of your bed." }, { text: "That was a long time ago. It has been every night." },
+    { text: "They aren't angry. They only want to know whose turn it is." }, { text: "You've tried to forget it. It is very patient about that." }],
 };
 /** The one that runs: what it sees when it looks back, and what was nailed to the fence. */
 export const RUN = {
-  back: { id: "e0", text: "When you looked back there was a light on. Then there wasn't." },
+  back: { text: "When you looked back there was a light on. Then there wasn't." },
   posters: {
     ines: { names: ["INES, 16"], since: "Last seen Friday, during the storm.", body: "Yellow umbrella. She had said she was going home." },
     tobias: { names: ["TOBIAS, 16"], since: "Last seen Friday, during the storm.", body: "Green jacket, sleeves too long. He would have told somebody." },
@@ -668,8 +668,8 @@ export const FINAL = {
 };
 /** The captions of the opening, in the order of its shots. far: heard from another room. id: its voice (voice.js). */
 export const OPENING = [
-  { id: "op1", text: "We were sixteen, and there was nothing to do." }, { id: "op2", text: "There's a house at the end of Alder Lane that nobody has ever bought." },
-  { id: "op3", text: "They'd only left one thing. Somebody had nailed it shut. Somebody had taken the nails out again." }, { id: "op4", who: "Ines", text: "There are names inside the lid." }, { id: "op5", who: "Tobias", text: "So we add ours." },
+  { text: "We were sixteen, and there was nothing to do." }, { text: "There's a house at the end of Alder Lane that nobody has ever bought." },
+  { text: "They'd only left one thing. Somebody had nailed it shut. Somebody had taken the nails out again." }, { id: "op4", who: "Ines", text: "There are names inside the lid." }, { id: "op5", who: "Tobias", text: "So we add ours." },
   { id: "op6", who: "Ines", text: "People don't nail a thing shut for nothing." }, { id: "op7", who: "Tobias", text: "It's a board game." }, { id: "op8", who: "Ines", text: "I'm going home." },
   { id: "op9", who: "Ines", text: "Who locked the door?", far: true }, { id: "op10", who: "Tobias", text: "One go. Then we'll see her home." }, { id: "op11", who: "Ines", text: "Don't. Tobias, don't—", far: true },
 ];

@@ -7,7 +7,6 @@ import * as D from "./data.js";
 import * as People from "./people.js";
 import * as T from "./table.js";
 import * as Film from "./film.js";
-import * as Voice from "./voice.js";
 import { handShadow } from "./opening.js";
 import * as Forest from "./forest.js";
 import * as Prints from "./prints.js";
@@ -88,12 +87,9 @@ const person = (name, h, x, z, ry, tint = 0x8d8278) => {
 };
 async function lines(list, hold) {
   const gen = G.gen;
-  Voice.need(list.map((l) => l.id));
   for (const l of list) {
     if (gen !== G.gen) return;
-    Voice.say(l.id);
-    await U.line(l.text ?? l, { cls: "talk", hold: Math.max(hold ?? 3 + (l.text ?? l).length * 0.05, Voice.secs(l.id) + 0.8) });
-    Voice.hush();
+    await U.line(l.text ?? l, { cls: "talk", hold: hold ?? 3 + (l.text ?? l).length * 0.05 });
     await wait(0.3);
   }
 }
@@ -143,7 +139,7 @@ async function buried() {
   rain(g, 900);
   // filmed: cuts, a line under each, no buttons
   const at = (pos, look, fov, to) => () => ({ pos: V(...pos), look: V(...look), fov, to: V(...(to || pos)) });
-  const [door, sleeve, dug, pieces, cold] = D.SLIDES.A.map((l) => ({ text: l.text, id: l.id }));
+  const [door, sleeve, dug, pieces, cold] = D.SLIDES.A.map((l) => ({ text: l.text }));
   const shot = (id, line, cam, more) => ({ id, line, cam, dur: line ? 3.5 + line.text.length * 0.05 : 6, shake: 0.6, ...more });
   A.scene({ rain: 0.12, music: "end" }, { up: 5 });
   await Film.play([
@@ -238,14 +234,14 @@ export async function shut() {
     lamp.position.set(x - 0.3, 1.35, -0.1); lamp.intensity = 3.4;
   };
   await Film.play([
-    { id: "run", dur: 3.4, line: { text: last, at: 0.2, id: "sh1" }, shake: 1.6, cam: () => ({ pos: V(-2.7, 1.5, -0.32), look: V(door, 1.2, -0.3), fov: 62 }),
+    { id: "run", dur: 3.4, line: { text: last, at: 0.2 }, shake: 1.6, cam: () => ({ pos: V(-2.7, 1.5, -0.32), look: V(door, 1.2, -0.3), fov: 62 }),
       enter() { first.front.set(0); halls[1].front.set(0); far.intensity = 0; you.root.visible = false; }, cues: [0.1, 0.42, 0.75, 1.08, 1.4, 1.72, 2.05, 2.38, 2.7, 3.02].map((t, i) => step(t, i)),
       aim(t) { run(t, -2.7, door + 1.35, 3.4); W.rig.look.set(door, 1.2, -0.3); } },
-    { id: "door", dur: 4, line: { text: open, at: 0.9, id: "sh2" }, shake: 0.8, cam: () => ({ pos: V(door + 1.35, 1.5, -0.3), to: V(door + 0.95, 1.5, -0.3), look: V(door, 1.22, -0.3), fov: 58 }),
+    { id: "door", dur: 4, line: { text: open, at: 0.9 }, shake: 0.8, cam: () => ({ pos: V(door + 1.35, 1.5, -0.3), to: V(door + 0.95, 1.5, -0.3), look: V(door, 1.22, -0.3), fov: 58 }),
       enter() { you.root.visible = true; }, cues: [[0.15, () => A.play("lock", { gain: 0.4 })], [0.7, () => A.play("creak", { gain: 0.5, rate: 0.8 })], [1.7, () => A.play("creak", { gain: 0.2, rate: 0.62, low: 900, pos: [door - 4, 1, 0] })]],
       frame(t) { const k = Film.span(t, 0.7, 2.8); first.front.set(1.5 * k); halls[1].front.set(1.5 * k); far.intensity = 9 * Film.span(t, 1.2, 3); lamp.position.set(door + 0.9, 1.4, -0.1); lamp.intensity = 3.4; } },
     // it stops when you stop
-    { id: "behind", dur: 6.4, line: { text: behind, at: 0.7, id: "sh3" }, shake: 0.6, cam: () => ({ pos: V(door + 0.95, 1.5, -0.3), to: V(door - 0.9, 1.5, -0.3), look: V(door - 5, 1.28, -0.3), fov: 48, fovTo: 34 }),
+    { id: "behind", dur: 6.4, line: { text: behind, at: 0.7 }, shake: 0.6, cam: () => ({ pos: V(door + 0.95, 1.5, -0.3), to: V(door - 0.9, 1.5, -0.3), look: V(door - 5, 1.28, -0.3), fov: 48, fovTo: 34 }),
       enter() { you.root.visible = true; first.front.set(1.5); halls[1].front.set(1.5); far.intensity = 9; }, cues: [step(0.4, 0, 0.3), step(1.3, 1, 0.3), step(2.3, 2, 0.25), [2.5, () => A.play("step3", { gain: 0.2, low: 900, pos: [door - 4.2, 0, 0] })], [4.6, () => A.play("doorclose", { gain: 0.5, rate: 0.8 })]],
       frame(t) { lamp.position.set(door + 0.7 - t * 0.2, 1.4, -0.1); you.look = t > 3.3 ? V(door + 0.5, 1.45, 0.9) : null; const k = 1 - Film.span(t, 4.5, 4.62); lamp.intensity = 3.4 * k; far.intensity = 9 * k; W.lights.hemi.intensity = 0.4 * k; W.lights.level = 0.15 * k; } },
   ], { reset: () => { W.uniforms().black.value = 0; } });
@@ -451,7 +447,7 @@ async function runAway() {
   const bolt = (t, at) => { const k = t - at; return k < 0 ? 0 : Math.exp(-k * 7) + (k > 0.22 ? 0.9 * Math.exp(-(k - 0.22) * 3.6) : 0); };
   const pillow = (more) => () => ({ pos: V(0.03, 1.02, 1.16), look: V(0.0, 0.98, -1.4), fov: 62, ...more });
   const step = (t, i) => [t, () => A.play("step" + (1 + (i % 4)), { gain: 0.32, rate: 1.2, low: 1800 })];
-  const [ran, monday, some, first, second, long, notAngry, forget] = D.SLIDES.E, len = (l) => Math.max(3.2 + l.text.length * 0.052, Voice.secs(l.id) + 1.2);
+  const [ran, monday, some, first, second, long, notAngry, forget] = D.SLIDES.E, len = (l) => 3.2 + l.text.length * 0.052;
   const nights = (where, shown, line, at, extra) => ({ line, dur: len(line) + 0.8, shake: 0.35, cam: pillow(extra), enter() { only(room); chair.visible = !!where; if (where) { chair.position.set(where[0], 0, where[1]); chair.rotation.y = where[2]; } three.forEach((p) => (p.root.visible = shown)); lampNear.intensity = 0; dim.intensity = shown ? 0.5 : 1.3; },
     cues: [[at + 0.5, () => A.play("thunder", { gain: 0.3, rate: 0.8 })]], frame(t) { const k = bolt(t, at); flash.intensity = 34 * k; wall.intensity = shown ? 0.1 + 5 * k : 1.2 * k; } });
   A.scene({ rain: 0.4, music: null }, { up: 0.5 });
