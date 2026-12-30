@@ -13,7 +13,7 @@ import * as Relics from "./relics.js";
 import * as Goods from "./goods.js";
 import * as Telly from "./telly.js";
 import * as U from "./ui.js";
-import { buttonShape, BUTTONS, candle as waxCandle } from "./things.js";
+import { buttonShape, BUTTONS } from "./things.js";
 import { gloss, sweep } from "./make.js";
 
 const { THREE, G, mesh, plain, tween, wait } = W;
@@ -466,7 +466,6 @@ export const MORE = {
       p.keepsakes.forEach((id, i) => id && list.push(["keepsake" + i, () => Kit.gift("keepsake", 0, id)]));
       if (p.head) list.push(["head", () => M.looseHead(p.head, { h: 0.055, finish: "paint" })]);
       if (p.oil) list.push(["oil", () => W.model("small_oil_can_01", { h: 0.07 })]);
-      if (p.candle) list.push(["candle", () => { const c = waxCandle(0.011, new THREE.Group(), { dish: false }); c.userData.set(0.075); return c; }]);
       if (p.knock) list.push(["knock", () => { const f = new THREE.Group(), k = Goods.good("knocker", { max: 0.085 }), s = k.userData.size; k.rotation.x = -Math.PI / 2; k.position.set(0, s.z / 2, s.y / 2); f.add(k); return f; }]);
       const n = list.length, up = Math.ceil(n / 2);
       list.forEach(([id, make], i) => { const row = i < up ? 0 : 1, m = row ? n - up : up, j = row ? i - up : i, x = (j - (m - 1) / 2) * 0.17 + (row ? 0.03 : 0), z = row ? 0.115 : -0.085; s.goods[id] = { g: add(make(), x, z, 0.35 - j * 0.12, 0.005), x, z }; });

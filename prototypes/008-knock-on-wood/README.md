@@ -29,7 +29,7 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
 - Fights pay Buttons: they drop onto stacks beside the board, and leave them when you pay. Skills come only from certain rooms, no skill can be used two turns running, and each heal
   works twice a fight.
 - Near blows are struck from the front row and land on it; far ones reach anybody. Enemies break apart, only your own pieces bleed.
-- Lives are candles on a brass stand: when every piece has fallen one goes out, and they stand again. Two burn at the start; the last one ends the game. Up to three fight; spare ones wait
+- One life: when every piece has fallen the game is lost. Up to three fight; spare ones wait
   on the shelf and can be swapped in at camps.
 - Lay a piece under the blade: it loses its head and all it knew, and goes on with one of three others. Feed a piece to the Mouth for what it carried. Give up your
   own eye. Something keeps count, and only the ending shows it.
@@ -95,15 +95,15 @@ jumps to any board, fight, house visit or ending. `node dev/sim.mjs` runs the ba
 - **v0.7 was played and reviewed.** Buying upgrades after a loss felt like an incremental game, one win showed the ending, and plain or coarse
   models broke the mood wherever the camera came close. v0.8 is the answer. **It has not been playtested from start to end yet.**
 - **v0.8 was played in parts.** The scenes where something is given up were too bloody and too long, magic-sounding chimes broke the mood, holding a button down
-  was a chore, and one lost fight ended everything. They are short and dry now, atmosphere comes from light, smoke and sound, and candles are lives.
+  was a chore. They are short and dry now, and atmosphere comes from light, smoke and sound. Candles as extra lives were tried and taken out again: one life suits the game.
 - One die a turn removes the chore and the confusing sums. Thrown after the bell it is also a risk: orders show a
   range, and all numbers settle at once when it lies still.
 - Recorded motion looks awkward when it is watched for long. Short shots that cut on the movement hide that.
 - Coarse models are mostly noticed at the outline. A finer mesh, or showing only a shadow, did more than better textures; outside the window,
   flat silhouettes fit better than anything realistic.
-- The balance bot (40 campaigns, careful player): first boss beaten on run 1 in 48%, never wins on run 1, first win on about run 6,
-  17% health lost in a plain fight, and with everything found it wins 64% of its games. One fight against the One Opposite is won in 48%.
-- Without what the house gives, the same bot has won after 15 runs in far fewer campaigns.
+- The balance bot (40 campaigns, careful player): first boss beaten on run 1 in 25%, never wins on run 1, first win on about run 7,
+  14% health lost in a plain fight, and with everything found it wins 55% of its games. One fight against the One Opposite is won in 63%.
+- Without what the house gives, the same bot has won after 15 runs in only 18% of campaigns.
 - Speed on an Intel Iris Xe laptop at 1280x720: 57 to 60 fps at the title, on a board, in a fight and in the hall.
 
 ## Next steps

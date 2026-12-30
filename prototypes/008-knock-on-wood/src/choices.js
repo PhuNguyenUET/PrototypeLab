@@ -374,7 +374,6 @@ async function pedlar(p) {
     p.keepsakes.forEach((id, i) => { if (id) { const k = D.KEEPSAKES[id]; good("keepsake" + i, { icon: k.icon, pic: id, name: k.name, text: k.effect }, "keepsake", i); } });
     if (p.head) good("head", headCard(p.head), "head");
     if (p.oil) good("oil", { icon: "drop", name: "Oil", text: "All pieces heal 10" }, "oil");
-    if (p.candle) good("candle", { icon: "candle", name: "A Candle", text: "One more time you may lose" }, "candle");
     if (p.knock) good("knock", { icon: "knock", name: "A Knock", text: "One more free knock" }, "knock");
   }
   const foot = [{ id: LEAVE, label: D.UI.leave, back: true }];

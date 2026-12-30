@@ -26,7 +26,6 @@ import * as Blood from "./blood.js";
 import * as Shatter from "./shatter.js";
 import { dress } from "./skin.js";
 import * as Keep from "./keep.js";
-import * as Lives from "./lives.js";
 import * as Night from "./night.js";
 
 const { THREE, G, wait, mesh } = W;
@@ -230,11 +229,9 @@ async function play() {
       if (stale()) return;
       S.commit(meta, run);
       hud();
-      const stood = events.find((e) => e.t === "stand");
-      if (stood) { await Lives.snuff(stood.left, D.CANDLES.said[R.hint(meta, "snuffed") ? 0 : 1]); if (stale()) return; if (run.fight) { await T.toPath(0); W.uniforms().black.value = 0; continue; } }
-      if (!stood) await C.announce(events, { won: true });
+      await C.announce(events, { won: true });
       if (stale()) return;
-      if (!run.over) { if (stood) Lives.lift(); await T.toPath(); }
+      if (!run.over) await T.toPath();
     } else {
       if (T.T.view === "fight") await T.toPath();
       T.syncBoard();

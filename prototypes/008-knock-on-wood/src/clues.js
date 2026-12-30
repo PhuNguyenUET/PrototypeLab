@@ -221,7 +221,8 @@ export function mirrorGlass(w, h, { signs = [], oval = true } = {}) {
   const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m), to = V(0, 0, 0);
   const eye = V(0, 0, 0), at = V(0, 0, 0), dir = V(0, 0, 0), turned = new THREE.Quaternion(), up = V(0, 0, 0);
   const last = V(0, 0, 0);
-  let looked = 0, wait_ = 1.1, seen = 0, gap = 0;
+  const patience = () => 25 + Math.random() * 15; // seconds: few will ever stand here that long, and nobody is told
+  let looked = 0, wait_ = patience(), seen = 0, gap = 0;
   const gone = () => { u.it.value = u.awake.value = 0; looked = seen = gap = 0; if (she?.of === o && she.p) she.p.look = null; return 0; };
   o.userData = { u, step(dt, on = true) {
     u.t.value += dt;
@@ -242,7 +243,7 @@ export function mirrorGlass(w, h, { signs = [], oval = true } = {}) {
     // she only comes for somebody who stands in front of it, looks into it and keeps still
     up.project(W.camera);
     const into = on && d < 2.5 && eye.z > 0.25 && Math.abs(eye.x) < eye.z * 0.95 && up.z < 1 && Math.abs(up.x) < 0.8 && Math.abs(up.y) < 0.85;
-    if (!into || walks) { if (seen > 0.4) wait_ = 1 + Math.random() * 1.5; gone(); draw(); return 0; } // one step, and there never was anybody
+    if (!into || walks) { if (seen > 0.4) wait_ = 2 * patience(); gone(); draw(); return 0; } // one step, and there never was anybody
     if (!there || (looked += dt) < wait_) { draw(); return 0; }
     if (!seen) { she.p.pose("stand", 1.2); she.p.look = at.set(0.1, -0.9, 0.2); she.p.lookK = 1; she.p.snap(); }
     seen += dt;

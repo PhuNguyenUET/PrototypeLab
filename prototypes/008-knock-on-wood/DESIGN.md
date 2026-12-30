@@ -311,7 +311,7 @@ rolls, that piece is bare. **Yourself:** the tray offers a part of you for a rel
 
 ## Sanity
 
-A hidden number that changes nothing in play and is never mentioned. The wax on the candlestand is a little lower. Below
+A hidden number that changes nothing in play and is never mentioned. The candle on the table is a little shorter. Below
 `SANITY.lowEnding` at the last square, or with the Name given away and below 55, ending D is the only one.
 
 ### How they look
@@ -329,16 +329,6 @@ shapes, and photographs them for every card, tag and list where a flat icon stoo
 **Blood** (`src/blood.js`): one liquid for the whole game. A height field, not a flat stain: a raised rounded edge, nearly black where it is deep, red and see-through where it is
 thin, a sharp wet highlight that dulls as it dries. Small drops lie apart from the pool and point away from the blow. It spreads slowly, finds the carved
 grooves of a board and runs over the table's edge.
-
-## Candles: more than one life
-
-A brass stand with three arms on your left (`src/lives.js`, `CANDLES`). Every candle that burns is a life; two burn at the start, three at most.
-When all your pieces have fallen, the room goes dark, one candle goes out, and they are standing again.
-
-- After an ordinary fight they stand up with half their HP. The square is passed, with nothing won.
-- After a boss they stand up whole, and so does the boss.
-- Beating a boss relights one, up to two. The Pedlar sells one (40 Buttons), and only this way are there three.
-- When the last one goes out the game is lost, and the loss scene comes.
 
 ## Losing, and what is kept
 
@@ -575,7 +565,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/altar.js`, `telly.js`, `sets3.js`, `three.js` | The altar's hall; the television; more sets; choosing three at the table |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
-| `src/lives.js`, `voice.js`, `voices.js` | The candlestand; spoken lines and how long each one is |
+| `src/voice.js`, `voices.js` | Spoken lines and how long each one is |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |
 
 ## Balance targets
@@ -584,7 +574,7 @@ A careful bot (no feeding or selling, saw rarely), campaigns with the house sear
 
 | Measure | Target |
 |---|---|
-| Boss 1 beaten on run 1 | 35–50% (with two candles; it was 25–40% with one life) |
+| Boss 1 beaten on run 1 | 25–40% |
 | Won on run 1 | under 2% |
 | Median run of the first win | 6–9 |
 | Won with everything found | 45–65% |

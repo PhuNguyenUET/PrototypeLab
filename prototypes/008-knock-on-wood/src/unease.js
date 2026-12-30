@@ -3,9 +3,9 @@
 import * as W from "./world.js";
 import * as A from "./audio.js";
 import * as M from "./minis.js";
-import * as Lives from "./lives.js";
+import { candle as waxCandle } from "./things.js";
 import * as T from "./table.js";
-import { blood, stutter } from "./stage.js";
+import { blood, flame, stutter } from "./stage.js";
 import * as Blood from "./blood.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
@@ -19,13 +19,15 @@ import { haunt } from "./haunt.js";
 const { THREE, G, mesh, plain, tween } = W;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let P, getRun, sitter = null, print = null, seed = 1, key = "", moved = [], breath = 40, breathing = 0, sweep = 0;
+let P, getRun, sitter = null, print = null, candle = null, seed = 1, key = "", moved = [], breath = 40, breathing = 0, sweep = 0;
 const chance = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
 
 export function init(parlour, run) {
   P = parlour;
   getRun = run;
-  Lives.init();
+  candle = waxCandle(0.0145, flame(0, 0, 0, 0.034, 0.6, true));
+  candle.position.set(-0.585, T.TOP, 0.3);
+  W.scene.add(candle);
   const red = new THREE.MeshBasicMaterial({ color: 0x5a0b08, transparent: true, opacity: 0.8, depthWrite: false });
   print = mesh(new THREE.CircleGeometry(0.014, 20), red, 0, T.TOP + 0.0015, 0.3, false);
   print.rotation.x = -Math.PI / 2;
@@ -191,9 +193,11 @@ function update(dt) {
   const u = W.uniforms();
   u.eye.value = eye;
   u.thin.value = G.thinView ? 1 : 0;
-  Lives.update(r, T.T.root.visible && P.group.visible && T.T.view !== "stage");
+  candle.visible = !!r && T.T.root.visible && P.group.visible && T.T.view !== "stage";
   if (!r) { print.visible = false; if (flash >= 0) calm(); return; }
   weather(r, dt);
+  // a little less wax the less of you there is; never mentioned
+  candle.userData.set(0.018 + 0.075 * Math.max(0, Math.min(1, r.sanity / D.SANITY.start)));
   if (!R.relic(r, "finger")) print.visible = false;
   // your shadow was given away: nothing on your side of the table throws one
   if (R.relic(r, "shadow") && (sweep -= dt) <= 0) {

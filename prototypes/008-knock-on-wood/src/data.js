@@ -298,9 +298,7 @@ export const MOUTH_HEAL = 0.2; // what the others get back when a piece goes int
 export const WARM = { atk: 2, max: 3, chance: [0, 0.25, 0.45, 0.6] };
 export const PARTY_MAX = 3, SHELF_MAX = 3, ROW_SIZE = 3;
 export const BUTTONS = { fight: [6, 10], elite: [14, 20], boss: [24, 30], skip: 4, tear: 16 };
-/** Lives. start: burning at first. max: arms of the stand. back: what the fallen stand up with, of their full HP; boss: when they have to face the same one again. */
-export const CANDLES = { start: 2, max: 3, back: 0.5, boss: 1, said: ["All of them had fallen. A candle went out instead. They are standing again.", "One left. After that there is nothing to go out but you."] };
-export const PEDLAR = { stock: { skills: 2, relics: 1 }, candle: 40, keepsake: 45, rare: 70, skill: 22, head: 30, oil: 14, knock: 8, sell: 20 };
+export const PEDLAR = { stock: { skills: 2, relics: 1 }, keepsake: 45, rare: 70, skill: 22, head: 30, oil: 14, knock: 8, sell: 20 };
 export const REWARD = { rare: 0.18 };
 export const BOOK = { skills: 3 };
 export const LAMP_USES = 3;

@@ -687,28 +687,12 @@ export function takePiece(run, i, leaveId) {
 }
 
 // ---------------------------------------------------------------- after a fight
-/** A candle has gone out for them: those who fell in this fight stand again. The square is behind you and has given nothing; a great enemy is still there. */
-function standUp(run, f, events) {
-  const boss = f.kind === "boss";
-  run.party = [];
-  for (const id of f.began) {
-    const p = run.pieces[id];
-    if (p.status !== "dead" && p.status !== "party") continue;
-    p.status = "party";
-    p.hp = Math.max(1, Math.ceil(p.max * (boss ? D.CANDLES.boss : D.CANDLES.back)));
-    if (run.deeds[id]) run.deeds[id] = run.deeds[id].filter((k) => k !== "died");
-    run.party.push(id);
-  }
-  events.push({ t: "stand", left: run.candles });
-  if (boss) events.push(...F.startFight(run, "boss", f.types));
-  else makeRoom(run);
-}
 export function finishFight(run) {
   const events = [], f = run.fight;
   if (!f || !f.over) return events;
   run.fight = null;
   run.roll = null;
-  if (f.over === "lost") { if (f.snuffed) standUp(run, f, events); return events; }
+  if (f.over === "lost") { if (!run.over) C.lose(run, events, f.types); return events; } // lost in an older save, where that wasn't the end
   run.stats.fights++;
   if (has(run, "stub")) for (const id of run.party) C.healPiece(run, id, 3, events);
   if (C.heir(run, "spoon")) for (const id of run.party) C.healPiece(run, id, D.HEIR_N.spoon, events);
@@ -718,7 +702,6 @@ export function finishFight(run) {
   C.addButtons(run, lo + randInt(run, hi - lo + 1), events);
   if (f.kind === "boss") {
     run.stats.bosses++;
-    C.addCandle(run, events, D.CANDLES.start); // one that went out is lit again
     if (run.act < 3) C.mark(run, `boss${run.act + 1}`);
     C.addSanity(run, D.SANITY.boss);
     const boss = D.ENEMIES[f.types[0]];
@@ -910,7 +893,7 @@ export const price = (run, item) => Math.round(D.PEDLAR[item] * (has(run, "bill"
 function pedlarStock(run) {
   const oil = rand(run) < 0.5;
   const left = Object.keys(D.HEADS).filter((h) => !run.heads.includes(h) && !Object.values(run.pieces).some((p) => p.head === h));
-  return { type: "pedlar", shut: relic(run, "shadow"), skills: skillOptions(run, D.PEDLAR.stock.skills), keepsakes: C.keepsakeOptions(run, D.PEDLAR.stock.relics), head: left.length ? pick(run, left) : null, oil, knock: !oil, candle: C.candles(run) < D.CANDLES.max };
+  return { type: "pedlar", shut: relic(run, "shadow"), skills: skillOptions(run, D.PEDLAR.stock.skills), keepsakes: C.keepsakeOptions(run, D.PEDLAR.stock.relics), head: left.length ? pick(run, left) : null, oil, knock: !oil };
 }
 export function pedlarPrice(run, item, i = 0) {
   const p = top(run, "pedlar");
@@ -918,7 +901,7 @@ export function pedlarPrice(run, item, i = 0) {
   if (item === "keepsake") return price(run, "keepsake");
   return price(run, item);
 }
-/** item: "skill" (i, pid, forget) | "keepsake" (i) | "head" | "oil" | "knock" | "candle" */
+/** item: "skill" (i, pid, forget) | "keepsake" (i) | "head" | "oil" | "knock" */
 export function pedlarBuy(run, item, i = 0, pid, forget) {
   const events = [], p = top(run, "pedlar");
   if (!p || p.shut) return events;
@@ -941,9 +924,6 @@ export function pedlarBuy(run, item, i = 0, pid, forget) {
     if (!p.oil) return events;
     for (const id of [...run.party, ...run.shelf]) C.healPiece(run, id, 10, events);
     p.oil = false;
-  } else if (item === "candle") {
-    if (!p.candle || !C.addCandle(run, events)) return events;
-    p.candle = false;
   } else if (item === "knock") {
     if (!p.knock || relic(run, "finger")) return events;
     C.addKnocks(run, 1, events);
