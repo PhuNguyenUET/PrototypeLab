@@ -6,6 +6,7 @@ import * as M from "./minis.js";
 import * as D from "./data.js";
 import * as Goods from "./goods.js";
 import * as Relics from "./relics.js";
+import { moonlight } from "./haunt.js";
 import { V, rbox, turn, sweep, put, metal, wood, pine, plain, glass, drawn, bend, wrap } from "./make.js";
 import * as People from "./people.js";
 import { room, rnd, motes, seen, spillTex, cornice } from "./rooms.js";
@@ -20,7 +21,7 @@ const PI = Math.PI;
 export const drifted = (ctx, r, x, y, z, o) => { for (const d of ctx.meta.drift.filter((d) => d.place === r.id)) ctx.lay(r, d.id, x, y, z, o); };
 export const way = (ctx, r, at, x, z) => { r.thing({ at, label: D.NIGHT.back, reach: 1.7, fn: () => ctx.go("hall") }); void x; void z; };
 let pane = null; // one window for every room that has one: its rain goes on
-export const window_ = (scale, color) => { pane ??= W.makeWindow({ y: 1.62, scale: 1.2 }); pane.removeFromParent(); pane.scale.set(scale, scale, 1); pane.userData.cloth.color.set(color); pane.userData.wind(0); return pane; };
+export const window_ = (scale, color) => { if (!pane) moonlight(pane = W.makeWindow({ y: 1.62, scale: 1.2 })); pane.removeFromParent(); pane.scale.set(scale, scale, 1); pane.userData.cloth.color.set(color); pane.userData.wind(0); return pane; };
 export const topOf = (o) => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o).max.y; };
 
 // ---------------------------------------------------------------- the dining room: you walk on its ceiling
@@ -103,9 +104,9 @@ function dining(ctx) {
     await wait(0.9);
     if (gen !== G.gen) return;
     // a cup slides; then all of it goes
-    A.play("dishes", { gain: 0.3, rate: 0.8, pos: [0, 2.4, 0] });
+    A.play("dishes", { gain: 0.3, rate: 0.6, low: 1600, pos: [0, 2.4, 0] });
     await wait(0.8);
-    A.play("noise_02", { gain: 0.5, rate: 0.42 }); A.play("woodmisc4", { gain: 0.5, rate: 0.5, delay: 0.5 }); A.play("woodmisc7", { gain: 0.45, rate: 0.45, delay: 2.4 }); A.play("dishes", { gain: 0.4, rate: 0.65, delay: 1.8 }); A.play("ghostly", { gain: 0.18, rate: 0.7, delay: 0.4, dur: 5 });
+    A.play("noise_02", { gain: 0.5, rate: 0.42 }); A.play("woodmisc4", { gain: 0.5, rate: 0.5, delay: 0.5 }); A.play("woodmisc7", { gain: 0.45, rate: 0.45, delay: 2.4 }); A.play("dishes", { gain: 0.35, rate: 0.55, low: 1600, delay: 1.8 }); A.play("ghostly", { gain: 0.18, rate: 0.7, delay: 0.4, dur: 5 });
     const dust = r.fires, lit = W.lights.glow;
     void dust;
     await tween(6.2, (k) => {
@@ -118,7 +119,7 @@ function dining(ctx) {
     }, (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2));
     cam = 0;
     W.lights.glow = lit;
-    A.play("woodhit2", { gain: 0.5, rate: 0.5 }); A.play("glass", { gain: 0.2, rate: 0.8, delay: 0.2 });
+    A.play("woodhit2", { gain: 0.5, rate: 0.5 }); A.play("dishes", { gain: 0.2, rate: 0.5, delay: 0.2, low: 1600 });
     await wait(0.9);
     if (gen !== G.gen) return;
     settled();
@@ -166,6 +167,7 @@ function nursery(ctx) {
     for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(50,38,24,${Math.random() * 0.1})`; x.beginPath(); x.ellipse(Math.random() * 512, Math.random() * 512, Math.random() * 40, Math.random() * 70, Math.random() * 3, 0, 7); x.fill(); }
   }, { roughness: 0.95 });
   paper.map.wrapS = paper.map.wrapT = THREE.RepeatWrapping;
+  paper.color.set(0xa9a6aa); // it has hung here since before anybody was small
   r.shell({ x0: -2.3, x1: 2.3, z0: -2.6, z1: 2.6, low: surface("wood_cabinet_worn_long", 0x97897a), paper, trim, tile: 1.35, holes: { n: [{ at: 2.5, w: 1.0, y0: 1.0, h: 2.42, deep: 0.1 }] }, ceil: surface("worn_plaster_wall", 0x7c7568) });
   const rug = put(r.group, new THREE.CircleGeometry(1.15, 90).rotateX(-PI / 2), drawn("rug", 512, 512, (x) => { x.fillStyle = "#3c3a44"; x.fillRect(0, 0, 512, 512); for (let i = 17; i > 0; i--) { x.fillStyle = ["#6d2c26", "#a08a5a", "#39484a", "#57453a"][i % 4]; x.beginPath(); x.arc(256, 256, i * 15, 0, 7); x.fill(); } for (let i = 0; i < 9000; i++) { const a = Math.random() * 7, d = Math.random() * 256; x.strokeStyle = i % 2 ? "rgba(255,230,190,.10)" : "rgba(0,0,0,.24)"; x.beginPath(); x.arc(256, 256, d, a, a + 0.05); x.stroke(); } }, { roughness: 1 }), 0.15, 0.006, 0.3);
   rug.castShadow = false;
@@ -211,7 +213,7 @@ function nursery(ctx) {
     const gen = G.gen, w = ctx.walk, rig = W.rig, from = w.pos.clone(), y0 = w.yaw, p0 = w.pitch;
     w.on = false; w.near = null;
     const to = lit.clone().add(V(0.02, 0, 0.3));
-    A.play("musicbox", { gain: 0.1, rate: 0.62, dur: 9 });
+    A.play("musicbox", { gain: 0.12, rate: 0.5, low: 1300, dur: 9 });
     const yawTo = Math.round(y0 / (2 * PI)) * 2 * PI;
     await tween(2.2, (k) => { rig.pos.lerpVectors(from, to, k); rig.yaw = y0 + (yawTo - y0) * k; rig.pitch = p0 * (1 - k); });
     ctx.held.visible = false;
@@ -441,7 +443,8 @@ function cellar(ctx) {
   r.put(Goods.good("barrel", { h: 0.98 }), -3.65, 0, -2.5, 0.4, true); r.put(Goods.good("barrel", { h: 0.98 }), -2.75, 0, -2.62, 1.7, true);
   for (const [x, z] of [[-0.6, 0.9], [-2.6, 0.4], [0.3, -1.1], [-3.4, -0.9], [-0.9, -2.3], [2.1, -0.4]]) { const d = put(new THREE.Group(), turn([[0, 0], [0.05, 0], [0.075, 0.008], [0.09, 0.022], [0.087, 0.024], [0.07, 0.013], [0, 0.009]], { round: true, seg: 50 }), wood(0x6a4a34)), h = rnd(0.04, 0.12), g = float(new THREE.Group().add(d), x, z, { drift: 0.25, dy: -0.004 }); r.candle(0, 0.008, 0, { h, rad: 0.016, size: 0.055, parent: g }); }
   // shelves, and somebody sitting under them
-  r.put(model("wooden_bookshelf_worn", { h: 1.9 }), 0.2, 0, Z1 - 0.24, PI, true);
+  const rack = r.put(model("wooden_bookshelf_worn", { h: 1.9 }), 0.2, 0, Z1 - 0.24, PI, true);
+  rack.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(0x5a5248); } }); // it has stood in the water
   const diver = Goods.good("diver", { h: 1.28 }), sat = new THREE.Group(); sat.add(diver); r.put(sat, -3.72, 0.0, 0.3, PI / 2); r.post(-3.72, 0.3, 0.4);
   if (ctx.left("cellar").includes("knuckle")) {
     const k = Goods.find("knuckle");

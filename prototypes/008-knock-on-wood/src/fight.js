@@ -77,7 +77,7 @@ export function startFight(run, kind, types, enc) {
   if (!types) types = fightFor(run, kind);
   const events = [];
   run.roll = null;
-  const f = run.fight = { kind, types: [...types], turn: 0, foes: [], pieces: {}, nextKey: 1, over: null, milk: false, tooth: false, bell: false,
+  const f = run.fight = { kind, types: [...types], began: [...run.party], turn: 0, foes: [], pieces: {}, nextKey: 1, over: null, milk: false, tooth: false, bell: false,
     queue: [], ringing: false, spare: 0, doom: null, doomWait: 0, die: null, extra: {}, rule: enc?.rule || null, title: enc?.title || "", id: enc?.id || null, k: enc?.k || 1 };
   if (enc?.hold !== undefined || enc?.rule === "hold") Object.assign(f, { hold: enc.n, more: [...enc.more], spawned: 0 });
   if (enc?.waves) f.waves = enc.waves.map((w) => [...w]);
@@ -363,7 +363,7 @@ function emptied(run, events) {
   if (f.foes.length) return;
   if (f.waves?.length) { for (const type of f.waves.shift()) addFoe(run, type, {}, events); }
   else if (!f.hold) {
-    f.over = "won";
+    f.over ||= "won"; // not when the last of yours fell first
     events.push({ t: "won" });
   }
 }
@@ -415,7 +415,9 @@ function fall(run, pid, events) {
     if (pids(run).length) { for (const id of pids(run)) if (f.pieces[id].swallowed) release(run, id, events); freeCaptive(run, events); }
     else {
       f.over = "lost";
-      C.lose(run, events, f.types);
+      // a candle goes out instead of you, as long as there is another
+      if (C.candles(run) > 1) { run.candles = C.candles(run) - 1; f.snuffed = true; events.push({ t: "snuff", left: run.candles }); }
+      else C.lose(run, events, f.types);
     }
   }
 }
@@ -654,7 +656,7 @@ export function endTurn(run) {
   if (f.hold && f.turn >= f.hold) {
     for (const e of f.foes) events.push({ t: "flee", who: e.key });
     f.foes = [];
-    f.over = "won";
+    f.over ||= "won"; // not when the last of yours fell first
     events.push({ t: "won" });
     return events;
   }

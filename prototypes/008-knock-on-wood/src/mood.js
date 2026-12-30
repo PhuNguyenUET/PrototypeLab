@@ -18,6 +18,24 @@ export const MOODS = {
   host:    { id: 2, tone: [0.93, 0.87, 0.82, 0.72], sway: 0.007, rate: 0.12, low: 0.045, spot: 0xd9c3a0, most: 0.45 },
   carver:  { id: 11, tone: [1.0, 0.88, 0.70, 0.5], still: 0.03, low: 0.03 },
 };
+// The light over each board: warm for the wood, low and red for the parish, drowned for the deep, almost none for the last.
+const DAY = { spot: 0xffc68c, fill: 0xff9a45, cold: 0x5a78a8, s: 3.7, f: 0.9, angle: 1.15, soft: 0.65, smoke: 1 };
+const OVER = [
+  { spot: 0xffc78e, fill: 0xff9a45, cold: 0x55809a, s: 4.5, f: 0.8, angle: 0.93, soft: 1, smoke: 0.75 },
+  { spot: 0xffb98a, fill: 0xff6f38, cold: 0x5a6fa8, s: 4.1, f: 0.85, angle: 0.88, soft: 1, smoke: 1 },
+  { spot: 0xb4d2c4, fill: 0xd99a58, cold: 0x3f8a96, s: 4.2, f: 0.55, angle: 0.88, soft: 1, smoke: 1.3 },
+  { spot: 0xffd9ac, fill: 0xff8636, cold: 0x4a5f92, s: 3.6, f: 0.7, angle: 0.74, soft: 1, smoke: 1.2 },
+];
+let over = -1, turn = 0;
+/** act: whose board lies on the table, or -1 for the plain light of the room. */
+export function room(act, dur = 3) {
+  if (act === over || !lights.base) return;
+  over = act;
+  const to = OVER[act] || DAY, me = ++turn, C = (k) => [lights[k].color, lights[k].color.clone(), new THREE.Color(to[k])], cs = ["spot", "fill", "cold"].map(C);
+  const s0 = lights.base.spot, f0 = lights.base.fill, a0 = lights.spot.angle, p0 = lights.spot.penumbra, m0 = W.air.thick;
+  const set = (k) => { if (me !== turn) return; for (const [c, a, b] of cs) c.lerpColors(a, b, k); lights.base.spot = s0 + (to.s - s0) * k; lights.base.fill = f0 + (to.f - f0) * k; lights.spot.angle = a0 + (to.angle - a0) * k; lights.spot.penumbra = p0 + (to.soft - p0) * k; W.air.thick = m0 + (to.smoke - m0) * k; };
+  if (dur) tween(dur, set); else set(1);
+}
 let now = null;
 /** Starts the look of whoever leads them. deep(): how much of it is gone already, 0..1. Returns whether there is one. */
 export function start(types, deep = () => 0) {

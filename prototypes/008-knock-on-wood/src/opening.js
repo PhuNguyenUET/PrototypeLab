@@ -6,6 +6,7 @@ import * as M from "./minis.js";
 import * as D from "./data.js";
 import * as People from "./people.js";
 import * as Film from "./film.js";
+import * as Voice from "./voice.js";
 import { lightning } from "./screens.js";
 import * as T from "./table.js";
 import { chest, nail, BOX } from "./box.js";
@@ -19,7 +20,7 @@ let q = 11;
 const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647);
 
 /** The shadow of a hand, for laying over the lid. */
-function handShadow() {
+export function handShadow() {
   const tex = canvasTex(256, 256, (x) => {
     x.filter = "blur(4px)";
     x.strokeStyle = x.fillStyle = "#000";
@@ -328,10 +329,11 @@ export async function play(ctx) {
       frame(t) {
         W.uniforms().black.value = 1;
         const at = [5.2, 6.8, 8.4, 10.8], i = at.findLastIndex((s) => t >= s), cap = document.querySelector(".film__cap");
-        if (cap && i >= 0 && cap.textContent !== D.AFTER[i]) { cap.className = "film__cap"; cap.textContent = D.AFTER[i]; }
+        if (cap && i >= 0 && cap.textContent !== D.AFTER[i]) { cap.className = "film__cap"; cap.textContent = D.AFTER[i]; Voice.say("af" + (i + 1)); }
       } },
   ];
 
+  Voice.need(["af1", "af2", "af3", "af4"]);
   A.scene({ rain: 0.34, music: null });
   const clean = () => {
     W.scene.remove(set);

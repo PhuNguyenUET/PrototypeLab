@@ -298,7 +298,9 @@ export const MOUTH_HEAL = 0.2; // what the others get back when a piece goes int
 export const WARM = { atk: 2, max: 3, chance: [0, 0.25, 0.45, 0.6] };
 export const PARTY_MAX = 3, SHELF_MAX = 3, ROW_SIZE = 3;
 export const BUTTONS = { fight: [6, 10], elite: [14, 20], boss: [24, 30], skip: 4, tear: 16 };
-export const PEDLAR = { stock: { skills: 2, relics: 1 }, keepsake: 45, rare: 70, skill: 22, head: 30, oil: 14, knock: 8, sell: 20 };
+/** Lives. start: burning at first. max: arms of the stand. back: what the fallen stand up with, of their full HP; boss: when they have to face the same one again. */
+export const CANDLES = { start: 2, max: 3, back: 0.5, boss: 1, said: ["All of them had fallen. A candle went out instead. They are standing again.", "One left. After that there is nothing to go out but you."] };
+export const PEDLAR = { stock: { skills: 2, relics: 1 }, candle: 40, keepsake: 45, rare: 70, skill: 22, head: 30, oil: 14, knock: 8, sell: 20 };
 export const REWARD = { rare: 0.18 };
 export const BOOK = { skills: 3 };
 export const LAMP_USES = 3;
@@ -596,7 +598,7 @@ export const CHAIR = {
   win: "It pushes them across to you with one finger.", lose: "It gathers them in. It is very gentle with them.",
 };
 export const MOUTH = {
-  intro: "A slot in the board, the width of a piece. It breathes out when you lean over it.", choose: "Which one?", hold: "Push",
+  intro: "A slot in the board, the width of a piece. It breathes out when you lean over it.", choose: "Which one?",
   offers: { piece: { name: "A piece", note: "For what it was carrying. The others heal" }, head: { name: "A head", note: "The others: all rolls +2" }, nothing: { name: "Nothing", note: "It will still be hungry" } },
   rude: "It closes. You hear it swallow, out of habit.",
   fed: ["It goes in feet first.", "There is a pause. Something under the table swallows.", "The board is warm there for a while."],
@@ -628,24 +630,24 @@ export const PUZZLES = { clock: { answer: [4, 10], reward: { knocks: 1 }, got: "
 // ---------------------------------------------------------------- story
 export const SLIDES = {
   A: [
-    { art: "door", text: "The front door was open. It was just a door." }, { art: "four", text: "Nobody talked about it. One of them held on to my sleeve the whole way." },
-    { art: "dig", text: "We buried it in the wood behind Alder Lane, as deep as we could dig." }, { art: "box", text: "There were still pieces in it. We'd put them all in the bottom, side by side. None of us wanted to be the one to say it." },
-    { art: "field", text: "Wren said, “They'll be cold.” It was the first thing Wren had said all night." }],
+    { id: "a1", art: "door", text: "The front door was open. It was just a door." }, { id: "a2", art: "four", text: "Nobody talked about it. One of them held on to my sleeve the whole way." },
+    { id: "a3", art: "dig", text: "We buried it in the wood behind Alder Lane, as deep as we could dig." }, { id: "a4", art: "box", text: "There were still pieces in it. We'd put them all in the bottom, side by side. None of us wanted to be the one to say it." },
+    { id: "a5", art: "field", text: "Wren said, “They'll be cold.” It was the first thing Wren had said all night." }],
   Achanged: "One of them is all right now. It just took a while to learn which house was home.",
   B: [
-    { art: "door", text: "The front door was open. You didn't look at the table." }, { art: "street", text: "They asked you where the others were. You told them the truth. They asked you again." },
-    { art: "chairs", text: "There were three empty desks until the summer. Then they moved the desks." }, { art: "box", text: "You're doing well. Everybody says so. You keep something in your coat pocket and you don't take it out." }],
+    { id: "b1", art: "door", text: "The front door was open. You didn't look at the table." }, { id: "b2", art: "street", text: "They asked you where the others were. You told them the truth. They asked you again." },
+    { id: "b3", art: "chairs", text: "There were three empty desks until the summer. Then they moved the desks." }, { id: "b4", art: "box", text: "You're doing well. Everybody says so. You keep something in your coat pocket and you don't take it out." }],
   C: [
-    { art: "door", text: "You put them down on the last square, all facing the same way. You said you'd be right back." }, { art: "street", text: "It gets easier not to think about. Then it gets hard to think about. Then there's nothing there." },
-    { art: "house", text: "You have a house of your own now, and a boy who's nearly sixteen." }, { art: "box", text: "He found a game in the attic. He says it's got your name in it." }],
-  D: [{ art: "dark", text: "It's quiet. You're standing on something smooth. You can't quite turn your head." }, { art: "hand", text: "There is a light, a long way up. There is a hand." }],
-  E: [{ text: "You ran. You didn't shout for them. You've told yourself since that you did." }, { text: "They were on every fence by Monday." }, { text: "You put some of them up yourself. You were the only one who knew it was no use." },
-    { text: "The first night, you dreamt that somebody had pulled a chair out for you." }, { text: "The second night, it was at the end of your bed." }, { text: "That was a long time ago. It has been every night." },
-    { text: "They aren't angry. They only want to know whose turn it is." }, { text: "You've tried to forget it. It is very patient about that." }],
+    { id: "c1", art: "door", text: "You put them down on the last square, all facing the same way. You said you'd be right back." }, { id: "c2", art: "street", text: "It gets easier not to think about. Then it gets hard to think about. Then there's nothing there." },
+    { id: "c3", art: "house", text: "You have a house of your own now, and a boy who's nearly sixteen." }, { id: "c4", art: "box", text: "He found a game in the attic. He says it's got your name in it." }],
+  D: [{ id: "d1", art: "dark", text: "It's quiet. You're standing on something smooth. You can't quite turn your head." }, { id: "d2", art: "hand", text: "There is a light, a long way up. There is a hand." }],
+  E: [{ id: "e1", text: "You ran. You didn't shout for them. You've told yourself since that you did." }, { id: "e2", text: "They were on every fence by Monday." }, { id: "e3", text: "You put some of them up yourself. You were the only one who knew it was no use." },
+    { id: "e4", text: "The first night, you dreamt that somebody had pulled a chair out for you." }, { id: "e5", text: "The second night, it was at the end of your bed." }, { id: "e6", text: "That was a long time ago. It has been every night." },
+    { id: "e7", text: "They aren't angry. They only want to know whose turn it is." }, { id: "e8", text: "You've tried to forget it. It is very patient about that." }],
 };
 /** The one that runs: what it sees when it looks back, and what was nailed to the fence. */
 export const RUN = {
-  back: { text: "When you looked back there was a light on. Then there wasn't." },
+  back: { id: "e0", text: "When you looked back there was a light on. Then there wasn't." },
   posters: {
     ines: { names: ["INES, 16"], since: "Last seen Friday, during the storm.", body: "Yellow umbrella. She had said she was going home." },
     tobias: { names: ["TOBIAS, 16"], since: "Last seen Friday, during the storm.", body: "Green jacket, sleeves too long. He would have told somebody." },
@@ -664,12 +666,12 @@ export const FINAL = {
   turn: "The board isn't finished. The last square fits into the back of it, and it turns over by itself.", turned: "There are names on the other side. Yours has been started.", one: "It comes up one. On this side it always comes up one.",
   low: "You get up to go. The chair doesn't move. You look down, and there is no chair.",
 };
-/** The captions of the opening, in the order of its shots. far: heard from another room. */
+/** The captions of the opening, in the order of its shots. far: heard from another room. id: its voice (voice.js). */
 export const OPENING = [
-  { text: "We were sixteen, and there was nothing to do." }, { text: "There's a house at the end of Alder Lane that nobody has ever bought." },
-  { text: "They'd only left one thing. Somebody had nailed it shut. Somebody had taken the nails out again." }, { who: "Ines", text: "There are names inside the lid." }, { who: "Tobias", text: "So we add ours." },
-  { who: "Ines", text: "People don't nail a thing shut for nothing." }, { who: "Tobias", text: "It's a board game." }, { who: "Ines", text: "I'm going home." },
-  { who: "Ines", text: "Who locked the door?", far: true }, { who: "Tobias", text: "One go. Then we'll see her home." }, { who: "Ines", text: "Don't. Tobias, don't—", far: true },
+  { id: "op1", text: "We were sixteen, and there was nothing to do." }, { id: "op2", text: "There's a house at the end of Alder Lane that nobody has ever bought." },
+  { id: "op3", text: "They'd only left one thing. Somebody had nailed it shut. Somebody had taken the nails out again." }, { id: "op4", who: "Ines", text: "There are names inside the lid." }, { id: "op5", who: "Tobias", text: "So we add ours." },
+  { id: "op6", who: "Ines", text: "People don't nail a thing shut for nothing." }, { id: "op7", who: "Tobias", text: "It's a board game." }, { id: "op8", who: "Ines", text: "I'm going home." },
+  { id: "op9", who: "Ines", text: "Who locked the door?", far: true }, { id: "op10", who: "Tobias", text: "One go. Then we'll see her home." }, { id: "op11", who: "Ines", text: "Don't. Tobias, don't—", far: true },
 ];
 export const AFTER = ["Tobias?", "Ines?", "The rain has stopped. So has everything else.", "There are three pieces on the board. There weren't any in the box."];
 export const BELONGINGS = { tobias: "Tobias's jacket. The sleeves have been tied in a knot.", ines: "Her chair is still pulled out, the way she left it.", wren: "Wren's phone. It is ringing. It says it's you." };

@@ -3,29 +3,29 @@
 import * as W from "./world.js";
 import * as A from "./audio.js";
 import * as M from "./minis.js";
-import { flame } from "./stage.js";
-import { candle as waxCandle } from "./things.js";
+import * as Lives from "./lives.js";
 import * as T from "./table.js";
 import { blood, stutter } from "./stage.js";
 import * as Blood from "./blood.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as Telly from "./telly.js";
+import * as Mood from "./mood.js";
 import { sitting, onTheFloor, FROM, flicker, END, pace } from "./girl.js";
 import { mirrorGlass, painting } from "./clues.js";
+import { marks } from "./marks.js";
+import { haunt } from "./haunt.js";
 
 const { THREE, G, mesh, plain, tween } = W;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let P, getRun, sitter = null, print = null, candle = null, seed = 1, key = "", moved = [], breath = 40, breathing = 0, sweep = 0;
+let P, getRun, sitter = null, print = null, seed = 1, key = "", moved = [], breath = 40, breathing = 0, sweep = 0;
 const chance = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
 
 export function init(parlour, run) {
   P = parlour;
   getRun = run;
-  candle = waxCandle(0.0145, flame(0, 0, 0, 0.034, 0.6, true));
-  candle.position.set(-0.585, T.TOP, 0.3);
-  W.scene.add(candle);
+  Lives.init();
   const red = new THREE.MeshBasicMaterial({ color: 0x5a0b08, transparent: true, opacity: 0.8, depthWrite: false });
   print = mesh(new THREE.CircleGeometry(0.014, 20), red, 0, T.TOP + 0.0015, 0.3, false);
   print.rotation.x = -Math.PI / 2;
@@ -39,7 +39,7 @@ export function init(parlour, run) {
     if (p && Math.hypot(p.x, p.z) < 0.66) { print.position.copy(p); print.visible = true; }
   });
   W.onFrame(update);
-  beam = new THREE.SpotLight(0xa9c0ea, 0, 6, 0.62, 0.7, 1.3); beam.position.copy(FROM); beam.target.position.set(0.95, 0, -0.75); W.scene.add(beam, beam.target);
+  beam = new THREE.SpotLight(0xa9c0ea, 0, 6, 0.62, 0.7, 1.3); beam.position.copy(FROM); beam.target.position.set(0.95, 0, -0.75); W.scene.add(beam, beam.target); W.lights.beam = beam;
   // the parlour's own mirror, and a picture that has always hung there
   const box = new THREE.Box3().setFromObject(P.picture2), high = box.max.y - box.min.y, wide = box.max.z - box.min.z;
   glass = mirrorGlass(wide * 0.8, high * 0.82);
@@ -47,22 +47,23 @@ export function init(parlour, run) {
   glass.rotation.y = -Math.PI / 2;
   P.group.add(glass);
   const hung = painting("ophelia", 0.95), fid = painting("dog", 0.62);
-  hung.position.set(-2.53, 1.62, 0.55); hung.rotation.y = Math.PI / 2;
+  hung.position.set(-2.53, 1.62, 1.28); hung.rotation.y = Math.PI / 2;
   fid.position.set(P.picture.position.x - 0.03, 1.55, P.picture.position.z); fid.rotation.y = Math.PI / 2;
   P.picture.visible = false;
-  P.group.add(hung, fid);
+  P.group.add(hung, fid, marks(T.TOP));
 }
 
 // ---------- the storm, and what it shows ----------
+const SEAT = { on: true, moving: 0, yaw: 0, pos: new THREE.Vector3(0, 1.4, 1) }, house = haunt(SEAT, () => SEAT, 3.6);
 let glass = null, storm = 35, flash = -1, n = 0, cold = null, shade = null, making = false, beam = null, chime = 80, held = 0;
-function calm() { if (cold !== null) { W.lights.cold.intensity = cold; cold = null; } flash = -1; if (beam) beam.intensity = 0; P.window.state.flash = 0; shade?.userData.there(0); }
+function calm() { if (cold !== null) { W.lights.cold.intensity = cold; cold = null; } flash = -1; if (beam) beam.intensity = beam.userData.rest || 0; P.window.state.flash = 0; shade?.userData.there(0); }
 /** For checks: lightning, now. */
 export const strike = (k = 1) => { pace.k = k; storm = 0; n = 1; };
 function weather(r, dt) {
   const on = P.group.visible && T.T.root.visible && T.T.view !== "stage" && !document.querySelector(".film");
-  glass?.userData.step(dt, on);
   if (!on) { if (flash >= 0) calm(); return; }
   if (r.stats.squares > 2 && !shade && !making) { making = true; onTheFloor(P).then((m) => { shade = m; P.group.add(m); }).catch(() => {}); }
+  house(dt); // now and then somebody walks about upstairs
   if (flash < 0 && (storm -= dt) <= 0) {
     storm = 38 + Math.random() * 55; flash = 0; n++; cold = W.lights.cold.intensity;
     A.play("thunder", { gain: 0.15 + Math.random() * 0.1, delay: 0.8 + Math.random() * 1.6, low: 900, rate: 0.85 + Math.random() * 0.25 });
@@ -81,7 +82,7 @@ function weather(r, dt) {
   else if (A.clock.on && (chime -= dt) <= 0) {
     chime = 95 + Math.random() * 120;
     if (Math.random() < 0.55) { A.clock.on = false; held = 4 + Math.random() * 3; }
-    else for (let i = 0; i < 4; i++) A.play("bell1", { pos: A.clock.pos, gain: 0.13, rate: 0.42, low: 700, delay: i * 1.7 });
+    else for (let i = 0; i < 4; i++) A.play("toll", { pos: A.clock.pos, gain: 0.2, rate: 0.6, low: 900, delay: i * 1.7 });
   }
 }
 
@@ -153,7 +154,7 @@ export async function look() {
   if (T.T.view === "look") T.T.view = "board";
 }
 
-let left = null, told = "", drip = 20, waver = 30;
+let left = null, told = "", waver = 30;
 const DROPS = [[-0.52, 0.02, 0.026], [0.5, -0.3, 0.034], [-0.24, 0.55, 0.03], [0.3, 0.52, 0.022], [-0.46, -0.44, 0.04], [0.05, -0.55, 0.05]];
 /** Blood on the table, soil across it, a doll in the tall chair, the television that stays on, the red window. */
 function room(r, dt) {
@@ -167,7 +168,7 @@ function room(r, dt) {
     Blood.release(left);
     left.clear();
     if (o) {
-      for (let i = 0; i < o.blood; i++) { const [x, z, q] = DROPS[i]; blood(x, z, q, { parent: left, dur: 0, dark: i % 2 === 1 }); if (i > 1) blood(x + 0.06, z + 0.05, q * 0.4, { parent: left, dur: 0 }); }
+      for (let i = 0; i < Math.min(2, o.blood); i++) { const [x, z, q] = DROPS[i]; blood(x, z, q * 0.7, { parent: left, dur: 0, dark: true }); } // old, and dry
       if (o.soil) for (let i = 0; i < 9; i++) { // small bare prints, from the dark side of the table to the board
         const m = mesh(new THREE.CircleGeometry(0.009, 12), new THREE.MeshStandardMaterial({ color: 0x1c1109, roughness: 1, transparent: true, opacity: 0.85, depthWrite: false }), -0.2 + i * 0.03 + (i % 2 ? 0.022 : 0), 0.0016, -0.66 + i * 0.022, false);
         m.rotation.set(-Math.PI / 2, 0, -0.6); m.scale.set(0.75, 1.5, 1);
@@ -178,29 +179,21 @@ function room(r, dt) {
   }
   if (T.T.view !== "stage") Telly.idle(P, on && !!o.tv, dt);
   if (!on || still() || T.T.view === "stage" || G.auto) return;
-  // it still comes through the ceiling
-  if (o.blood > 1 && (drip -= dt) <= 0) {
-    drip = 26 - o.blood * 3 + Math.random() * 14;
-    const [x, z] = DROPS[Math.floor(Math.random() * o.blood)], d = mesh(new THREE.SphereGeometry(0.0035, 8, 6), plain(0x3d0505, { roughness: 0.2 }), x, 1.3, z, false);
-    left.add(d);
-    tween(0.52, (k) => { d.position.y = 1.3 * (1 - k * k); }, (k) => k).then(() => { d.removeFromParent(); A.play("wooden_01", { gain: 0.2, rate: 2.1, pos: [x, T.TOP, z] }); });
-  }
   if (o.blood + (o.red ? 2 : 0) > 1 && (waver -= dt) <= 0) { waver = 45 + Math.random() * 60 - o.blood * 5; stutter(1 + Math.floor(Math.random() * 3)); }
 }
 
 function update(dt) {
   const r = getRun?.();
+  if (P.group.visible) glass?.userData.step(dt, !document.querySelector(".film"));
   room(r, dt);
+  Mood.room(r && T.T.root.visible && !document.querySelector(".film") ? r.act : -1, r ? 3 : 0);
   const eye = r && R.relic(r, "eye") ? 1 : 0;
   const u = W.uniforms();
   u.eye.value = eye;
   u.thin.value = G.thinView ? 1 : 0;
-  candle.visible = !!r && T.T.root.visible && P.group.visible && T.T.view !== "stage";
+  Lives.update(r, T.T.root.visible && P.group.visible && T.T.view !== "stage");
   if (!r) { print.visible = false; if (flash >= 0) calm(); return; }
   weather(r, dt);
-  // a little less wax the less of you there is; never mentioned
-  const h = 0.018 + 0.075 * Math.max(0, Math.min(1, r.sanity / D.SANITY.start));
-  candle.userData.set(h);
   if (!R.relic(r, "finger")) print.visible = false;
   // your shadow was given away: nothing on your side of the table throws one
   if (R.relic(r, "shadow") && (sweep -= dt) <= 0) {

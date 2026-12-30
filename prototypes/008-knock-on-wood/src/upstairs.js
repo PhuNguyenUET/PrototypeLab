@@ -96,7 +96,7 @@ function study(ctx) {
         return ctx.say(d.notches ? T.notches(pins()) : d.shut, { hold: 3.6 });
       }
       r.drop(t);
-      if (i === 1) { A.play("keys", { gain: 0.3 }); await wait(0.5); A.play("unlock", { gain: 0.35, rate: 1.3 }); await wait(0.3); }
+      if (i === 1) { A.play("keys", { gain: 0.25, rate: 0.7, low: 2400 }); await wait(0.5); A.play("unlock", { gain: 0.35, rate: 1.3 }); await wait(0.3); }
       if (i === 5) await pinsIn();
       await pull(i);
       inside(i, d.what);
@@ -124,8 +124,8 @@ function study(ctx) {
   });
   const settle = () => { studs.forEach((p, k) => (p.visible = ctx.has(FIVE[k]))); };
   let count = pins();
-  r.tick(() => { const n = pins(); if (n !== count) { count = n; settle(); A.play("metal1", { gain: 0.3, rate: 1.5 }); } });
-  async function pinsIn() { for (const p of studs) { A.play("tick4", { gain: 0.35 }); await tween(0.18, (k) => (p.position.z = front - 0.012 * k)); } A.play("bell3", { gain: 0.12, rate: 0.6 }); await wait(0.4); }
+  r.tick(() => { const n = pins(); if (n !== count) { count = n; settle(); A.play("metal2", { gain: 0.25, rate: 0.7, low: 2000 }); } });
+  async function pinsIn() { for (const p of studs) { A.play("tick4", { gain: 0.35 }); await tween(0.18, (k) => (p.position.z = front - 0.012 * k)); } A.play("lock", { gain: 0.3, rate: 0.6 }); await wait(0.4); }
   // on top of it
   r.candle(DX - 0.62, top, dz + 0.05, { h: 0.14, rad: 0.015, dish: true });
   r.candle(DX - 0.5, top, dz - 0.12, { h: 0.07, rad: 0.013, dish: true });

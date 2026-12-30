@@ -8,18 +8,23 @@ let volume = 0.8;
 const EXT = { dice1: "flac", dice2: "flac", dice3: "flac", dice4: "flac", breath: "flac", ghostly: "flac", hinge: "wav", tick1: "wav", tick2: "wav", tick3: "wav", tick4: "wav", heart: "flac", crow: "wav", chalk: "mp3", wind: "mp3" };
 const url = (n) => asset(`audio/${n}.${EXT[n] || "ogg"}`);
 
+/** Sound, as soon as the browser allows any: at once where it does, otherwise with the very first click, tap or key, wherever that lands. */
+export function listen() {
+  start();
+  for (const e of ["pointerdown", "pointerup", "click", "keydown", "touchend"]) addEventListener(e, start, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
+}
+/** A piece that wasn't allowed to begin, or was put to sleep (another tab, headphones pulled out), goes on. */
+const goOn = () => { if (song && !song.off && song.el.paused && !song.el.ended) song.el.play().catch(() => {}); };
 export function start() {
-  if (ctx) { ctx.resume(); return; }
+  if (ctx) { if (ctx.state === "running") goOn(); else ctx.resume().then(goOn).catch(() => {}); return; }
   try {
     ctx = new AudioContext();
   } catch { return; }
   master = ctx.createGain();
   master.gain.value = volume;
   master.connect(ctx.destination);
-  for (const n of ["dice1", "dice2", "dice3", "dice4", "knock1", "knock2", "woodhit1", "woodhit2", "woodhit3", "woodhit4", "wooden_01", "wooden_02", "creak", "tick1", "tick2", "bell1", "switch"]) load(n);
-  // the browser may put the sound to sleep (another tab, headphones pulled out): it is woken with the next click or on coming back
-  for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => { if (ctx.state !== "running") ctx.resume(); }, true);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && ctx.state !== "running") ctx.resume(); });
+  for (const n of ["dice1", "dice2", "dice3", "dice4", "knock1", "knock2", "woodhit1", "woodhit2", "woodhit3", "woodhit4", "wooden_01", "wooden_02", "creak", "tick1", "tick2", "bell1", "toll", "switch"]) load(n);
   // what was asked for before there was any sound
   const t = tune;
   tune = null;
@@ -99,6 +104,13 @@ const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 export const die = () => play(pickOne(["dice1", "dice2", "dice3", "dice4"]), { gain: 0.9, pos: [0.45, 0.8, 0.1] });
 export const hop = (pos) => play(pickOne(["woodhit1", "woodhit2", "woodhit3", "woodhit4"]), { gain: 0.22, rate: 1.1 + Math.random() * 0.2, pos });
 export const clack = (pos, gain = 0.4) => play(pickOne(["wooden_01", "wooden_02", "wooden_03", "woodhit5", "woodhit6"]), { gain, pos, rate: 0.9 + Math.random() * 0.2 });
+
+/** For so many seconds hardly anything can be heard. */
+export function numb(secs) {
+  if (!master) return;
+  const t = ctx.currentTime, g = master.gain;
+  g.cancelScheduledValues(t); g.setValueAtTime(volume, t); g.linearRampToValueAtTime(volume * 0.03, t + 0.25); g.setValueAtTime(volume * 0.03, t + secs - 0.3); g.linearRampToValueAtTime(volume, t + secs + 0.5);
+}
 
 /** A run of knocks, composed from two samples with a human unevenness. */
 export function knocks(count, { pos = [-2.5, 1, -0.4], muffled = false, gap = 0.5, delay = 0, gain = 0.5 } = {}) {
@@ -185,7 +197,7 @@ const PIECES = {
   walk: ["m_walk", 0.34], loss: ["m_loss", 0.44], end: ["m_end", 0.51],
 };
 let song = null, tune = null, musicVolume = 0.8;
-export function setMusic(v) { musicVolume = v; if (ctx && song) glide(song.g, PIECES[tune][1] * v, 0.2); }
+export function setMusic(v) { musicVolume = v; if (ctx && song) glide(song.g, PIECES[tune][1] * v * under, 0.2); }
 /** Changes the piece; the old one goes under while the new one comes up. null: nothing is played. */
 export function music(name, { out = 1.8, up = 2.4 } = {}) {
   if (name === tune) return;
@@ -207,10 +219,36 @@ export function music(name, { out = 1.8, up = 2.4 } = {}) {
     el.addEventListener("ended", () => { left.set(file, 0); if (!me.off) me.again = setTimeout(() => { if (!me.off) el.play().catch(() => {}); }, 3500); });
     song = me;
     el.play().catch(() => {});
-    glide(g, gain * musicVolume, up);
+    glide(g, gain * musicVolume * under, up);
   });
 }
-const left = new Map();
+const left = new Map([["m_title", 10.4]]); // it takes that long to be heard at all
+
+// ---------- voices ----------
+let voiceVolume = 1, under = 1, saying = 0;
+export function setVoice(v) { voiceVolume = v; }
+const voiceFile = (id) => { const k = "voice/" + id; if (!buffers.has(k)) buffers.set(k, fetch(asset(`voice/${id}.ogg`)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).catch(() => null)); return buffers.get(k); };
+export const fetchVoice = (id) => { if (ctx) voiceFile(id); };
+/** The music steps back while somebody speaks, and comes forward again when they have done. */
+const makeRoom = (k) => { under = k; if (ctx && song) glide(song.g, PIECES[tune][1] * musicVolume * under, k < 1 ? 0.35 : 1.6); };
+/** far: it comes from another room. Resolves, once it has begun, to what stops it. */
+export async function speak(id, { far = false, pos } = {}) {
+  if (!ctx || G.auto || !voiceVolume) return null;
+  const gen = G.gen, asked = ctx.currentTime, b = await voiceFile(id);
+  if (!b || gen !== G.gen || ctx.currentTime > asked + 1) return null;
+  const s = ctx.createBufferSource(), g = ctx.createGain(), me = ++saying;
+  let node = s;
+  s.buffer = b;
+  if (far) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1500; f.Q.value = 0.4; node.connect(f); node = f; }
+  g.gain.value = voiceVolume * (far ? 1.9 : 1);
+  node.connect(g); node = g;
+  if (pos) { const p = panner(pos); node.connect(p); node = p; }
+  node.connect(master);
+  makeRoom(0.5);
+  s.onended = () => { g.disconnect(); if (me === saying) makeRoom(1); };
+  s.start();
+  return () => { const t = ctx.currentTime; g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.12); try { s.stop(t + 0.14); } catch { /* it was over */ } };
+}
 
 /** What is heard here: {rain 0..1 (default: a little), dull (it is heard through walls), music (a name of PIECES, or null; left out: as it was)}. */
 export function scene({ rain: r = 0.12, dull = false, music: m } = {}, opts) {

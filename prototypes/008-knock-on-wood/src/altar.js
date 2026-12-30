@@ -212,21 +212,21 @@ export const altar = {
     knife.rotation.z = Math.PI; knife.position.y = 0.62; // the point down
     hang.add(knife); const over = V(-0.18, TOP + HIGH + 0.64, SLAB.z + 0.02); hang.position.copy(over); w.add(hang);
     hang.visible = false; await wait(0.3); hang.visible = true;
-    A.play("metal1", { gain: 0.25, rate: 0.6 });
+    A.play("metal2", { gain: 0.25, rate: 0.5, low: 1800 });
     await tween(0.9, (k) => { hang.position.y = over.y + 0.5 * (1 - k); });
     U.line("They are all looking at you. They are waiting for you to do it.", { cls: "verse", hold: 3.6 });
     A.play("heart", { gain: 0.5, dur: 9 });
     const depth = 0.4;
-    if (!G.auto) await St.holdDown("Hold", (k, on) => {
+    if (!G.auto) await St.tap("The knife", (k, on) => {
       hang.position.y = over.y - depth * k ** 1.5 + (on ? 0.004 * Math.sin(G.time * 47) : 0);
       hang.position.x = over.x + (on ? 0.003 * Math.sin(G.time * 39) : 0);
       s.want = 1 + 0.5 * k; A1.position.y = p1.y - 0.0002 * k;
       if (on) W.rig.fov = 50 - 8 * k;
-    }, { speed: 0.3, back: null });
+    }, { secs: 1.7, back: null });
     // it is done in the dark
     const black = W.uniforms().black;
     black.value = 1; s.want = 1;
-    A.play("wet2", { gain: 0.75, rate: 0.5 }); A.play("break2", { gain: 0.55, rate: 0.5, delay: 0.1 }); A.play("woodhit7", { gain: 0.7, rate: 0.4, low: 700 });
+    A.play("break2", { gain: 0.4, rate: 0.5, low: 1500 }); A.play("woodhit7", { gain: 0.7, rate: 0.4, low: 700 });
     hang.position.y = over.y - depth - 0.06; hang.rotation.z = 0.06;
     blood(0.16 / K * -1, (SLAB.z + 0.1) / K, 0.42 / K, { y: (TOP + HIGH + 0.02) / K, dur: 0 });
     await wait(1.7);
@@ -238,9 +238,9 @@ export const altar = {
     s.red = 0.0; s.crowd.forEach((c) => { c.rotation.x = 0.13; });
     await tween(1.3, (k) => { black.value = 1 - k; });
     // down every step
-    A.play("water", { gain: 0.3, rate: 0.55, low: 900, dur: 6 }); A.play("wet3", { gain: 0.3, rate: 0.5, delay: 0.4 });
+    A.play("water", { gain: 0.3, rate: 0.55, low: 900, dur: 6 });
     const col = W.lights.stage.color.clone(), fire = W.lights.fill.color.clone(), deep = new THREE.Color(0xff2a10);
-    tween(5, (k) => { s.red = 0.85 * k; W.lights.stage.color.lerpColors(col, deep, k * 0.42); W.lights.fill.color.lerpColors(fire, deep, k * 0.42); });
+    tween(5, (k) => { s.red = 0.3 * k; W.lights.stage.color.lerpColors(col, deep, k * 0.14); W.lights.fill.color.lerpColors(fire, deep, k * 0.14); });
     for (let i = 0; i < 5; i++) drum(0.35 + i * 0.08, i * 1.0);
     await tween(4.8, (k) => s.run.userData.to(k), (k) => k);
     s.pool.visible = true;
@@ -249,15 +249,14 @@ export const altar = {
     const x0 = B1.rotation.x;
     W.camTo(down(1.95, 1.2, 1.9), down(-0.05, 0.9, BOWL.z + 0.3), 2.2, 44);
     await tween(0.9, (k) => { B1.rotation.x = x0 - 0.42 * k; B1.position.z = (BOWL.z + 0.62 + 0.1 * k) / K; });
-    A.play("wet1", { gain: 0.35, rate: 0.6 }); A.play("wet3", { gain: 0.3, rate: 0.7, delay: 0.8 });
-    await tween(2.2, (k) => { s.pool.position.y = 0.43 - 0.12 * k; B1.userData.glow(0xff2010, 0.3 * k); });
+    await tween(2.2, (k) => { s.pool.position.y = 0.43 - 0.12 * k; B1.userData.glow(0xff9040, 0.3 * k); });
     s.pool.visible = false;
     A.play("break1", { gain: 0.35, rate: 0.5 }); drum(1); A.play("gong", { gain: 0.4, rate: 0.42, dur: 6 });
     await tween(1.2, (k) => { B1.rotation.x = x0 - 0.42 * (1 - k); B1.scale.setScalar(1 + 0.14 * Math.sin((k * Math.PI) / 2)); });
     St.shake(1.4, 0.8);
     await this.tell(ev, b);
     s.crowd.forEach((c) => { c.rotation.x = 0; });
-    tween(2, (k) => { s.red = 0.85 * (1 - k); W.lights.stage.color.lerpColors(deep, col, 0.58 + 0.42 * k); W.lights.fill.color.lerpColors(deep, fire, 0.58 + 0.42 * k); B1.userData.glow(0xff2010, 0.3 * (1 - k)); });
+    tween(2, (k) => { s.red = 0.3 * (1 - k); W.lights.stage.color.lerpColors(deep, col, 0.86 + 0.14 * k); W.lights.fill.color.lerpColors(deep, fire, 0.86 + 0.14 * k); B1.userData.glow(0xff9040, 0.3 * (1 - k)); });
     s.men.delete(a); A1.removeFromParent(); hang.removeFromParent();
     await wait(1.4);
     void seat;
@@ -275,22 +274,22 @@ export const altar = {
     W.camTo(down(2.15, 1.7, 2.75), down(-0.1, 0.62, BOWL.z + 0.1), 2.4, 46);
     await this.hop(g, at(0, 0, BOWL.z + 0.66), { n: 4, turn: Math.PI });
     await wait(0.4);
-    A.play("wet3", { gain: 0.45, rate: 0.7 });
+    A.play("wooden_03", { gain: 0.3, rate: 0.6 });
     tremble(g, 1.2, 1);
     await tween(0.6, (k) => { g.rotation.x = -0.2 * k; });
-    (async () => { for (let i = 0; i < 11; i++) { const d = Blood.drop(s.g, at(0.1, 0.98, BOWL.z + 0.16)); d.scale.setScalar(0.45); const y = d.position.y; A.play("wet1", { gain: 0.12, rate: 1.4, delay: 0.3 }); tween(0.34, (k) => { d.position.y = y - ((0.6 * k * k) / K); }, (k) => k).then(() => d.removeFromParent()); await wait(0.31); } })();
+    (async () => { for (let i = 0; i < 4; i++) { const d = Blood.drop(s.g, at(0.1, 0.98, BOWL.z + 0.16)); d.scale.setScalar(0.45); const y = d.position.y; tween(0.34, (k) => { d.position.y = y - ((0.6 * k * k) / K); }, (k) => k).then(() => d.removeFromParent()); await wait(0.31); } })();
     s.pool.visible = true;
     await tween(3.4, (k) => { s.pool.position.y = 0.31 + 0.13 * k; });
     // over the lip, and all the way round
     for (let i = 0; i < 4; i++) drum(0.4, i * 1.05);
     A.play("water", { gain: 0.22, rate: 0.6, low: 800, dur: 4.4 });
-    tween(4, (k) => { s.red = 0.6 * k; });
+    tween(4, (k) => { s.red = 0.25 * k; });
     await tween(4.2, (k) => s.round.userData.to(k), (k) => k);
     A.play("ghostly", { gain: 0.3, rate: 0.62, dur: 4 }); A.play("breath", { gain: 0.4, rate: 0.6, dur: 3 });
     for (const c of s.crowd) { const y = c.rotation.y, side = c.position.x > 0 ? -1 : 1; tween(1.6, (k) => { c.rotation.y = y - side * 0.5 * k; }); }
     await tween(0.8, (k) => { g.rotation.x = -0.2 * (1 - k); });
     await wait(1.6);
-    tween(1.6, (k) => { s.red = 0.6 * (1 - k); });
+    tween(1.6, (k) => { s.red = 0.25 * (1 - k); });
     W.camTo(VIEW.pos, VIEW.look, 1.6, VIEW.fov);
     await wait(1.0);
   },

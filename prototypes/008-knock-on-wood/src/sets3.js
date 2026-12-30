@@ -64,7 +64,7 @@ export const LATER = {
     place: { pose: { at: [0, 0.12, -0.1], r: 0.08, h: 0.13 }, all: { at: [0, 0.03, 0.05], r: 0.09, h: 0.05 }, develop: { at: [0.24, 0.02, 0.02], r: 0.06, h: 0.05 } },
     async shoot(shot) {
       const s = S();
-      for (let i = 0; i < 6; i++) A.play("tick3", { gain: 0.2, rate: 1.5 + i * 0.05, delay: i * 0.09 });
+      for (let i = 0; i < 6; i++) A.play("tick3", { gain: 0.2, rate: 0.75, delay: i * 0.09 });
       await wait(0.9);
       const map = snap(...shot);
       A.play("switch", { gain: 0.6, rate: 0.7 }); A.play("noise_01", { gain: 0.16, rate: 2, dur: 0.3 });

@@ -11,6 +11,8 @@ import * as Opening from "./opening.js";
 import * as T from "./table.js";
 import * as C from "./choices.js";
 import * as Night from "./night.js";
+import { FROM } from "./girl.js";
+import { haunt } from "./haunt.js";
 
 const { THREE, G, mesh, plain, box, surface, model, canvasTex, tween, wait } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -34,6 +36,9 @@ export function init(parlour) {
   held.add(flame, halo);
   held.userData.flame = flame;
   W.scene.add(held);
+  // the house is awake while you walk through the parlour too
+  const around = haunt(walk, () => (walk.on && !walk.space ? { id: "parlour" } : null));
+  W.onFrame((dt) => { if (walk.on && !walk.space) around(dt); });
 
   dom = U.el("div", "walk");
   dom.hidden = true;
@@ -84,6 +89,7 @@ function carry(cam) {
   held.position.copy(cam.position).add(V(0.23 + swing, -0.29 + Math.abs(swing) * 0.5, -0.47).applyQuaternion(q));
   held.quaternion.copy(q);
   const light = walk.space ? W.lights.stage : W.lights.lantern;
+  light.userData.air = 0.3; // so near your eyes, its smoke would be all you see
   light.position.copy(cam.position).add((walk.space ? V(0.19 + swing, -0.13, -0.36) : V(0.12, -0.08, -0.3)).applyQuaternion(q));
 }
 function blocked(x, z) {
@@ -204,6 +210,7 @@ export function discard() {
   held.visible = false;
   W.lights.lanternLevel = 0;
   W.lights.hemi.intensity = 0.35;
+  moon(false);
   W.lights.cold.intensity = 2.2;
   W.lights.cold.position.set(2.25, 1.75, -0.2);
   if (outer) W.scene.remove(outer.group);
@@ -248,10 +255,20 @@ function lampOn(on) {
   W.lights.level = on ? 1 : 0;
   T.lampOn(on);
 }
+/** The moon through the parlour's window, while nothing burns on the table. */
+function moon(on) {
+  const b = W.lights.beam;
+  if (!b) return;
+  if (on) { b.position.set(4.5, 3.1, -0.75); b.target.position.set(0.7, 0, 0.05); b.angle = 0.26; b.distance = 9; b.userData.air = 0.5; b.userData.rest = 42; }
+  else { b.position.copy(FROM); b.target.position.set(0.95, 0, -0.75); b.angle = 0.62; b.distance = 6; b.userData.rest = 0; }
+  b.target.updateMatrixWorld();
+  b.intensity = b.userData.rest;
+}
 /** A little light to walk by, and the lantern once you have it. */
 function onFoot(lantern, level = 4.6) {
   lampOn(false);
-  W.lights.hemi.intensity = lantern ? 1.7 : 1.6;
+  W.lights.hemi.intensity = lantern ? 1.2 : 1.2;
+  moon(true);
   W.lights.cold.intensity = 2.6;
   W.lights.cold.position.set(outer.end + 0.9, 2.1, -0.2);
   held.visible = lantern;
@@ -267,6 +284,7 @@ async function sitDown() {
   held.visible = false;
   W.lights.lanternLevel = 0;
   W.lights.hemi.intensity = 0.35;
+  moon(false);
   W.rig.fov = 62;
   W.rig.pos.copy(from);
   W.rig.look.copy(look);
@@ -549,7 +567,7 @@ const PUZZLES = [
         });
         if (!ok) return;
         solved = true;
-        A.play("keys", { gain: 0.25, pos: at.toArray() });
+        A.play("lock", { gain: 0.25, rate: 0.8, pos: at.toArray() });
         await U.line(H.coin);
         await done(things);
       } }),
@@ -573,6 +591,7 @@ async function atTheTable(run, commit) {
   lampOn(true);
   W.lights.lanternLevel = 0;
   W.lights.hemi.intensity = 0.35;
+  moon(false);
   T.syncBoard();
   T.syncSide();
   T.frameBoard(0);

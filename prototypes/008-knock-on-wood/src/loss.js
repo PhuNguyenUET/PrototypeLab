@@ -131,7 +131,7 @@ function halves(parent, name, head, at, turn, pooled = true) {
     w.position.copy(at).add(V(Math.cos(turn) * s * 0.032, 0.016, -Math.sin(turn) * s * 0.032));
     w.rotation.set(0, turn, -s * 1.46);
   }
-  if (pooled) Blood.pool(parent, at.x, at.y, at.z, 0.028, { dur: 0 });
+  if (pooled) Blood.pool(parent, at.x, at.y, at.z, 0.015, { dur: 0 });
 }
 
 /** n: which loss this is (from 1). done: the run that just ended. */
@@ -171,7 +171,7 @@ export async function play(done, n) {
   }
   const wet = new THREE.MeshPhysicalMaterial({ color: 0x2c0303, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.04 });
   const run = mesh(runGeo, wet, 0, Y + 0.0012, 0, false);
-  run.scale.y = 0.22;
+  run.scale.set(0.7, 0.18, 1);
   const tip = mesh(new THREE.SphereGeometry(0.0062, 16, 10), wet, 0, Y + 0.0012, 0, false);
   tip.scale.y = 0.3;
   set.add(run, tip);
@@ -277,9 +277,9 @@ export async function play(done, n) {
     { id: "last", dur: 6.5, shake: 0.5,
       enter() { lamp(1); glow(V(0.05, Y + 0.3, 0.1), 0.12); },
       cam: () => ({ pos: V(0.12, Y + 0.5, 0.66), to: V(0.1, Y + 0.14, 0.34), look: V(0, Y + 0.01, 0.07), lookTo: V(0.02, Y + 0.0, 0.14), fov: 40, fovTo: 36 }),
-      cues: [[1.6, sound("wet1", { gain: 0.5, rate: 0.7 })], [2.9, sound("wet1", { gain: 0.3, rate: 1.3 })], [4.1, sound("wet1", { gain: 0.4, rate: 1.1 })], [5.3, sound("wet1", { gain: 0.3, rate: 1.4 })]],
+      cues: [[1.6, sound("wooden_03", { gain: 0.3, rate: 0.6 })]],
       frame(t) {
-        const k = span(t, 1.2, 6);
+        const k = 0.5 * span(t, 1.2, 6);
         runGeo.setDrawRange(0, Math.floor((runGeo.index.count * k) / 60) * 60);
         tip.visible = k > 0.02;
         tip.position.copy(groove.getPointAt(Math.min(1, Math.floor(k * 90) / 90))).setY(Y + 0.0012);
@@ -299,7 +299,7 @@ export async function play(done, n) {
     { id: "wood", dur: 9, shake: 0.6,
       enter() { one.visible = true; hands.forEach((h) => (h.visible = true)); fallen.visible = run.visible = tip.visible = false; lamp(0.6); glow(V(0.4, 1.35, -0.4), 0.3, 0xd8a070); },
       cam: () => ({ pos: V(0.08, 1.2, 0.56), to: V(0.06, 1.19, 0.5), look: V(0, 0.9, -0.2), fov: 44 }),
-      cues: [[1.9, sound("woodhit1", { gain: 0.4, rate: 0.8 })], [3.6, sound("metal1", { gain: 0.12, rate: 1.8 })], [4.4, sound("breath", { gain: 0.35 })], [6.6, sound("breath", { gain: 0.4 })]],
+      cues: [[1.9, sound("woodhit1", { gain: 0.4, rate: 0.8 })], [3.6, sound("metal2", { gain: 0.12, rate: 0.7, low: 2000 })], [4.4, sound("breath", { gain: 0.35 })], [6.6, sound("breath", { gain: 0.4 })]],
       aim(t) {
         if (t < 5) return;
         // then it looks at you, as at something to be measured

@@ -326,6 +326,7 @@ function pendingStep(run, policy) {
     case "pedlar": {
       if (!p.shut) {
         if (cruel && run.shelf.length) R.pedlarSell(run, run.shelf[run.shelf.length - 1]);
+        if (R.candles(run) < 2) R.pedlarBuy(run, "candle");
         if (R.carried(run) < R.relicRoom(run)) R.pedlarBuy(run, "keepsake", 0);
         const i = p.skills.findIndex(Boolean);
         if (i >= 0 && policy !== "noskills") { const who = learner(run, p.skills[i]); if (who && !R.learnFull(who)) R.pedlarBuy(run, "skill", i, who.id); }

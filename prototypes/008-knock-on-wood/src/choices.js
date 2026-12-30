@@ -4,6 +4,7 @@ import * as W from "./world.js";
 import * as M from "./minis.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
+import * as Voice from "./voice.js";
 import * as T from "./table.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
@@ -37,7 +38,7 @@ export async function announce(events, { won = false } = {}) {
   for (const e of events) {
     const who = nameOf(e.who);
     switch (e.t) {
-      case "say": await U.line(e.text); break;
+      case "say": Voice.say(e.voice); await U.line(e.text, e.voice ? { hold: Math.max(4, Voice.secs(e.voice) + 0.6) } : undefined); if (e.voice) Voice.hush(); break;
       case "verse": U.line(e.text, { cls: "verse", hold: 4 }); break;
       case "move": await T.hop(e.from, e.to); break;
       case "heal": if (e.n > 0) toast(`${who} +${e.n}`, "heart"); break;
@@ -80,7 +81,7 @@ export async function heirloom(h, level) {
   const gen = G.gen, veil = U.el("div", "veil heirloom"), paper = U.el("div", "paper heirloom__card");
   paper.append(Relics.ico(heirloomName(h.id), h.icon, "heirloom__icon"), U.el("h3", "", h.name), U.rule(h.effect[level - 1]), U.el("p", "dim", h.text));
   veil.append(U.el("h2", "", level > 1 ? "It has got better at it." : "This one stays with you."), paper);
-  A.play("musicbox", { gain: 0.12, rate: 0.8, dur: 4 });
+  A.play("toll", { gain: 0.16 });
   await new Promise((resolve) => {
     const b = U.button("Keep it", () => { if (gen === G.gen) { veil.remove(); resolve(); } });
     b.dataset.back = "1";
@@ -296,10 +297,10 @@ async function saw() {
     if (!pid) return R.sawLeave(r);
     await set.lay(pid);
     const bare = r.pieces[pid].head === "bare";
-    // the rope is in your hand: nothing falls unless you have drawn it all the way
+    // the rope is there: nothing falls until you take it
     if (!bare) {
       set.close();
-      if (!(await St.holdDown(D.SAW_TEXT.rope, (k, down) => set.haul(k, down, pid), { speed: 0.36 }))) { await set.unhaul(); await set.unlay(pid); return []; }
+      if (!(await St.tap(D.SAW_TEXT.rope, (k, down) => set.haul(k, down, pid), { secs: 1.9 }))) { await set.unhaul(); await set.unlay(pid); return []; }
     }
     events = R.sawCut(r, pid);
     commit();
@@ -345,12 +346,7 @@ async function mouth() {
     A.play("break2", { gain: 0.35 });
   }
   await set.over(g);
-  if (!(await St.holdDown(D.MOUTH.hold, (k, down) => set.push(g, k, down)))) {
-    set.back();
-    g.rotation.set(0, 0, 0);
-    if (kind === "head") { g.removeFromParent(); if (m.g.userData.head) m.g.userData.head.visible = true; } else await St.goHome(pid);
-    return [];
-  }
+  await W.tween(0.5, (k) => set.push(g, k)); // in it goes
   const events = R.mouthGive(r, kind, pid);
   commit();
   await set.swallow(g);
@@ -379,6 +375,7 @@ async function pedlar(p) {
     p.keepsakes.forEach((id, i) => { if (id) { const k = D.KEEPSAKES[id]; good("keepsake" + i, { icon: k.icon, pic: id, name: k.name, text: k.effect }, "keepsake", i); } });
     if (p.head) good("head", headCard(p.head), "head");
     if (p.oil) good("oil", { icon: "drop", name: "Oil", text: "All pieces heal 10" }, "oil");
+    if (p.candle) good("candle", { icon: "candle", name: "A Candle", text: "One more time you may lose" }, "candle");
     if (p.knock) good("knock", { icon: "knock", name: "A Knock", text: "One more free knock" }, "knock");
   }
   const foot = [{ id: LEAVE, label: D.UI.leave, back: true }];

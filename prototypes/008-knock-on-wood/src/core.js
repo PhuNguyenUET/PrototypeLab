@@ -234,6 +234,15 @@ export function refill(run, events) {
     events?.push({ t: "join", who: id, where: "party" });
   }
 }
+/** How many times you may still lose, this one included. */
+export const candles = (run) => run.candles ?? D.CANDLES.start;
+export function addCandle(run, events, max = D.CANDLES.max) {
+  if (candles(run) >= max) return false;
+  run.candles = candles(run) + 1;
+  run.wicks = Math.max(run.wicks || 0, run.candles);
+  events?.push({ t: "candle", n: run.candles });
+  return true;
+}
 export function lose(run, events, by) {
   if (run.over) return;
   run.over = { won: false, act: run.act, by: by || [], line: pick(run, D.DEATHS) };

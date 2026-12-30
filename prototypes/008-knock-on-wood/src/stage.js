@@ -77,7 +77,7 @@ export function burst(at, { n = 14, color = 0x3a2a1c, size = 0.005, spread = 0.1
 }
 /** Blood on something flat. It runs out over dur; dark: it has been there a while. */
 export function blood(x, z, r = 0.05, { y = 0.0012, dur = 0.8, parent = S?.g, dark: old = false } = {}) {
-  return Blood.pool(parent, x, y, z, r, { dur, old });
+  return Blood.pool(parent, x, y, z, r * 0.6, { dur, old }); // there is never much of it
 }
 /** Drops falling from a point, n of them, each leaving a spot. */
 export async function drip(at, n = 4, gap = 0.35, floor = 0) {
@@ -255,27 +255,24 @@ export function ask({ spots = [], pieces, text, foot = [] }) {
 }
 /** One of your pieces, or null. */
 export const who = (text, judge = () => ({}), back = D.UI.back) => ask({ pieces: judge, text, foot: [{ id: null, label: back, back: true }] });
-/** Hold to do it. at(0..1) follows. Resolves false if let go for good. */
-export function holdDown(label, at, { back = D.UI.back, speed = 0.5 } = {}) {
+/** One tap, and it is done: at(0..1, true) is called while it happens, for secs. back: null, and there is no way back. Resolves to false when they go back. */
+export function tap(label, at, { back = D.UI.back, secs = 1.8 } = {}) {
   return new Promise((resolve) => {
-    const box = U.el("section", "spread spread--low stagebar"), bar = U.el("span", "push__bar"), b = U.button(label, () => {}, "tagbtn push");
-    const gen = G.gen;
-    b.append(bar);
+    const box = U.el("section", "spread spread--low stagebar"), gen = G.gen;
+    const b = U.button(label, () => {
+      box.remove();
+      let k = 0;
+      const off = W.onFrame((dt) => {
+        if (gen !== G.gen) return off();
+        k = Math.min(1, k + Math.min(dt, 0.1) / secs);
+        at(k, true);
+        if (k >= 1) { off(); resolve(true); }
+      });
+    }, "tagbtn push");
     box.append(b);
-    // back: null, and there is no way back
     if (back) { const no = U.button(back, () => { box.remove(); resolve(false); }); no.dataset.back = "1"; box.append(no); }
     U.layers.screen.textContent = "";
     U.layers.screen.append(box);
-    let down = false, k = 0;
-    const set = (v) => (e) => { if (e.type.startsWith("key") && e.key !== " " && e.key !== "Enter") return; e.preventDefault(); e.stopPropagation(); down = v; };
-    for (const [ev, v] of [["pointerdown", true], ["pointerup", false], ["pointerleave", false], ["keydown", true], ["keyup", false]]) b.addEventListener(ev, set(v));
-    const off = W.onFrame((dt) => {
-      if (!b.isConnected || gen !== G.gen) return off();
-      k = Math.max(0, k + Math.min(dt, 0.1) * (down ? speed : -0.9));
-      bar.style.width = Math.min(100, k * 100) + "%";
-      at(Math.min(1, k), down);
-      if (k >= 1) { off(); box.remove(); resolve(true); }
-    });
     b.focus({ preventScroll: true });
   });
 }

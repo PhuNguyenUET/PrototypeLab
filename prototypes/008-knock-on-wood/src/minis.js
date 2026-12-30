@@ -1,4 +1,5 @@
 // Figures, heads and boards: loading, wood and paint, turned bases, splitting in two.
+import { loadTexture } from "./world.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { PATHS } from "./paths.js";
@@ -111,8 +112,8 @@ export function material({ wood = 1, kind = "oak", tint = 0xffffff, rough = 0.62
       vec3 wd = mix(uA, uB, g) * (.5 + 1.35 * lum);
       vec3 col = mix(paint, wd, uWood) * uTint;
       float ao = clamp(vPaint.a, 0., 1.); col *= mix(.10, 1.2, pow(ao, 1.6));
-      if (uCut != 0. && !gl_FrontFacing) col = vec3(.20, .012, .010) * (.6 + .6 * n3(vObj * 40.));
-      if (uCut != 0. && abs(split) < .012) col = mix(vec3(.26, .02, .014), col, .25);
+      if (uCut != 0. && !gl_FrontFacing) col = vec3(.062, .021, .014) * (.6 + .6 * n3(vObj * 40.));
+      if (uCut != 0. && abs(split) < .012) col = mix(vec3(.085, .024, .015), col, .25);
       // going to dust: cracks climb from the foot, the colour goes, then it is eaten from the top down
       float ember = 0.;
       if (uDust > 0.) {
@@ -289,10 +290,10 @@ export function split(fig) {
 }
 
 // ---------- boards ----------
-const texLoader = new THREE.TextureLoader(), boardMats = {};
+const boardMats = {};
 export function boardMaterial(key) {
   if (!boardMats[key]) {
-    const t = (e, srgb) => { const x = texLoader.load(`${ROOT}boards/${key}_${e}.webp`); if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 16; return x; };
+    const t = (e, srgb) => { const x = loadTexture(`${ROOT}boards/${key}_${e}.webp`); if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 16; return x; };
     const arm = t("arm");
     boardMats[key] = new THREE.MeshStandardMaterial({ map: t("diff", true), normalMap: t("nor"), roughnessMap: arm, metalnessMap: arm, metalness: 1, normalScale: new THREE.Vector2(1.15, 1.15) });
   }

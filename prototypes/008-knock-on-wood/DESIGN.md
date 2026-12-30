@@ -30,7 +30,9 @@ buttons of burnt wood; a scene for losing.
 5. **Plain things, slightly off.** Most enemies are ordinary statues: a hare, an owl, a dog. The bad shapes are
    kept for elites and bosses.
 6. **Nothing jumps.** The room changes only while the player isn't looking. Blood and body parts look real, but a cut is never
-   shown: the view goes black, or looks elsewhere, and comes back to what it left.
+   shown: the view goes black, or looks elsewhere, and comes back to what it left. Blood is rare and dark, a full stop and not the subject.
+7. **The air does the work.** Fear comes from light that doesn't reach the corners, from smoke, from the moon on a floor, and from
+   what is heard and never seen. If a scene needs gore to be frightening, the scene is wrong.
 
 ## What it takes from others
 
@@ -110,7 +112,7 @@ happens is played out by the figures (`stage.js`, `sets.js`, `sets2.js`). One li
 |---|---|---|---|
 | Camp | A fire with old statues round it | Rest, sharpen, or warm one: stronger each time, and each time more likely that they keep it | |
 | Blade | A guillotine, a basket, a clean cloth | Lay one down and haul the blade up yourself. It loses its head and every skill it knew. Then three strange heads turn to look at you: choose the one it goes on with | Blood on the cloth; its own head |
-| Mouth | Lips and teeth in the wood of the table | Hold to push a piece or a head in | Blood |
+| Mouth | The boards of the table, split open along the grain, with splinters for teeth | Choose a piece or a head; it is gone in a second | |
 | Circle | Chalk, five candles, a goat's skull | Give one piece to another (it takes its skill and part of its strength), or its blood | The window turns red |
 | Tray | A doctor, a white cloth, instruments | A part of you for a relic, or cut one of them | Blood; your view, your hand, your voice |
 | Grave | A mound and a spade between small stones | Dig deeper for more, until something takes the spade; or bury one and wait | Bare prints across the table |
@@ -295,7 +297,7 @@ guard. The extra die is a real one on the table. The balance counts on them: wit
 
 ## Giving things up
 
-**The Mouth.** A piece goes in (hold to push): its own relic, and the others heal `MOUTH_HEAL`. A head goes in: the others get +2 on all
+**The Mouth.** A piece goes in: its own relic, and the others heal `MOUTH_HEAL`. A head goes in: the others get +2 on all
 rolls, that piece is bare. **Yourself:** the tray offers a part of you for a relic.
 
 | Relic | How it is felt |
@@ -309,7 +311,7 @@ rolls, that piece is bare. **Yourself:** the tray offers a part of you for a rel
 
 ## Sanity
 
-A hidden number that changes nothing in play and is never mentioned. Candle wax on the table edge is a little lower. Below
+A hidden number that changes nothing in play and is never mentioned. The wax on the candlestand is a little lower. Below
 `SANITY.lowEnding` at the last square, or with the Name given away and below 55, ending D is the only one.
 
 ### How they look
@@ -327,6 +329,16 @@ shapes, and photographs them for every card, tag and list where a flat icon stoo
 **Blood** (`src/blood.js`): one liquid for the whole game. A height field, not a flat stain: a raised rounded edge, nearly black where it is deep, red and see-through where it is
 thin, a sharp wet highlight that dulls as it dries. Small drops lie apart from the pool and point away from the blow. It spreads slowly, finds the carved
 grooves of a board and runs over the table's edge.
+
+## Candles: more than one life
+
+A brass stand with three arms on your left (`src/lives.js`, `CANDLES`). Every candle that burns is a life; two burn at the start, three at most.
+When all your pieces have fallen, the room goes dark, one candle goes out, and they are standing again.
+
+- After an ordinary fight they stand up with half their HP. The square is passed, with nothing won.
+- After a boss they stand up whole, and so does the boss.
+- Beating a boss relights one, up to two. The Pedlar sells one (40 Buttons), and only this way are there three.
+- When the last one goes out the game is lost, and the loss scene comes.
 
 ## Losing, and what is kept
 
@@ -410,7 +422,7 @@ die), and the line under the first shot of the table: there are three pieces on 
 the endings each say one more thing, and none says all of it.
 
 **Somebody sits in the tall chair.** Never seen, only her shadow: on the floor when lightning comes from the window, in the chair behind the menu, across from you in the dice game.
-A girl. In the parlour's mirror there is somebody behind you if you stand still for long enough. The clock stops, and catches up.
+A girl. In a mirror you see yourself only as a shadow. Stand still for a moment and there is a second one behind you, flickering; move, and it is gone. The clock stops, and catches up.
 
 ## Rows
 - **Near blows are struck from the front row and land on the front row.** They reach the back row only when nobody stands in front. This
@@ -437,7 +449,7 @@ object, a hand or a face at a time, and cuts while something moves.
 6. **Light says where to look.** One warm light, faces half in the dark, lightning for the silhouettes.
 7. Stay on one side of the table, so that left and right never change places.
 8. **Nothing coarse in close-up.** What the camera goes near is bevelled or turned with 60 and more segments, with a baked relief or a real material (`src/make.js`, `src/box.js`).
-9. Black bars, captions under the picture, **no buttons**. It runs by itself; click or Space goes to the next shot, holding Esc (a small ring fills) skips it all.
+9. Black bars, captions under the picture, **no buttons**. It runs by itself; click or Space goes to the next shot, Esc skips it all. Nothing in the game has to be held down.
    On fast skipping nothing may be left half done.
 
 | # | Shot | Line |
@@ -476,13 +488,18 @@ picked up after 90 seconds in the dark, the lantern ticks louder.
 | A. Buried | The Guard, the Wizard and the Hunter are all still with you (board or shelf), the Day not given away: *Take them with you* |
 | B. Only You | *Go* |
 | C. Nothing Happened | *Leave them where they are*, when any of the three is left |
-| D. Missing | Hidden sanity too low |
+| D. Missing | Hidden sanity too low. First what a piece sees: the room from the board, a light a long way up, a hand coming down |
 | E. You Went Home | *Run away* through the side door in the hall, as soon as its key is found. Posters, and the same dream every night. The house can be played again afterwards |
 
 A to D come after The One Opposite. Beating the Carver before everything is found opens the front door, and behind it is the hall.
 
 ## Look
 
+- **Air** (`src/air.js`): smoke that hangs in the light of whatever burns, and dark that gathers in corners and under things, both worked out from the
+  depth of the picture. The hand lantern reaches only a few steps.
+- **The moon** comes in at every window, lays the panes on the floor, and flares with lightning far away.
+- **Every board has its light** (`mood.js`, `room`): warm in the wood, low and red in the parish, green and drowned in the deep, and on the last one hardly any.
+- **The table is old** (`marks.js`): open grain, knife cuts, rings of glasses, and on your side a tally in fives. The last five is not finished.
 - Full resolution, light grain and vignette. One warm lamp with real shadows, cool rim, fog to black.
 - **Boards:** four carved boards and four arenas (`assets/boards`: colour, normal, and AO/roughness/metal maps), raised frames, friezes and corner
   reliefs, a rope-edged trail with inlaid square tiles; small statues and trees standing on the empty places, more towards the end; the boss stands at the
@@ -513,6 +530,14 @@ The figures were made for bright games. `grade()` in `people.js` takes most of t
 lets grain show. Hands are never shown closing on something: an arm between the die and the light, then a face and the sound.
 
 ## Sound
+
+**Music** starts with the first click or key, also while the game still loads: browsers allow no sound before that.
+
+**The house is heard** (`haunt.js`): somebody crosses the floor above you and stops, a door closes far away, three knocks inside a wall, a step that
+comes after your last one. The lantern sinks for a moment when they pass. At the table the same, much more rarely. Nothing rings, twinkles or shimmers.
+
+**Voices** (`voice.js`): the opening and every ending are spoken, by a man who was one of the four, by Ines and by Tobias. The voices are generated
+(see `assets/CREDITS.md`). A shot waits until its line has been said, the music steps back under it, and Settings has a slider for them.
 
 Rain never stops while the game runs, it only gets nearer or duller. Over it lies one piece of music at a time (`audio.js`, `PIECES`): one for each
 board, one for each act's fights, one for elites and one for each boss, and one each for the camp, the Pedlar, the blade, the events, the walk through the house, losing and the end. A piece that comes back goes
@@ -548,6 +573,8 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/night.js`, `rooms.js`, `hall.js`, `places.js`, `upstairs.js`, `clues.js`, `goods.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
 | `src/altar.js`, `telly.js`, `sets3.js`, `three.js` | The altar's hall; the television; more sets; choosing three at the table |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
+| `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
+| `src/lives.js`, `voice.js`, `voices.js` | The candlestand; spoken lines and how long each one is |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |
 
 ## Balance targets
@@ -556,7 +583,7 @@ A careful bot (no feeding or selling, saw rarely), campaigns with the house sear
 
 | Measure | Target |
 |---|---|
-| Boss 1 beaten on run 1 | 25–40% |
+| Boss 1 beaten on run 1 | 35–50% (with two candles; it was 25–40% with one life) |
 | Won on run 1 | under 2% |
 | Median run of the first win | 6–9 |
 | Won with everything found | 45–65% |

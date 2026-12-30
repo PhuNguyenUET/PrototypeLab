@@ -1,6 +1,8 @@
 // Renderer, film pass, models, textures, rooms, lights, camera and timing.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import * as Air from "./air.js";
+export const air = Air.air;
 
 export { THREE };
 const ROOT = new URL("../assets/", import.meta.url).href;
@@ -57,6 +59,17 @@ function step(dt) {
   for (const fn of updates) fn(dt);
 }
 
+// ---------- no sparkles ----------
+// Fine relief and small bright metal would flash in single pixels as the light moves. Where a surface turns within one pixel it is
+// taken for as much rougher (after Tokuyoshi and Kaplanyan, "Improved geometric specular antialiasing"), and no highlight is brighter than white.
+{
+  const C = THREE.ShaderChunk, P = THREE.ShaderLib.physical;
+  C.lights_physical_fragment = C.lights_physical_fragment.replace("material.roughness = min( material.roughness, 1.0 );", `
+    { vec3 nx = dFdx( normal ), ny = dFdy( normal ); float turns = min( 0.6 * ( dot( nx, nx ) + dot( ny, ny ) ), 0.3 ), r2 = material.roughness * material.roughness; material.roughness = sqrt( sqrt( r2 * r2 + turns ) ); }
+    material.roughness = min( material.roughness, 1.0 );`);
+  P.fragmentShader = P.fragmentShader.replace("#include <transmission_fragment>", "{ float hot = max( totalSpecular.r, max( totalSpecular.g, totalSpecular.b ) ); if ( hot > 0.8 ) totalSpecular *= ( 0.8 + 0.4 * ( 1.0 - exp( ( 0.8 - hot ) * 2.5 ) ) ) / hot; }\n\t#include <transmission_fragment>");
+}
+
 // ---------- renderer ----------
 export let renderer, scene, camera, canvas;
 let target, postScene, postCam, postMat, host;
@@ -80,13 +93,15 @@ export function init(container) {
   camera.position.copy(rig.pos);
 
   target = new THREE.WebGLRenderTarget(1280, 720, { type: THREE.HalfFloatType, samples: 4 });
+  target.depthTexture = new THREE.DepthTexture(1280, 720, THREE.UnsignedIntType);
+  Air.init();
   postScene = new THREE.Scene();
   postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   postMat = new THREE.ShaderMaterial({
-    uniforms: { tDiffuse: { value: target.texture }, res: { value: new THREE.Vector2(854, 480) }, time: { value: 0 }, black: { value: 0 }, exposure: { value: 1.15 }, eye: { value: 0 }, thin: { value: 0 }, blood: { value: 0 }, wood: { value: 0 }, mood: { value: 0 }, amt: { value: 0 }, deep: { value: 0 }, drain: { value: 0 }, tone: { value: new THREE.Vector3(1, 1, 1) }, cut: { value: null }, blink: { value: 0 } },
+    uniforms: { tDiffuse: { value: target.texture }, tAir: { value: Air.texture() }, airy: { value: 1 }, res: { value: new THREE.Vector2(854, 480) }, time: { value: 0 }, black: { value: 0 }, exposure: { value: 1.15 }, eye: { value: 0 }, thin: { value: 0 }, blood: { value: 0 }, wood: { value: 0 }, mood: { value: 0 }, amt: { value: 0 }, deep: { value: 0 }, drain: { value: 0 }, tone: { value: new THREE.Vector3(1, 1, 1) }, cut: { value: null }, blink: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, black, exposure, eye, thin, blood, wood, mood, amt, deep, drain; uniform vec3 tone; uniform sampler2D cut; uniform float blink; varying vec2 vUv;
+      uniform sampler2D tDiffuse, tAir; uniform float airy; uniform vec2 res; uniform float time, black, exposure, eye, thin, blood, wood, mood, amt, deep, drain; uniform vec3 tone; uniform sampler2D cut; uniform float blink; varying vec2 vUv;
       float hash(vec2 p);
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
@@ -135,7 +150,17 @@ export function init(container) {
       void main(){
         vec2 p = floor(vUv * res);
         vec2 off = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * 0.006;
-        vec3 c = seen(vUv, off) * exposure;
+        vec3 c = seen(vUv, off);
+        // a point brighter than everything round it is a spark of the drawing, not a thing: it is brought down to what is round it
+        if (mood < 0.5) {
+          vec2 e = 1.0 / res; vec3 m = vec3(0.0);
+          for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; m = max(m, texture2D(tDiffuse, vUv + e * 1.9 * vec2(cos(a), sin(a))).rgb); }
+          c = min(c, m * 1.12 + 0.002);
+        }
+        // corners and undersides, and what hangs in the light
+        vec4 hang = texture2D(tAir, vUv);
+        c = c * mix(1.0, hang.a, airy * (1.0 - smoothstep(0.45, 1.1, max(c.r, c.g)))) + hang.rgb * airy;
+        c *= exposure;
         c = clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14), 0.0, 1.0);
         c = pow(c, vec3(1.0/2.2));
         float l = dot(c, vec3(0.299,0.587,0.114));
@@ -146,15 +171,15 @@ export function init(container) {
         // low Pulse: a dark red rim that beats
         float beat = pow(0.5 + 0.5 * sin(time * 5.2), 4.0);
         c = mix(c, vec3(0.34, 0.02, 0.015) * (0.8 + 0.5 * beat), clamp(smoothstep(0.24, 0.68, length(d)) * blood * (0.85 + 0.3 * beat), 0.0, 1.0));
-        // the eye that was taken: the left of the view is gone, its edge wet
+        // the eye that was taken: the left of the view is gone
         if (eye > 0.0) {
           float beat = 0.5 + 0.5 * sin(time * 1.3);
           float wob = (noise(vec2(vUv.y * 5.0, time * 0.12)) - 0.5) * 0.09 + (noise(vec2(vUv.y * 17.0, 7.0 - time * 0.2)) - 0.5) * 0.03;
           float edge = mix(0.2, 0.045, thin) + wob + 0.006 * beat - 0.04 * pow(abs(vUv.y - 0.5) * 2.0, 2.0);
           float x = vUv.x - edge;
-          // black, then a soft wet dark red, then the room
+          // black, then a soft dark, then the room
           float wet = smoothstep(-0.11, -0.015, x) * (1.0 - smoothstep(-0.015, 0.07, x));
-          vec3 red = vec3(0.23, 0.02, 0.016) * (0.75 + 0.5 * noise(vUv * vec2(40.0, 9.0))) * (0.85 + 0.3 * beat);
+          vec3 red = vec3(0.012, 0.008, 0.007) * (0.75 + 0.5 * noise(vUv * vec2(40.0, 9.0))) * (0.85 + 0.3 * beat);
           c = mix(c, red, clamp(wet * 1.1, 0.0, 0.92));
           c = mix(c, vec3(0.008, 0.001, 0.001), (1.0 - smoothstep(-0.12, 0.0, x)) * mix(1.0, 0.85, thin));
           // a few thin runs, creeping down, none the same
@@ -174,9 +199,9 @@ export function init(container) {
           float r = length(q / vec2(res.x / res.y, 1.0)) * 1.4;
           float creep = noise(q * 9.0) * 0.16 + noise(q * 31.0) * 0.06;
           float k = smoothstep(1.02 - wood * 0.72, 1.14 - wood * 0.72, r + creep);
-          float g = q.x * 3.0 + noise(q * vec2(2.0, 5.0)) * 2.2;
-          float ring = smoothstep(0.55, 1.0, sin(g * 17.0 + noise(q * vec2(6.0, 24.0)) * 3.0));
-          vec3 oak = mix(vec3(0.36, 0.22, 0.1), vec3(0.17, 0.09, 0.035), ring) * (0.75 + 0.5 * noise(q * vec2(90.0, 6.0))) * (0.45 + 0.55 * (1.0 - smoothstep(0.55, 1.0, r)));
+          float g = q.x * 3.0 + noise(q * vec2(1.5, 1.1)) * 1.1 + noise(q * vec2(5.0, 2.2)) * 0.22;
+          float ring = smoothstep(0.55, 1.0, sin(g * 30.0 + noise(q * vec2(9.0, 5.0)) * 1.6));
+          vec3 oak = mix(vec3(0.2, 0.118, 0.055), vec3(0.115, 0.062, 0.028), ring) * (0.55 + 0.6 * noise(q * vec2(150.0, 7.0)) + 0.3 * noise(q * vec2(420.0, 16.0))) * (0.45 + 0.55 * (1.0 - smoothstep(0.55, 1.0, r)));
           c = mix(c, oak, k);
         }
         c += (hash(p + fract(time) * 71.0) - 0.5) * 0.026;
@@ -210,6 +235,7 @@ function resize() {
   const th = Math.min(1080, Math.round(h * Math.min(devicePixelRatio || 1, 1.5)));
   const tw = Math.round((th * w) / h);
   target.setSize(tw, th);
+  Air.size(tw, th);
   postMat.uniforms.res.value.set(tw, th);
   camera.aspect = w / h;
   lens();
@@ -252,11 +278,22 @@ export function setBackdrop(material) {
   sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
   backdrop = sc;
 }
+/** Prepares the materials of a scene. three's own compileAsync never finishes when a set is thrown away in the meantime; this one always does. */
+export async function ready(sc, cam) {
+  let left = [];
+  try { left = [...renderer.compile(sc, cam)]; } catch { return; }
+  const program = (m) => renderer.properties.get(m).currentProgram;
+  const end = performance.now() + 8000;
+  do {
+    await new Promise((r) => setTimeout(r, 10));
+    left = left.filter((m) => { const p = program(m); return p && !p.isReady(); });
+  } while (left.length && performance.now() < end);
+}
 /** Compiles a full-screen picture before it is needed. */
 export function warm(material) {
   const sc = new THREE.Scene();
   sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
-  return renderer.compileAsync(sc, postCam).catch(() => {});
+  return ready(sc, postCam);
 }
 export function render() {
   if (backdrop) {
@@ -267,6 +304,8 @@ export function render() {
   postMat.uniforms.time.value = G.time;
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);
+  postMat.uniforms.airy.value = Air.air.k;
+  if (Air.air.k > 0) Air.draw(renderer, scene, camera, target.depthTexture, G.time);
   renderer.setRenderTarget(null);
   renderer.render(postScene, postCam);
 }
@@ -274,10 +313,10 @@ export function render() {
 /** Compiles the materials for the light of the events' sets while nothing else is going on. hide: what is away then. */
 export function warmStage(hide) {
   const was = hide.map((o) => o.visible);
-  renderer.compileAsync(scene, camera).catch(() => {}); // what is hidden now, in the ordinary light
+  ready(scene, camera); // what is hidden now, in the ordinary light
   hide.forEach((o) => { o.visible = false; });
   lights.stage.visible = true;
-  const p = renderer.compileAsync(scene, camera).catch(() => {});
+  const p = ready(scene, camera);
   lights.stage.visible = false;
   hide.forEach((o, i) => { o.visible = was[i]; });
   return p;
@@ -342,7 +381,7 @@ function setupLights() {
   stage.visible = false;
   scene.add(hemi, spot, spot.target, fill, cold, lantern, foe, foe.target, back, stage);
   Object.assign(lights, { hemi, spot, fill, cold, lantern, foe, back, stage });
-  lights.glow = 0; lights.flick = 0; // the set's light, and how restless it is
+  lights.glow = 0; lights.flick = 0; lights.sink = 0; // the set's light, and how restless it is
   lights.fight = 0; // 0..1
   lights.base = { spot: 3.7, fill: 0.9, cold: 2.6, hemi: 0.35 };
   lights.level = 1; // the table lamp, 0..1
@@ -354,7 +393,7 @@ function setupLights() {
     foe.intensity = 2.6 * lights.fight * lights.level * f;
     back.intensity = 0.6 * lights.fight * lights.level;
     const r = G.reducedFlicker ? 0 : lights.flick;
-    stage.intensity = lights.glow * (1 + r * (Math.sin(t * 9.1) * 0.1 + Math.sin(t * 23.7 + 1) * 0.07 + Math.sin(t * 4.3) * 0.08));
+    stage.intensity = lights.glow * (1 - lights.sink) * (1 + r * (Math.sin(t * 9.1) * 0.1 + Math.sin(t * 23.7 + 1) * 0.07 + Math.sin(t * 4.3) * 0.08));
     if (lights.lanternLevel) lantern.intensity = lights.lanternLevel * f;
     else lantern.intensity = 0;
   });
@@ -372,8 +411,10 @@ window.fetch = async (...a) => {
   }
 };
 const texLoader = new THREE.TextureLoader();
-function loadTexture(url) {
-  const again = () => setTimeout(() => texLoader.load(url, (n) => { t.image = n.image; t.needsUpdate = true; }), 600);
+/** A picture that is asked for again (four times) when the server turns it away. */
+export function loadTexture(url) {
+  let left = 4;
+  const again = () => { if (left-- > 0) setTimeout(() => texLoader.load(url, (n) => { t.image = n.image; t.needsUpdate = true; }, undefined, again), 600); };
   const t = texLoader.load(url, undefined, undefined, again);
   return t;
 }

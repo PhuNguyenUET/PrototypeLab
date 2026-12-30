@@ -322,7 +322,7 @@ function told(die, value) {
   halo.material.color.set(best ? 0xffb648 : worst ? 0x7a1a10 : 0xd08a3a);
   halo.position.set(die.position.x, die.position.y - die.size / 2 + 0.0025, die.position.z);
   A.play("wooden_02", { gain: 0.25, rate: 0.8, pos });
-  if (best) A.play("bell2", { gain: 0.16, rate: 1.5, pos });
+  if (best) A.play("woodhit8", { gain: 0.2, rate: 0.7, low: 1600, pos });
   if (worst) A.play("creak", { gain: 0.16, rate: 0.7, dur: 0.7 });
   const lamp = W.lights.level;
   halo.visible = true;

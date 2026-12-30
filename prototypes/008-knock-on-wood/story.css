@@ -40,7 +40,7 @@
 .poster { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 30px; animation: fade 1.5s; overflow: hidden;
   background: repeating-linear-gradient(0deg, #1a130c 0 70px, #0f0b07 70px 73px, #171009 73px 150px); }
 .poster__sheet { height: 94%; max-width: 70%; object-fit: contain; transform: rotate(-1.2deg); filter: drop-shadow(0 8px 14px #000c); }
-.poster .poster__next { position: absolute; right: 24px; bottom: 20px; z-index: 1; pointer-events: auto; font-family: "IM Fell", Georgia, serif; }
+.poster .tagbtn.poster__next { position: absolute; right: 24px; bottom: 20px; z-index: 1; pointer-events: auto; font-family: "IM Fell", Georgia, serif; }
 .endcard { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; color: #efdcb2; animation: fade 1.5s; }
 .endcard h2 { margin: 0; font-size: 46px; font-weight: 400; letter-spacing: 0.05em; }
 .endcard button { font-family: "IM Fell", Georgia, serif; cursor: pointer; }
@@ -57,9 +57,7 @@
 .film__cap:empty { display: none; }
 .film__cap--far { font-style: italic; color: #cbbd9c; }
 .film__hint { position: absolute; right: 16px; bottom: 8px; margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #a99b7d; }
-.film--holding .film__hint { color: #f0e0bc; }
 .film--runs { cursor: default; }
-.film__ring { width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(#f0c070 calc(var(--k, 0) * 1turn), #3a3026 0); -webkit-mask: radial-gradient(circle, #0000 45%, #000 50%); mask: radial-gradient(circle, #0000 45%, #000 50%); }
 /* what is held up has the lower edge to itself */
 .ui:has(.lifted) .print.hint { visibility: hidden; }
 .three { position: absolute; left: 0; right: 0; bottom: 5vh; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }

@@ -740,12 +740,10 @@ async function die(u) {
   const s = M.split(u.fig);
   u.g.add(s.left, s.right);
   chips(u);
-  A.play("wet1", { gain: 0.35, rate: 0.8, pos: u.g.position.toArray() });
-  if (!G.auto) {
-    // the pool runs out under the halves
+    if (!G.auto) {
+    // a little of it, under the halves
     const { x, y, z } = u.g.position;
-    Blood.pool(F.group, x, y + 0.0015, z, 0.05, { dur: 1.3 });
-    for (const side of [-1, 1]) Blood.pool(F.group, x + side * (0.035 + 0.02 * Math.random()), y + 0.002, z + (Math.random() - 0.5) * 0.04, 0.022, { dur: 0.8 });
+    Blood.pool(F.group, x, y + 0.0015, z, 0.022, { dur: 1.3 });
   }
   await move(0.7, (t) => {
     // falls open, and rocks once where it lies

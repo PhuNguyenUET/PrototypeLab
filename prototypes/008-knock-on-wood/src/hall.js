@@ -107,7 +107,7 @@ export function hall(ctx) {
   async function fall(n) {
     const p = n.position.clone(), rz = n.rotation.z;
     await tween(0.5, (k) => { n.position.set(p.x + 0.12 * k, p.y + (0.02 - p.y) * k * k, p.z); n.rotation.z = rz - 1.4 * k; }, (k) => k);
-    A.play("metal1", { gain: 0.35, rate: 0.7, pos: [0.4, 0, 0] });
+    A.play("metal2", { gain: 0.35, rate: 0.6, low: 2200, pos: [0.4, 0, 0] });
     A.play("tick3", { gain: 0.3, rate: 0.6, delay: 0.16 });
   }
 
@@ -301,7 +301,7 @@ export function hall(ctx) {
       shown = true;
       const y = cover.position.y;
       await tween(0.42, (k) => { cover.position.y = y - (y - 0.62) * k * k; cover.position.z = HALF - 0.012 - 0.12 * k; cover.rotation.z = -0.5 - 0.9 * k; }, (k) => k);
-      A.play("glass2", { gain: 0.4, pos: [x, 0, HALF] }); A.play("woodhit4", { gain: 0.4 });
+      A.play("woodhit4", { gain: 0.4 });
       cover.position.y = 0.42; cover.rotation.x = 0.35;
       ctx.lay(r, "soldier", x, 1.265, HALF - 0.055, { obj: fig, ry: Math.PI, reach: 1.9 });
       if (shown) r.fires.length;

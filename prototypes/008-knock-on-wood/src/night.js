@@ -10,6 +10,7 @@ import * as Goods from "./goods.js";
 import { hall, cabinet } from "./hall.js";
 import { PLACES, ready as carved } from "./places.js";
 import { UPSTAIRS } from "./upstairs.js";
+import { haunt } from "./haunt.js";
 
 const { THREE, G, wait, tween } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -26,7 +27,7 @@ function outdoors() {
   for (const [l] of before.vis) l.visible = false;
   S.visible = true;
   S.color.set(0xffa552);
-  S.distance = 13; S.decay = 1.35;
+  S.distance = 13; S.decay = 1.6;
   resizeShadow(S, 1024);
   L.flick = 0.5; L.level = 0;
 }
@@ -51,8 +52,8 @@ export function leave() {
 }
 function air(r) {
   const L = W.lights, { glow = 4.4, dist = 13, color = 0xffa552, hemi = 0.5, hemiColor = 0x4a3c30, fog = 0x030202, density = 0.1 } = r.air || {};
-  L.glow = glow; L.stage.distance = dist; L.stage.color.set(color);
-  L.hemi.intensity = hemi; L.hemi.color.set(hemiColor);
+  L.glow = glow * 0.85; L.stage.distance = dist; L.stage.color.set(color);
+  L.hemi.intensity = hemi * 0.7; L.hemi.color.set(hemiColor);
   W.scene.fog.color.set(fog); W.scene.fog.density = density; W.scene.background.set(fog);
 }
 
@@ -74,6 +75,7 @@ async function go(id, from = null, { dur = 0.7, quiet = false } = {}) {
   const r = (now = BUILD[id](ctx));
   r.id = id;
   W.scene.add(r.group);
+  r.group.traverse((o) => { if (o.userData.moon) { r.pane = o.userData; r.pane.moon.intensity = r.pane.level; r.pane.state.flash = 0; } });
   const s = r.start?.(from) || { x: 0, z: 0, yaw: 0 };
   air(r);
   api.begin(s.x, s.z, s.yaw);
@@ -83,7 +85,7 @@ async function go(id, from = null, { dur = 0.7, quiet = false } = {}) {
   W.rig.fov = r.fov || 64;
   api.held.visible = !r.noLantern;
   A.scene({ rain: 0.1, music: "walk", ...r.sound });
-  await W.renderer.compileAsync(W.scene, W.camera).catch(() => {});
+  await W.ready(W.scene, W.camera);
   await wait(0.05);
   if (gen !== G.gen) return;
   await api.fade(0, dur * 1.4);
@@ -98,9 +100,11 @@ export async function play(meta, told, commit, a) {
   before.hidden = W.scene.children.filter((o) => o.isGroup && o.visible && o !== api.held);
   for (const o of before.hidden) o.visible = false;
   ctx = context(meta, commit);
-  offs.push(W.onFrame((dt) => {
+  const house = haunt(api.walk, () => now);
+  offs.push(() => { W.lights.sink = 0; }, W.onFrame((dt) => {
     if (gen !== G.gen) return;
     if (now) for (const fn of now.ticks) fn(dt, api.walk);
+    house(dt);
   }));
   const place = meta.between?.changed?.place, home = new Promise((resolve) => (sat = resolve));
   if (told) await U.line(told, { hold: 3.4 });
@@ -196,7 +200,7 @@ async function lift(obj, { name, icon, effect, note, text, statue = false, take:
   const at = () => V(0, 0.045, -0.62).applyQuaternion(q).add(cam.position);
   const flat = size.y < Math.max(size.x, size.z) * 0.35 && !statue; // what lies flat is tipped towards you
   A.play(statue ? "woodhit3" : "wooden_02", { gain: 0.25, rate: 0.8 });
-  A.play(statue ? "gong" : "bell2", { gain: statue ? 0.14 : 0.1, rate: statue ? 0.7 : 0.55, delay: 0.25 });
+  A.play(statue ? "gong" : "toll", { gain: statue ? 0.14 : 0.1, rate: statue ? 0.7 : 0.9, delay: 0.25 });
   // the world falls back
   const dim = U.el("div", "lifted");
   const head = U.el("h2", "", name), eff = U.el("p", "lifted__effect");

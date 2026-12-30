@@ -26,6 +26,7 @@ import * as Blood from "./blood.js";
 import * as Shatter from "./shatter.js";
 import { dress } from "./skin.js";
 import * as Keep from "./keep.js";
+import * as Lives from "./lives.js";
 import * as Night from "./night.js";
 
 const { THREE, G, wait, mesh } = W;
@@ -56,6 +57,8 @@ async function start() {
   const bar = U.el("p", "title__note", D.UI.loading);
   loading.append(U.el("h1", "", D.TEXT.title), bar);
   app.append(loading);
+  applySettings();
+  if (!query.has("capture")) { A.listen(); A.scene({ rain: 0.16, music: "title" }, { up: 1 }); } // there is something to hear while it loads
   try {
     W.init(app);
     app.append(U.root); // the paper stays above the picture
@@ -139,7 +142,6 @@ function title() {
   add(D.UI.settings, () => document.getElementById("settings-open").click());
   el.append(list, U.el("p", "title__note", D.TEXT.headphones), U.el("p", "title__note", D.TEXT.note));
   app.append(el);
-  el.addEventListener("pointerdown", () => { A.start(); }, { once: true });
   list.querySelector("button").focus({ preventScroll: true });
 }
 function begin(saved) {
@@ -228,9 +230,11 @@ async function play() {
       if (stale()) return;
       S.commit(meta, run);
       hud();
-      await C.announce(events, { won: true });
+      const stood = events.find((e) => e.t === "stand");
+      if (stood) { await Lives.snuff(stood.left, D.CANDLES.said[R.hint(meta, "snuffed") ? 0 : 1]); if (stale()) return; if (run.fight) { await T.toPath(0); W.uniforms().black.value = 0; continue; } }
+      if (!stood) await C.announce(events, { won: true });
       if (stale()) return;
-      if (!run.over) await T.toPath();
+      if (!run.over) { if (stood) Lives.lift(); await T.toPath(); }
     } else {
       if (T.T.view === "fight") await T.toPath();
       T.syncBoard();
@@ -434,6 +438,7 @@ async function between() {
 // ---------- keys ----------
 function listen() {
   addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && e.repeat) return e.preventDefault(); // still held from what it has just ended: that is not a second press
     if (e.ctrlKey || e.metaKey || e.altKey || settings.open || menu) return;
     const over = U.layers.over.lastElementChild;
     if (e.key === "Escape" && House.walk.on && !over && !U.layers.screen.querySelector("[data-back]")) {
@@ -495,11 +500,11 @@ function setupSettings() {
   });
   dialog.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); dialog.close(); } });
   fullScreen(document.getElementById("set-full"));
-  const saved = { volume: 0.8, music: 0.8, sensitivity: 1, flicker: false, thinView: false, ...S.flag.get("settings") };
-  const vol = document.getElementById("set-volume"), mus = document.getElementById("set-music"), sens = document.getElementById("set-sens");
+  const saved = { volume: 0.8, music: 0.8, voice: 1, sensitivity: 1, flicker: false, thinView: false, ...S.flag.get("settings") };
+  const vol = document.getElementById("set-volume"), mus = document.getElementById("set-music"), voc = document.getElementById("set-voice"), sens = document.getElementById("set-sens");
   const flick = document.getElementById("set-flicker"), view = document.getElementById("set-view");
-  vol.value = saved.volume; mus.value = saved.music; sens.value = saved.sensitivity; flick.checked = saved.flicker; view.checked = saved.thinView;
-  for (const i of [vol, mus, sens, flick, view]) i.addEventListener("input", () => { applySettings(); S.flag.set("settings", { volume: +vol.value, music: +mus.value, sensitivity: +sens.value, flicker: flick.checked, thinView: view.checked }); });
+  vol.value = saved.volume; mus.value = saved.music; voc.value = saved.voice; sens.value = saved.sensitivity; flick.checked = saved.flicker; view.checked = saved.thinView;
+  for (const i of [vol, mus, voc, sens, flick, view]) i.addEventListener("input", () => { applySettings(); S.flag.set("settings", { volume: +vol.value, music: +mus.value, voice: +voc.value, sensitivity: +sens.value, flicker: flick.checked, thinView: view.checked }); });
   return dialog;
 }
 /** Full screen, remembered. Browsers only allow it on a click or a key, so on the next visit the first one brings it back. */
@@ -529,6 +534,7 @@ function fullScreen(box) {
 function applySettings() {
   A.setVolume(+document.getElementById("set-volume").value);
   A.setMusic(+document.getElementById("set-music").value);
+  A.setVoice(+document.getElementById("set-voice").value);
   G.sensitivity = +document.getElementById("set-sens").value;
   G.reducedFlicker = document.getElementById("set-flicker").checked;
   G.thinView = document.getElementById("set-view").checked;

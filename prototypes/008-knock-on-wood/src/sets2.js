@@ -13,7 +13,7 @@ import * as Relics from "./relics.js";
 import * as Goods from "./goods.js";
 import * as Telly from "./telly.js";
 import * as U from "./ui.js";
-import { buttonShape, BUTTONS } from "./things.js";
+import { buttonShape, BUTTONS, candle as waxCandle } from "./things.js";
 import { gloss, sweep } from "./make.js";
 
 const { THREE, G, mesh, plain, tween, wait } = W;
@@ -27,25 +27,26 @@ const fang = (r, h, n) => sweep([[0, -h / 2, 0], [0.0006, -h * 0.2, 0.0005], [0.
 export const MORE = {
   // ------------------------------------------------ the mouth in the table
   mouth: {
-    cam: { pos: [0, 1.5, 0.92], look: [0, 0.79, 0.05], fov: 35 }, lamp: 0.42, glow: 0.8, color: 0xff5a30, at: [0.05, 0.42, 0.1], flick: 0.4,
+    cam: { pos: [0, 1.5, 0.92], look: [0, 0.79, 0.05], fov: 35 }, lamp: 0.2, glow: 0.62, color: 0xffa060, at: [0.24, 0.3, 0.34], flick: 0.6,
     build() {
       const s = S(), g = new THREE.Group();
-      // wet dark flesh of the wood, round a hole that goes a long way down
-      const lip = new THREE.MeshStandardMaterial({ color: 0x2b1209, roughness: 0.5, side: THREE.DoubleSide });
+      // the boards themselves, pushed up and split along the grain, round a hole that goes a long way down
+      const lip = W.surface("dark_wooden_planks", 0x8a5a3e).clone(); lip.side = THREE.DoubleSide;
       const N = 96, K = 18, pos = [], idx = [];
       const geo = new THREE.BufferGeometry();
       for (let i = 0; i < N * K; i++) pos.push(0, 0, 0);
       for (let k = 0; k < K - 1; k++) for (let a = 0; a < N; a++) { const i = k * N + a, j = k * N + ((a + 1) % N); idx.push(i, i + N, j, j, i + N, j + N); }
       geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      const uv = new Float32Array(N * K * 2); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       geo.setIndex(idx);
       const flesh = new THREE.Mesh(geo, lip);
       flesh.castShadow = flesh.receiveShadow = true;
-      const hole = flat(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x050000 }));
+      const hole = flat(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x000000 }));
       hole.position.y = 0.0012;
-      const tongue = mesh(new THREE.SphereGeometry(0.06, 28, 18), plain(0x541310, { roughness: 0.2 }), 0, -0.004, 0.012);
+      const tongue = mesh(new THREE.SphereGeometry(0.06, 28, 18), plain(0x2a120c, { roughness: 0.45 }), 0, -0.004, 0.012);
       g.add(flesh, hole, tongue);
       // teeth, turned from pale wood, no two alike, a few missing
-      const tooth = plain(0xcdb98c, { roughness: 0.32 }), teeth = [];
+      const tooth = plain(0x9c8258, { roughness: 0.62 }), teeth = [];
       for (const side of [-1, 1]) for (let i = 0; i < 13; i++) {
         if ((side < 0 && i === 8) || (side > 0 && i === 3)) continue;
         const h = 0.046 + 0.014 * Math.sin(i * 2.7 + side) - 0.0032 * Math.abs(i - 6), t = mesh(fang(0.0105 + 0.002 * Math.sin(i * 5), h, i), tooth);
@@ -58,7 +59,8 @@ export const MORE = {
         for (let k = 0; k < K; k++) { const u = k / (K - 1); for (let a = 0; a < N; a++) {
           const t = (a / N) * 6.2832, c = Math.cos(t), s2 = Math.sin(t), wr = 1 + 0.02 * Math.sin(t * 17) * Math.sin(u * 9) + 0.025 * Math.sin(t * 5 + 1);
           const d = u * 0.075, y = 0.024 * Math.max(0, Math.sin(Math.min(1, u * 1.12) * Math.PI)) ** 0.7 * (1 + 0.2 * Math.sin(t * 41 + 3 * Math.sin(t * 3)) * (0.4 + u) + 0.14 * Math.sin(t * 9 + u * 6)) - (u === 0 ? 0.03 : 0);
-          p.setXYZ(k * N + a, c * (rx + d) * wr, Math.max(u === 1 ? -0.004 : -1, y), s2 * (rz + d) * wr); } }
+          p.setXYZ(k * N + a, c * (rx + d) * wr, Math.max(u === 1 ? -0.004 : -1, y), s2 * (rz + d) * wr); uv[(k * N + a) * 2] = c * (0.185 + d) * 1.7; uv[(k * N + a) * 2 + 1] = s2 * (0.08 + d) * 1.7; } }
+        geo.attributes.uv.needsUpdate = true;
         p.needsUpdate = true; geo.computeVertexNormals();
         hole.scale.set(rx * 1.05, rz * 1.12 + 0.004, 1);
         tongue.scale.set(1.15, 0.28, Math.max(0.05, 0.75 * o));
@@ -71,7 +73,6 @@ export const MORE = {
       s.mouth = g;
       let next = 1.5;
       s.offs.push(W.onFrame((dt) => { if ((next -= dt) <= 0) { next = 5.4; A.play("breath", { gain: 0.16, rate: 0.55, dur: 3.4, pos: [0, 0.7, 0] }); } }));
-      blood(0.16, 0.09, 0.02, { dur: 0, dark: true }); blood(-0.2, 0.05, 0.014, { dur: 0, dark: true });
     },
     spots: { piece: { at: [-0.29, 0.05, 0.1], r: 0.05, h: 0.03 }, head: { at: [0.29, 0.05, 0.1], r: 0.05, h: 0.03 } },
     /** Holds g over the mouth; pushing is the player's to do. */
@@ -86,20 +87,15 @@ export const MORE = {
       const s = S();
       g.visible = false;
       s.want = 0; s.calm = false;
-      A.play("woodhit8", { gain: 0.9, rate: 0.5 }); A.play("break1", { gain: 0.6, rate: 0.7, delay: 0.08 }); A.play("wet1", { gain: 0.6, rate: 0.7, delay: 0.1 });
-      shake(3, 0.8);
-      burst(V(0, 0.03, 0), { n: 26, color: 0x4a0705, size: 0.004, spread: 0.2, up: 0.1, life: 0.7 });
-      blood(0.1, 0.13, 0.045); blood(-0.12, 0.11, 0.032); blood(0.02, 0.19, 0.02); blood(-0.18, -0.03, 0.02);
-      await wait(0.75);
-      for (let i = 0; i < 3; i++) { s.want = 0.2; await wait(0.24); s.want = 0; A.play("break2", { gain: 0.4, rate: 0.6 + 0.1 * i }); shake(1, 0.25); await wait(0.3); }
+      A.play("woodhit8", { gain: 0.55, rate: 0.5, low: 1400 });
+      shake(1.1, 0.3);
       await wait(0.4);
-      A.play("wet3", { gain: 0.6, rate: 0.45 }); // it goes down
-      await tween(0.9, (k) => { s.mouth.position.y = 0.012 * Math.sin(k * Math.PI); });
+      A.play("break2", { gain: 0.16, rate: 0.5, low: 1200 });
+      await tween(0.7, (k) => { s.mouth.position.y = 0.01 * Math.sin(k * Math.PI); }); // it goes down
       s.calm = true; s.want = 0.16;
-      light({ lamp: 0.4 }, 1);
-      await wait(0.6);
+      await light({ lamp: 0.4 }, 0.4);
     },
-    async refuse() { const s = S(); s.calm = false; s.want = 0; A.play("woodhit8", { gain: 0.5, rate: 0.55 }); shake(1.4, 0.4); await wait(0.8); A.play("wet3", { gain: 0.3, rate: 0.5 }); await wait(0.5); },
+    async refuse() { const s = S(); s.calm = false; s.want = 0; A.play("woodhit8", { gain: 0.5, rate: 0.55 }); shake(1.4, 0.4); await wait(0.7); },
     async back() { await light({ lamp: 0.4 }, 0.3); S().calm = true; S().want = 0.34; },
   },
 
@@ -165,7 +161,7 @@ export const MORE = {
       // what was down there comes up
       const kind = ["buttons", "head", "keepsake"][Math.min(2, info.digs)], it = Kit.gift(kind);
       add(it, 0, 0.03, 0.4, -0.04);
-      A.play(["keys", "wet1", "boxopen"][Math.min(2, info.digs)], { gain: 0.35, rate: 0.9 });
+      A.play(["wooden_01", "wooden_03", "boxopen"][Math.min(2, info.digs)], { gain: 0.35, rate: 0.9 });
       await tween(1, (k) => { it.position.set(0, -0.04 + 0.13 * k, 0.03 + 0.03 * k); it.rotation.y = 0.4 + 1.2 * k; });
       burst(V(0, 0.08, 0.05), { n: 8, color: 0x2b1d12, size: 0.004, spread: 0.04, up: 0.01 });
       await wait(0.8);
@@ -247,7 +243,7 @@ export const MORE = {
       const top = s.g.worldToLocal(b.w.getWorldPosition(V(0, 0, 0)));
       s.g.add(sh); sh.rotation.set(-0.3, 0, 0.9);
       await tween(0.7, (k) => { sh.position.set(x + 0.2 * (1 - k) + 0.05, top.y + 0.02, z + 0.12 * (1 - k)); });
-      A.play("metal1", { gain: 0.4, rate: 1.6 });
+      A.play("metal2", { gain: 0.35, rate: 0.7, low: 2200 });
       const p = b.w.getWorldPosition(V(0, 0, 0)); s.g.worldToLocal(p);
       s.g.attach(b.w);
       const h0 = b.w.position.y, bottom = new THREE.Box3().setFromObject(b.w), low = bottom.max.y - bottom.min.y;
@@ -288,18 +284,18 @@ export const MORE = {
     },
     place: { sit: { at: [0, 0.055, 0.15], r: 0.05, h: 0.05, below: true }, all: { at: [-0.2, 0.09, -0.02], r: 0.07, h: 0.04 }, lid: { at: [0, 0.145, -0.045], r: 0.06, h: 0.09, get glow() { return S().lid.userData.glow; } } },
     async look(x, z) { const l = S().dolls.map((d) => [d.f, d.f.rotation.y, Math.atan2(x - d.f.position.x, z - d.f.position.z)]); A.play("creak", { gain: 0.14, rate: 1.4 }); await tween(1.1, (k) => { for (const [f, a, b] of l) f.rotation.y = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k; }); },
-    async eat(n) { for (let i = 0; i < n; i++) { const d = S().dolls[i % 5].f, x = d.rotation.x, y = (d.userData.stands ??= d.position.y); A.play(i % 3 ? "dishes" : "wet" + (1 + (i % 2)), { gain: 0.24, rate: 0.9 + 0.1 * (i % 3), dur: 0.5 }); tween(0.4, (k) => { d.rotation.x = x + 0.2 * Math.sin(k * Math.PI); d.position.y = y; keepUp(d, y); }); await wait(0.26); } },
+    async eat(n) { for (let i = 0; i < n; i++) { const d = S().dolls[i % 5].f, x = d.rotation.x, y = (d.userData.stands ??= d.position.y); A.play(i % 3 ? "dishes" : "wooden_01", { gain: 0.2, low: 1600, rate: 0.9 + 0.1 * (i % 3), dur: 0.5 }); tween(0.4, (k) => { d.rotation.x = x + 0.2 * Math.sin(k * Math.PI); d.position.y = y; keepUp(d, y); }); await wait(0.26); } },
     async sit({ pid }) {
       const s = S();
       await put(pid, 0, 0.15, { y: 0.036, turn: Math.PI });
       await this.look(0, 0.15);
       await wait(0.5);
       await tween(0.6, (k) => { s.lid.position.y = 0.068 + 0.12 * k; s.lid.position.x = 0.1 * k; });
-      const food = add(Kit.heap(0.04, 0.035, 0.022, 0x4a120c), 0, -0.045, 0, 0.068); food.material.flatShading = false; food.material.roughness = 0.3;
+      const food = add(Kit.heap(0.04, 0.035, 0.022, 0x24170f), 0, -0.045, 0, 0.068); food.material.flatShading = false; food.material.roughness = 0.3;
       await wait(0.5);
       St.view(2.4, { pos: [0, 1.2, 0.62], look: [0, 0.86, 0.02], fov: 39 });
       await dark(2, async () => { await this.eat(6); food.scale.set(0.5, 0.4, 0.5); }, { out: 0.7, back: 1 });
-      for (const m of s.men.values()) if (m.id !== pid) { tremble(m.g, 1, 0.7); blood(m.g.position.x, m.g.position.z + 0.035, 0.014); }
+      for (const m of s.men.values()) if (m.id !== pid) { tremble(m.g, 1, 0.7); }
       man(pid).g.userData.glow(0xffb060, 0.8);
       await tween(1.2, (k) => man(pid).g.userData.glow(0xffb060, 0.8 * (1 - k)));
       await wait(0.4);
@@ -312,21 +308,21 @@ export const MORE = {
       await wait(0.6);
       await this.eat(9);
       await this.look(0, 1.2); // all of them, at you
-      A.play("musicbox", { gain: 0.1, rate: 0.6, dur: 2 });
+      A.play("creak", { gain: 0.2, rate: 0.5, dur: 2 });
       await wait(1.3);
     },
     async lid(act, ev) {
       const s = S(), bad = ev.some((e) => e.t === "hit");
       await this.look(0, -0.045);
       await tween(0.35, (k) => { s.lid.position.y = 0.068 + 0.012 * k; s.lid.rotation.z = 0.05 * k; });
-      A.play("dishes", { gain: 0.3, rate: 0.7, dur: 0.5 });
+      A.play("dishes", { gain: 0.3, rate: 0.6, dur: 0.6, low: 1600 });
       await wait(0.9);
       const it = add(bad ? M.figure("mouths", { h: 0.06, finish: "paint", base: null }) : Kit.gift("oil") || Kit.gift("keepsake"), 0, -0.045, 0, 0.069);
       await tween(bad ? 0.18 : 0.7, (k) => { s.lid.position.y = 0.08 + 0.1 * k; s.lid.position.x = 0.1 * k; s.lid.rotation.z = -0.5 * k; });
       if (bad) {
         const m = man(ev.find((e) => e.t === "hit").who);
         A.play("squeak1", { gain: 0.5, rate: 0.6 }); shake(1.4, 0.4); stutter(3);
-        if (m) { await carry(it, m.g.position.clone().add(V(0, 0.03, -0.035)), { dur: 0.35, high: 0.06, quiet: true }); A.play("wet2", { gain: 0.6 }); tremble(m.g, 2, 0.7); blood(m.g.position.x, m.g.position.z + 0.035, 0.024); await wait(0.5); }
+        if (m) { await carry(it, m.g.position.clone().add(V(0, 0.03, -0.035)), { dur: 0.35, high: 0.06, quiet: true }); tremble(m.g, 2, 0.7); await wait(0.5); }
         await carry(it, V(0.64, 0, -0.22), { dur: 0.55, high: 0.03, quiet: true }); await carry(it, V(0.86, -0.4, -0.28), { dur: 0.3, high: 0.02, quiet: true }); // over the edge of the table
       } else { await tween(1.1, (k) => { it.position.y = 0.069 + 0.06 * k; it.rotation.y = 1.4 * k; }); await wait(0.5); }
       it.removeFromParent();
@@ -401,15 +397,14 @@ export const MORE = {
         // your head begins to turn by itself
         await tween(2.6, (k) => { W.rig.look.lerpVectors(rig, V(1.2, 1.1, -2.6), 0.34 * k * k); });
       } else await tween(1.6, (k) => { W.rig.look.y = rig.y - 0.1 * k; });
-      black.value = 1; u.on.value = 0; A.play("wet2", { gain: 0.35, rate: 0.5 }); A.play("thunder", { gain: 0.6, rate: 0.62, dur: 3 });
+      black.value = 1; u.on.value = 0; A.play("thunder", { gain: 0.6, rate: 0.62, dur: 3 });
       await wait(1.7);
       // the table again, and one place in the row that is only wet
       St.view(0, { pos: [0, 1.42, 1.02], look: [0, 0.82, 0.12], fov: 40 });
       s.set = { ...s.set, noLine: false }; St.lineUp();
       const row = [...s.men.values()];
       let hand;
-      if (who) { const x = row.length ? Math.max(...row.map((m) => m.g.position.x)) + 0.12 : 0; for (let i = 0; i < 3; i++) blood(x + rnd(-0.012, 0.012), 0.33 - 0.06 * i, 0.017 - 0.004 * i, { dur: 0, dark: true }); }
-      else { hand = Kit.fig("hand", 0.2, 0.2, 0.36, 0, { finish: "paint", tint: 0xb9b2a4 }); hand.rotation.set(-1.35, 0.5, 0); hand.position.y = 0.05; }
+      if (!who) { hand = Kit.fig("hand", 0.2, 0.2, 0.36, 0, { finish: "paint", tint: 0xb9b2a4 }); hand.rotation.set(-1.35, 0.5, 0); hand.position.y = 0.05; }
       light({ lamp: 0.5, glow: 0.2 }, 0.1);
       await tween(1.8, (k) => { black.value = 1 - k; });
       if (!who) {
@@ -471,12 +466,13 @@ export const MORE = {
       p.keepsakes.forEach((id, i) => id && list.push(["keepsake" + i, () => Kit.gift("keepsake", 0, id)]));
       if (p.head) list.push(["head", () => M.looseHead(p.head, { h: 0.055, finish: "paint" })]);
       if (p.oil) list.push(["oil", () => W.model("small_oil_can_01", { h: 0.07 })]);
+      if (p.candle) list.push(["candle", () => { const c = waxCandle(0.011, new THREE.Group(), { dish: false }); c.userData.set(0.075); return c; }]);
       if (p.knock) list.push(["knock", () => { const f = new THREE.Group(), k = Goods.good("knocker", { max: 0.085 }), s = k.userData.size; k.rotation.x = -Math.PI / 2; k.position.set(0, s.z / 2, s.y / 2); f.add(k); return f; }]);
       const n = list.length, up = Math.ceil(n / 2);
       list.forEach(([id, make], i) => { const row = i < up ? 0 : 1, m = row ? n - up : up, j = row ? i - up : i, x = (j - (m - 1) / 2) * 0.17 + (row ? 0.03 : 0), z = row ? 0.115 : -0.085; s.goods[id] = { g: add(make(), x, z, 0.35 - j * 0.12, 0.005), x, z }; });
     },
-    async sold(id) { const s = S(), o = s.goods[id]; if (!o) return; const y = s.coat.rotation.x; A.play("keys", { gain: 0.3, dur: 0.5 }); tween(0.8, (k) => { s.coat.rotation.x = y + 0.12 * Math.sin(k * Math.PI); }); await tween(0.6, (k) => { o.g.position.y = 0.005 + 0.12 * k; o.g.scale.setScalar(1 - 0.7 * k); }); o.g.removeFromParent(); delete s.goods[id]; },
-    async sell(pid) { const s = S(), m = man(pid); await put(pid, 0, -0.17, { turn: 0 }); await tween(0.9, (k) => { s.coat.rotation.x = 0.26 * k; }); await dark(1, () => { m.g.visible = false; s.men.delete(pid); m.g.removeFromParent(); s.coat.rotation.x = 0; A.play("paper3", { gain: 0.3, rate: 0.6 }); A.play("keys", { gain: 0.3, delay: 0.5, dur: 0.6 }); }); },
+    async sold(id) { const s = S(), o = s.goods[id]; if (!o) return; const y = s.coat.rotation.x; A.play("paper1", { gain: 0.3, rate: 0.7 }); tween(0.8, (k) => { s.coat.rotation.x = y + 0.12 * Math.sin(k * Math.PI); }); await tween(0.6, (k) => { o.g.position.y = 0.005 + 0.12 * k; o.g.scale.setScalar(1 - 0.7 * k); }); o.g.removeFromParent(); delete s.goods[id]; },
+    async sell(pid) { const s = S(), m = man(pid); await put(pid, 0, -0.17, { turn: 0 }); await tween(0.9, (k) => { s.coat.rotation.x = 0.26 * k; }); await dark(1, () => { m.g.visible = false; s.men.delete(pid); m.g.removeFromParent(); s.coat.rotation.x = 0; A.play("paper3", { gain: 0.3, rate: 0.6 }); A.play("paper1", { gain: 0.3, rate: 0.7, delay: 0.5 }); }); },
   },
 
   // ------------------------------------------------ a piece that nobody has claimed
@@ -565,7 +561,6 @@ export const MORE = {
       s.g.add(candle("mid", 0.09, -0.4, -0.1), candle("low", 0.09, 0.41, -0.12));
       s.stakes = [Kit.gift("buttons"), Kit.gift("keepsake"), M.figure("effigy", { h: 0.1, finish: "ebony", base: "round" })];
       add(s.stakes[0], -0.22, 0.06); add(s.stakes[1], 0, 0.1); add(s.stakes[2], 0.22, 0.06);
-      blood(0.05, 0.14, 0.016, { dur: 0, dark: true, y: 0.002 });
       T.T.die.visible = true; T.T.die.position.set(-0.06, T.TOP + 0.03, -0.2);
     },
     end() { T.T.die.visible = true; },

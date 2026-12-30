@@ -5,6 +5,7 @@ import * as A from "./audio.js";
 import * as U from "./ui.js";
 import * as D from "./data.js";
 import { drawIcon } from "./icons.js";
+import * as People from "./people.js";
 import { windowGlass } from "./rain.js";
 import { V, rbox, moulding, put, metal, wood, plain, drawn, bend, gloss } from "./make.js";
 
@@ -122,27 +123,68 @@ export const signDraw = (x, name, cx, cy, s) => drawIcon(x, name, cx, cy, s * 0.
 export const digitDraw = (x, d, cx, cy, s) => { x.font = `bold ${Math.round(s * 1.1)}px 'Times New Roman', serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(d, cx, cy + s * 0.04); };
 
 // ---------- the mirror ----------
-const glasses = new Set();
+// Who is in the mirrors: you, and you are a shadow; and one more, who only comes when you keep still. They are seen through
+// the glass as if there were a room behind it. There is one pair of them, and whichever mirror you stand at has them.
+let she = null;
+const EYES = [[-0.031, 0.078, 0.098], [0.031, 0.078, 0.098]];
+async function other() {
+  if (she) return she;
+  she = { ready: false, of: null };
+  await People.load(["wren2", "tobias2"]);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), rt = new THREE.WebGLRenderTarget(384, 512, { samples: 4 });
+  const flat = async (name, color) => { // red: her. green: you
+    const p = await People.person(name, "stand", 1.2), m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false });
+    People.finer(p);
+    p.root.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = false; o.frustumCulled = false; } });
+    p.calm = p.energy = 0.35;
+    scene.add(p.root);
+    return p;
+  };
+  const p = await flat("wren2", 0xff0000), me = await flat("tobias2", 0x00ff00);
+  rt.texture.colorSpace = THREE.NoColorSpace;
+  scene.background = new THREE.Color(0x000000);
+  me.bones.Head.updateWorldMatrix(true, false);
+  const tall = V(0, 0.08, 0.05).applyMatrix4(me.bones.Head.matrixWorld).y;
+  return Object.assign(she, { p, me, tall, scene, cam, rt, head: V(0, 0, 0), turn: 0, step: 0, ready: true });
+}
+/** Draws them as they are seen from `eye` (in the glass's own space: z is towards you) through a glass of w by h that hangs with its middle `up` above the floor. yaw: which way you face. */
+function through(eye, w, h, up, yaw, u, dt, moving) {
+  const { p, me, tall, scene, cam, rt, head } = she, r = W.renderer, z = Math.max(0.3, eye.z), n = 0.05, k = n / z;
+  // straight in front of it you are where you would be; from the side the glass still doesn't let go of you
+  const reach = w * 0.24, cx = reach * Math.tanh(eye.x / reach), x = 2 * cx - eye.x, far = Math.max(0.55, z);
+  she.turn += Math.atan2(Math.sin(yaw - she.turn), Math.cos(yaw - she.turn)) * (1 - Math.exp(-7 * dt));
+  she.step += moving ? dt * 8.5 : 0;
+  me.root.scale.setScalar((up + eye.y) / tall);
+  me.root.position.set(x + (moving ? 0.012 * Math.sin(she.step) : 0), -up - (moving ? 0.014 * Math.abs(Math.sin(she.step)) : 0), -far);
+  me.root.rotation.y = she.turn;
+  me.update(dt, false);
+  p.root.visible = u.it.value > 0;
+  if (p.root.visible) { const side = cx > 0.02 ? -1 : 1; p.root.position.set(x + side * 0.27, -up + 0.13, -far - 0.42); p.root.rotation.y = -side * 0.12; p.update(dt, false); }
+  cam.position.set(eye.x, eye.y, z); cam.quaternion.identity(); cam.updateMatrixWorld();
+  cam.projectionMatrix.makePerspective((-w / 2 - eye.x) * k, (w / 2 - eye.x) * k, (h / 2 - eye.y) * k, (-h / 2 - eye.y) * k, n, 12, cam.coordinateSystem);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  p.bones.Head.updateWorldMatrix(true, false);
+  EYES.forEach((e, i) => { head.set(...e); p.bones.Head.localToWorld(head).project(cam); u.eyes.value[i].set(head.x, head.y); });
+  const was = r.getRenderTarget(), shadows = r.shadowMap.autoUpdate;
+  r.shadowMap.autoUpdate = false;
+  r.setRenderTarget(rt); r.clear(); r.render(scene, cam); r.setRenderTarget(was);
+  r.shadowMap.autoUpdate = shadows;
+}
 /**
- * A mirror's glass: the room as a dark reflection, and you in it, a shape. Stand still long enough and there is somebody
- * behind you. w, h: its size (an oval). signs: names of icons that come up in the breath.
+ * A mirror's glass: the room as a dark reflection, and you in it, as a shadow that does what you do. Keep still, and a second one
+ * flickers up behind your shoulder, her head down; then she looks up, at you. Move, and she never was.
+ * w, h: its size (an oval). signs: names of icons that come up in the breath.
  */
 export function mirrorGlass(w, h, { signs = [], oval = true } = {}) {
   const map = W.canvasTex(512, 256, (x) => { x.fillStyle = "#000"; x.fillRect(0, 0, 512, 256); x.fillStyle = "#fff"; signs.forEach((s, i) => { x.save(); x.translate(512 * ((i + 0.5) / signs.length), 128); x.scale(-1, 1); x.filter = "blur(2px)"; drawIcon(x, s, 0, 0, 128); x.restore(); }); });
   map.colorSpace = THREE.NoColorSpace;
-  const u = { t: { value: 0 }, at: { value: new THREE.Vector2(0, 0) }, near: { value: 0 }, it: { value: 0 }, breath: { value: 0 }, sign: { value: 0 }, lit: { value: 1 }, map: { value: map }, asp: { value: w / h }, oval: { value: oval ? 1 : 0 } };
+  const u = { t: { value: 0 }, at: { value: new THREE.Vector2(0, 0) }, seen: { value: null }, eyes: { value: [new THREE.Vector2(), new THREE.Vector2()] }, awake: { value: 0 }, it: { value: 0 }, me: { value: 0 }, breath: { value: 0 }, sign: { value: 0 }, lit: { value: 1 }, map: { value: map }, asp: { value: w / h }, oval: { value: oval ? 1 : 0 } };
   const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: "varying vec2 v; void main(){ v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: `
-    uniform float t, near, it, breath, sign, lit, asp, oval; uniform vec2 at; uniform sampler2D map; varying vec2 v;
+    uniform float t, it, me, awake, breath, sign, lit, asp, oval; uniform vec2 at, eyes[2]; uniform sampler2D map, seen; varying vec2 v;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
     float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
     float el(vec2 p, vec2 c, vec2 r){ return length((p - c) / r) - 1.; }
-    // a head and shoulders
-    float body(vec2 p, float s, float soft){
-      p /= s; float head = el(p, vec2(0., .28), vec2(.155, .205)), neck = max(abs(p.x) - .075, abs(p.y - .02) - .16) * 6.;
-      float sh = p.y + .16 + 1.7 * p.x * p.x * (1. + 2. * p.x * p.x); sh = max(sh, abs(p.x) - .46) * 4.;
-      return 1. - smoothstep(-soft, soft, min(min(head, neck), sh));
-    }
     void main(){
       if (oval > .5 && dot(v, v) > 1.) discard;
       if (oval < .5 && v.y > .36 && length(vec2(v.x, (v.y - .36) / .64)) > 1.) discard;
@@ -153,17 +195,18 @@ export function mirrorGlass(w, h, { signs = [], oval = true } = {}) {
       float door = max(abs(q.x - .34) - .13, abs(q.y - .02) - .52);
       c += vec3(.20, .09, .028) * exp(-abs(door) * 46.) * .5 * lit;
       c += vec3(.10, .045, .015) * lit * (.6 + .06 * sin(t * 9.)) * exp(-length(p - vec2(-.55, -.35)) * 2.2);
-      // who stands behind you. It is there only when you have stopped looking for it
-      float sway = .012 * sin(t * .7);
-      float b = body(p + at * vec2(.62, .3) - vec2(-.24 + sway, .16), .86, .16);
-      c = mix(c, vec3(.0004, .0003, .0003), b * it * .98);
-      vec2 e = p + at * vec2(.62, .3) - vec2(-.24 + sway, .16 + .86 * .30);
-      float eyes = exp(-pow(length((e - vec2(.045, 0.)) / vec2(.013, .007)), 2.)) + exp(-pow(length((e + vec2(.045, 0.)) / vec2(.013, .007)), 2.));
-      c += vec3(.5, .42, .3) * eyes * smoothstep(.75, 1., it) * .16;
-      // you
-      float me = body(p - at * vec2(.9, .5) - vec2(.06, -.22), 1.12, .06);
-      c = mix(c, vec3(.0022, .0016, .0013), me * .96);
-      c += vec3(.35, .19, .08) * lit * me * smoothstep(.35, 1.1, body(p - at * vec2(.9, .5) - vec2(.04, -.22), 1.12, .5)) * .03;
+      // you, and behind you
+      vec2 q2 = v * .5 + .5, b = vec2(0.), wide = vec2(0.);
+      for (int i = 0; i < 12; i++) { float f = float(i), a = f * 2.4, d = sqrt((f + .5) / 12.); vec2 o = vec2(cos(a) / asp, sin(a)) * d; b += texture2D(seen, q2 + o * .007).rg; wide += texture2D(seen, q2 + o * .035).rg; }
+      b /= 12.; wide /= 12.;
+      c += vec3(.075, .043, .022) * lit * me * exp(-dot(q2 - vec2(.5, .56), (q2 - vec2(.5, .56)) * vec2(7., 4.))); // what light there is, is behind you
+      c = mix(c, vec3(.0006, .0004, .0004), b.r * it * .985);
+      c += vec3(.35, .17, .06) * lit * b.r * (1. - wide.r) * (1. - wide.g) * it * .2; // the light, round her edge
+      c = mix(c, vec3(.0042, .0032, .0028), b.g * me * .97);
+      c += vec3(.35, .19, .08) * lit * b.g * (1. - wide.g) * me * .16;
+      vec2 px = vec2(asp, 1.); float gl = 0.;
+      for (int i = 0; i < 2; i++) gl += (1. - b.g) * exp(-pow(length((v - eyes[i]) * px / vec2(.0125, .0075)), 2.));
+      c += vec3(.62, .5, .36) * gl * awake * it * .3;
       // spots where the silver has gone
       float rot = smoothstep(.62, 1.02, n(p * 4.) * .4 + n(p * 11.) * .3 + n(p * 31.) * .3 + .34 * dot(v, v)); c = mix(c, vec3(.005, .0038, .0026), rot * .6);
       // breath, and what a finger has written in it
@@ -176,20 +219,46 @@ export function mirrorGlass(w, h, { signs = [], oval = true } = {}) {
       #include <colorspace_fragment>
     }` });
   const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m), to = V(0, 0, 0);
-  let still = 0;
+  const eye = V(0, 0, 0), at = V(0, 0, 0), dir = V(0, 0, 0), turned = new THREE.Quaternion(), up = V(0, 0, 0);
   const last = V(0, 0, 0);
+  let looked = 0, wait_ = 1.1, seen = 0, gap = 0;
+  const gone = () => { u.it.value = u.awake.value = 0; looked = seen = gap = 0; if (she?.of === o && she.p) she.p.look = null; return 0; };
   o.userData = { u, step(dt, on = true) {
     u.t.value += dt;
-    o.worldToLocal(to.copy(W.camera.position));
-    const d = to.length();
-    u.at.value.set(Math.max(-1, Math.min(1, to.x / Math.max(0.4, to.z) * 0.6)), Math.max(-0.6, Math.min(0.6, (to.y / Math.max(0.4, to.z)) * 0.6)));
-    still = on && d < 2.1 && to.z > 0 && last.distanceTo(W.camera.position) < 0.02 ? still + dt : Math.max(0, still - dt * 2);
+    o.worldToLocal(eye.copy(W.camera.position));
+    const d = eye.length(), moved = last.distanceTo(W.camera.position);
     last.copy(W.camera.position);
-    const k = Math.max(0, Math.min(1, (still - 1.6) / 3.2));
-    u.it.value += (k - u.it.value) * Math.min(1, dt * (k < u.it.value ? 9 : 1.4)); // it goes faster than it comes
+    u.at.value.set(Math.max(-1, Math.min(1, eye.x / Math.max(0.4, eye.z) * 0.6)), Math.max(-0.6, Math.min(0.6, (eye.y / Math.max(0.4, eye.z)) * 0.6)));
+    if (on && d < 3.4 && !she) other();
+    o.getWorldPosition(up);
+    const high = up.y, walks = moved > dt * 0.25, there = on && she?.ready && d < 3.2 && eye.z > 0.12;
+    u.me.value = there ? Math.min(1, u.me.value + dt * 3) : 0;
+    const draw = () => {
+      if (!there) return;
+      if (she.of !== o) { she.of = o; u.seen.value = she.rt.texture; }
+      W.camera.getWorldDirection(dir).applyQuaternion(o.getWorldQuaternion(turned).invert());
+      through(eye, w, h, high, Math.atan2(dir.x, -dir.z), u, dt, walks);
+    };
+    // she only comes for somebody who stands in front of it, looks into it and keeps still
+    up.project(W.camera);
+    const into = on && d < 2.5 && eye.z > 0.25 && Math.abs(eye.x) < eye.z * 0.95 && up.z < 1 && Math.abs(up.x) < 0.8 && Math.abs(up.y) < 0.85;
+    if (!into || walks) { if (seen > 0.4) wait_ = 1 + Math.random() * 1.5; gone(); draw(); return 0; } // one step, and there never was anybody
+    if (!there || (looked += dt) < wait_) { draw(); return 0; }
+    if (!seen) { she.p.pose("stand", 1.2); she.p.look = at.set(0.1, -0.9, 0.2); she.p.lookK = 1; she.p.snap(); }
+    seen += dt;
+    // she comes like a bad light: there, not there, there. And now and then she isn't, for a moment
+    if (G.reducedFlicker) u.it.value = Math.min(1, seen / 1.6);
+    else {
+      if (seen > 2 && (gap -= dt) < -0.14) gap = 0.5 + Math.random() * 2.4;
+      const COMES = [[0, 0.09, 0.5], [0.22, 0.29, 0.35], [0.5, 0.66, 0.85], [0.78, 0.84, 0.5], [0.98, 99, 1]], k = COMES.find(([a, b]) => seen >= a && seen < b)?.[2] || 0;
+      u.it.value = k * (seen > 2 && gap < 0 ? 0.08 + Math.random() * 0.4 : 0.93 + 0.07 * Math.sin(seen * 23) * Math.sin(seen * 7.1));
+    }
+    const knows = seen > 1.3; // then she looks up, at you
+    o.getWorldPosition(up);
+    if (knows) { she.p.look = at.lerp(eye, 1 - Math.exp(-4 * dt)); u.awake.value = Math.min(1, u.awake.value + dt * 0.8); }
+    draw();
     return u.it.value;
   } };
-  glasses.add(o);
   return o;
 }
 

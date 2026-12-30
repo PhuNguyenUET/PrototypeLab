@@ -124,6 +124,8 @@ export function gift(kind, y = 0.02, id = null) {
   return g;
 }
 
+/** What is taken from the body. The rest of what the tray asks for isn't. */
+const FLESH = new Set(["tooth", "eye", "finger"]);
 export const SETS = {
   // ------------------------------------------------ the fire
   camp: {
@@ -183,14 +185,12 @@ export const SETS = {
         tween(0.9, (k) => s.flames.forEach((f) => f.userData.set(1 - 0.9 * k)));
         await dark(2.1, async () => {
           await wait(0.35);
-          for (let i = 0; i < 5; i++) A.play("wet" + (1 + (i % 3)), { gain: 0.34, rate: 0.7 + 0.1 * (i % 3), delay: i * 0.31, pos: [0, 0.8, 0.1] });
           A.play("break1", { gain: 0.35, rate: 0.75, delay: 0.8 });
           m.g.visible = false;
           s.ring.forEach((q) => { q.f.position.x *= 0.86; q.f.position.z = -0.07 + (q.f.position.z + 0.07) * 0.86; q.f.rotation.y = q.yaw; });
-          blood(0, 0.15, 0.045); blood(0.05, 0.1, 0.018); blood(-0.06, 0.12, 0.014);
           s.flames.forEach((f) => f.userData.set(1));
         });
-        burst(V(0, 0.03, 0.15), { n: 6, color: 0x4a0d0b, spread: 0.05 });
+        burst(V(0, 0.03, 0.15), { n: 6, color: 0x2a1c12, spread: 0.05 });
         s.men.delete(pid);
         m.g.removeFromParent();
         await wait(0.6);
@@ -204,7 +204,7 @@ export const SETS = {
     },
     async sharpen(pid) {
       await place(pid, 0.27, 0.17, { turn: 0.6 });
-      for (let i = 0; i < 4; i++) { A.play("metal" + (1 + (i % 2)), { gain: 0.16, rate: 1.5 + i * 0.05 }); burst(V(0.31, 0.03, 0.13), { n: 5, color: 0xffb060, size: 0.0024, spread: 0.07, up: 0.05, life: 0.35, stay: 0 }); await wait(0.34); }
+      for (let i = 0; i < 4; i++) { A.play("metal2", { gain: 0.16, rate: 0.7 + i * 0.03, low: 2000 }); burst(V(0.31, 0.03, 0.13), { n: 5, color: 0xffb060, size: 0.0024, spread: 0.07, up: 0.05, life: 0.35, stay: 0 }); await wait(0.34); }
       tremble(man(pid).g);
       await goHome(pid);
     },
@@ -223,7 +223,7 @@ export const SETS = {
       s.bladeY = s.blade.position.y;
       s.basket = add(turned([[0.036, 0.0], [0.045, 0.02], [0.05, 0.045], [0.052, 0.046], [0.046, 0.02], [0.034, 0.004], [0, 0.004]], plain(0x6a4a28, { roughness: 0.95, side: THREE.DoubleSide })), 0, 0.045);
       const hay = heap(0.036, 0.036, 0.022, 0x7a6432); add(hay, 0, 0.045, 0, 0.012);
-      if (run().omens.blood > 0) { blood(0.03, -0.02, 0.03, { dur: 0, dark: true }); blood(-0.05, 0.12, 0.02, { dur: 0, dark: true, y: 0.005 }); }
+
       s.loose = [];
       this.heads();
     },
@@ -262,7 +262,7 @@ export const SETS = {
     faces() { for (const o of S().men.values()) if (o.g.parent && Math.abs(o.g.rotation.y) > 1) { const r0 = o.g.rotation.y; tween(1.2, (k) => { o.g.rotation.y = r0 + ((o.home.x > 0.01 ? -0.4 : 0.4) - r0) * k; }); } },
     /** Down to the neck, and most of the light goes. */
     close() { St.view(1.6, { pos: [0.13, 1.1, 0.5], look: [0, 0.995, -0.08], fov: 34 }); light({ lamp: 0.2, glow: 1.5 }, 1.4); },
-    /** The rope: the blade goes up by jerks as long as it is held, and slips when it is let go. */
+    /** The rope: the blade goes up by jerks. */
     haul(k, down, pid) {
       const s = S(), step = Math.floor(k * 9);
       s.blade.position.y = s.bladeY - 0.03 + 0.16 * (step + Math.min(1, (k * 9 - step) * 2.2)) / 9 + (down ? Math.sin(G.time * 47) * 0.002 : 0);
@@ -283,7 +283,7 @@ export const SETS = {
       A.play("metal2", { gain: 0.55, rate: 0.62 });
       await tween(0.2, (k) => { s.blade.position.y = top_ - (top_ - down) * k; }, (k) => k * k);
       b.value = 1;
-      A.play("woodhit7", { gain: 0.9, rate: 0.5 }); A.play("gong", { gain: 0.1, rate: 0.35, dur: 3.5 }); A.play("wet1", { gain: 0.7, rate: 0.7 }); A.play("crack1", { gain: 0.5, rate: 0.8 });
+      A.play("woodhit7", { gain: 0.9, rate: 0.5 }); A.play("gong", { gain: 0.1, rate: 0.35, dur: 3.5 }); A.play("crack1", { gain: 0.4, rate: 0.7 });
       const head = g.userData.head;
       if (head) {
         S().g.attach(head);
@@ -295,7 +295,7 @@ export const SETS = {
       m.fallen = head;
       m.head = "bare";
       g.rotation.z = 0;
-      blood(0.01, -0.02, 0.055, { dur: 2.6 }); blood(-0.035, 0.02, 0.024); blood(0.07, 0.06, 0.016); blood(-0.08, 0.09, 0.009); blood(0.03, 0.14, 0.011);
+      blood(0.01, -0.02, 0.05, { dur: 2.6 });
       // held in the dark a breath longer than is comfortable
       await wait(1.25);
       shake(1.6, 0.5);
@@ -303,7 +303,7 @@ export const SETS = {
       St.view(2.9, { pos: [0.06, 1.05, 0.46], look: [0.0, 0.87, 0.0], fov: 27 });
       light({ lamp: 0.1, glow: 1.1 }, 0.1);
       tween(0.9, (k) => { b.value = 1 - k; });
-      drip(V(0, 0.135, -0.055), 9, 0.36);
+      drip(V(0, 0.135, -0.055), 2, 0.8);
       if (head) tween(2.2, (k) => { head.rotation.z = 0.5 + 0.22 * Math.sin(k * 5) * (1 - k); });
       await wait(1);
       for (const x of lost) {
@@ -376,7 +376,7 @@ export const SETS = {
         A.play("hammer" + (1 + k), { gain: 0.55 + 0.1 * k, rate: 0.85 });
         if (nh) { nh.position.y = y + 0.1 - 0.05 * k; nh.rotation.y = -2.4 + 0.5 * k; }
         shake(0.7 + 0.35 * k, 0.22); tremble(n, 1.3, 0.3);
-        if (k < 2) blood(rnd(-0.05, 0.05), 0.1 + rnd(-0.02, 0.05), rnd(0.006, 0.014), { y: 0.004 });
+
         await wait(0.42 + 0.1 * k);
       }
       await wait(0.6);
@@ -384,7 +384,7 @@ export const SETS = {
       A.play("creak", { gain: 0.24, rate: 0.7 });
       if (nh) await tween(1.5, (k) => { nh.rotation.y = -1.4 * (1 - k) + 0.12 * k; nh.position.y = y; });
       n.userData.glow?.(0xffa850, 0.5);
-      A.play("bell3", { gain: 0.14, rate: 0.6 });
+      A.play("toll", { gain: 0.1 });
       for (const [j, x] of gains.entries()) { U.floater(s.g.localToWorld(V(0.05, 0.13 - 0.018 * j, 0.1)), x, "name"); await wait(0.42); }
       await wait(0.6);
       n.userData.glow?.(0, 0);
@@ -411,7 +411,6 @@ export const SETS = {
       add(s.tray, 0, 0.02);
       s.tools = d.tools.map((id, i) => { const g = this.tool(id); add(g, -0.155 + i * 0.105, 0.02, 0, 0.0085); return { id, g }; });
       s.scalpel = add(this.lie("scalpel", 0.12), 0.175, 0.025, 0, 0.0085);
-      blood(-0.08, 0.06, 0.012, { y: 0.0092, dur: 0, dark: true });
     },
     lie(part, h) { const g = new THREE.Group(), p = M.prop("instruments", { h, only: part, finish: "iron" }); p.rotation.x = -Math.PI / 2; p.position.set(0, 0.0035, h * 0.42); g.add(p); g.userData.glow = p.userData.glow; return g; },
     /** What each part of you is taken with. */
@@ -434,30 +433,63 @@ export const SETS = {
       return g;
     },
     place(a) { return a.do === "take" ? { at: [-0.155 + a.i * 0.105, 0.03, 0.0 - (a.i % 2 ? 0.02 : 0)], r: 0.045, h: 0.03, glow: S().tools[a.i].g.userData.glow } : { at: [0.175, 0.03, 0.06], r: 0.035, h: 0.03, below: true, glow: S().scalpel.userData.glow }; },
+    /** Quick, and mostly in the dark. What is of the body is taken; what isn't only stops being yours. */
     async take(act) {
-      const s = S(), { id, g } = s.tools[act.i], cam = W.rig.pos, b = W.uniforms().black;
-      // the doctor leans in; the instrument comes for you
-      const y0 = s.doc.position.y;
-      A.play("metal1", { gain: 0.3, rate: 1.2 });
-      const a = g.position.clone();
-      tween(2.2, (k) => { s.doc.position.set(0, y0 + 0.058 * Math.min(1, k * 4), -0.24 + 0.16 * k); s.doc.rotation.x = 0.16 * k; });
-      await tween(0.9, (k) => { g.position.lerpVectors(a, V(0, 0.25, 0.1), k); g.rotation.x = 0.7 * k; });
-      A.play("heart", { gain: 0.7, dur: 5 });
-      W.uniforms().blood.value = 0;
-      const p = V(0, 0.25, 0.1), eye = S().g.worldToLocal(cam.clone()).add(V(id === "eye" ? -0.012 : 0, -0.03, -0.1));
-      await tween(2.3, (k) => { g.position.lerpVectors(p, eye, k * k); g.rotation.x = 0.7 + 0.5 * k; W.uniforms().blood.value = 0.8 * k; g.position.x += Math.sin(k * 40) * 0.0012 * k; }, (k) => k);
+      const { id, g } = S().tools[act.i];
+      await (FLESH.has(id) ? this.pulled(id, g) : this.parted(id, g));
+      await wait(0.5);
+    },
+    async pulled(id, g) {
+      const b = W.uniforms().black, a = g.position.clone(), eye = S().g.worldToLocal(W.rig.pos.clone()).add(V(id === "eye" ? -0.012 : 0, -0.05, -0.16)), mid = V(0, 0.22, 0.1);
+      A.play("wooden_02", { gain: 0.2, rate: 0.7 });
+      await tween(0.45, (k) => { g.position.lerpVectors(a, mid, k); g.rotation.x = 0.7 * k; });
+      await tween(0.42, (k) => { g.position.lerpVectors(mid, eye, k * k); g.rotation.x = 0.7 + 0.4 * k; b.value = Math.max(0, k * 3 - 2); }, (k) => k);
       b.value = 1;
-      A.play("wet" + (1 + (act.i % 3)), { gain: 0.8, rate: 0.7 }); A.play(id === "tooth" ? "crack2" : id === "shadow" || id === "finger" ? "metal2" : "wet3", { gain: 0.5, delay: 0.12 }); A.play("breath", { gain: 0.35, rate: 1.4, delay: 0.7, dur: 2 });
+      A.play(id === "tooth" ? "crack2" : id === "eye" ? "wooden_03" : "lock", { gain: 0.4, rate: 0.65 });
       g.visible = false;
-      s.doc.position.set(0, y0, -0.24); s.doc.rotation.x = 0;
-      s.tools.forEach((t) => { if (t.g !== g) t.g.rotation.y += rnd(-0.2, 0.2); });
-      blood(-0.02, 0.05, 0.05, { y: 0.0095, dur: 0 }); blood(0.09, 0.15, 0.025, { y: 0.0055, dur: 0 }); blood(0.13, 0.24, 0.018, { dur: 0 });
-      await wait(2.4);
-      // what was taken lies on the tray, small and clean
-      const it = this.taken(id); add(it, -0.02, 0.04, 0.3, 0.0095);
+      add(this.taken(id), -0.02, 0.04, 0.3, 0.0095); // small and clean, on the tray
       St.view(0, { pos: [0, 1.26, 0.6], look: [0, 0.8, 0.03], fov: 38 });
-      await tween(2.2, (k) => { b.value = 1 - k; W.uniforms().blood.value = 0.8 * (1 - k); });
-      await wait(0.8);
+      await wait(0.6);
+      await tween(0.7, (k) => { b.value = 1 - k; });
+    },
+    async parted(id, g) {
+      const it = this.taken(id), a = g.position.clone(), up = V(0, 0.17, 0.11), rest = V(-0.02, 0.0095, 0.04), b = W.uniforms().black;
+      St.view(1, { pos: [0, 1.26, 0.6], look: [0, 0.83, 0.05], fov: 38 });
+      if (id === "shadow") { // the lamp goes out, and when it is back there is one thing more on the tray
+        A.play("switch", { gain: 0.3, rate: 0.6 });
+        await tween(0.35, (k) => { b.value = k; });
+        g.visible = false; add(it, rest.x, rest.z, 0.3, rest.y);
+        await wait(0.7);
+        await tween(0.8, (k) => { b.value = 1 - k; });
+        return;
+      }
+      g.visible = false;
+      add(it, a.x, a.z, 0, a.y);
+      const lift = (k) => { it.position.lerpVectors(a, up, k); it.rotation.set(id === "voice" ? 0.15 * k : 0.95 * k, 0, 0); };
+      if (id === "day") { // for a moment it is that afternoon again, and then you couldn't say which
+        light({ lamp: 1, glow: 2.4 }, 0.9);
+        A.play("birds", { gain: 0.1, dur: 2.4, low: 5000 });
+        await tween(0.9, lift);
+        await wait(1);
+        light({ lamp: 0.3, glow: 0.5 }, 1.1);
+        await tween(1.1, (k) => { it.traverse((o) => { if (o.isMesh) { o.userData.own ??= (o.material = o.material.clone()).color.clone(); o.material.color.copy(o.userData.own).multiplyScalar(1 - 0.72 * k); } }); });
+      } else if (id === "voice") { // and nothing makes a sound
+        A.numb(1.9);
+        await tween(0.7, lift);
+        await wait(1.2);
+        A.play("wooden_01", { gain: 0.25, rate: 0.6 });
+      } else { // one line, through your name
+        await tween(0.7, lift);
+        A.play("paper2", { gain: 0.3, rate: 0.6 });
+        const line = mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0x0c0806 }), -0.032, 0.012, 0.002, false);
+        line.rotation.x = -Math.PI / 2; it.add(line);
+        await tween(0.5, (k) => { line.scale.set(0.064 * k + 1e-4, 0.0022, 1); });
+        await wait(0.4);
+      }
+      const p = it.position.clone(), r = it.rotation.x;
+      await tween(0.7, (k) => { it.position.lerpVectors(p, rest, k); it.rotation.x = r * (1 - k); it.rotation.y = 0.3 * k; });
+      A.play("wooden_02", { gain: 0.14, rate: 0.8 });
+      light({ lamp: 0.42, glow: 1 }, 0.8);
     },
     taken(id) {
       const g = new THREE.Group();
@@ -467,10 +499,10 @@ export const SETS = {
         it.scale.setScalar(id === "voice" ? 1.25 : 1.5);
         if (id === "tooth") { it.rotation.z = 1.25; it.position.set(0.02, 0.012, 0); }
         if (id === "eye") it.rotation.set(-0.25, -0.2, 0);
-        if (id === "finger") it.rotation.y = 0.75; // the torn end towards you
+        if (id === "finger") it.rotation.y = 0.75 + Math.PI; // the nail towards you, not where it was
         g.add(it);
         if (it.userData.update) S().offs.push(W.onFrame(() => it.userData.update(G.time)));
-        blood(it.position.x, 0.004, 0.022, { y: 0.0006, parent: g });
+        if (FLESH.has(id)) blood(it.position.x, 0.004, 0.016, { y: 0.0006, parent: g, dur: 0 });
         return g;
       }
       if (id === "shadow") { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.1), new THREE.MeshBasicMaterial({ map: W.canvasTex(64, 128, (x) => { x.filter = "blur(2px)"; x.fillStyle = "#000"; x.beginPath(); x.arc(32, 26, 13, 0, 7); x.fill(); x.beginPath(); x.moveTo(8, 126); x.quadraticCurveTo(12, 42, 32, 42); x.quadraticCurveTo(52, 42, 56, 126); x.fill(); }), transparent: true })); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; g.add(m); }
@@ -485,11 +517,10 @@ export const SETS = {
       St.view(1.4, { pos: [0.06, 1.2, 0.46], look: [0.03, 0.79, 0.02], fov: 38 });
       await tween(0.7, (k) => { s.scalpel.position.lerpVectors(k0, V(0.04, 0.06, 0.02), k); s.scalpel.rotation.x = -0.5 * k; });
       for (let i = 0; i < 3; i++) {
-        A.play("noise_0" + (1 + (i % 2)), { gain: 0.25, rate: 1.3, dur: 0.5 }); A.play("wet" + (1 + i), { gain: 0.2, rate: 1.2 });
+        A.play("noise_0" + (1 + (i % 2)), { gain: 0.25, rate: 1.3, dur: 0.5 });
         await tween(0.55, (k) => { s.scalpel.position.set(0.05 - 0.09 * k, 0.05 + 0.008 * Math.sin(k * 6), 0.02 + 0.006 * i); }, (k) => k);
-        burst(V(-0.01, 0.05, 0.03), { n: 8, color: i % 2 ? 0x5a0b08 : 0xb98a52, size: 0.0035, spread: 0.05, up: 0.03, floor: 0.009 });
+        burst(V(-0.01, 0.05, 0.03), { n: 8, color: 0xb98a52, size: 0.0035, spread: 0.05, up: 0.03, floor: 0.009 });
         tremble(m.g, 0.8, 0.3);
-        blood(0.0 + i * 0.02, 0.05, 0.014 + i * 0.006, { y: 0.0093 });
       }
       await tween(0.8, (k) => { s.scalpel.position.lerpVectors(V(-0.04, 0.05, 0.03), k0, k); s.scalpel.rotation.x = -0.5 * (1 - k); });
       const p = m.g.position.clone();

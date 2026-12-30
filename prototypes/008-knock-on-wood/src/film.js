@@ -4,6 +4,7 @@
 import * as W from "./world.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
+import * as Voice from "./voice.js";
 
 const { THREE, G } = W;
 const V = (p) => (p.isVector3 ? p.clone() : new THREE.Vector3(...p));
@@ -20,7 +21,7 @@ export const setJump = (j) => (jump = j);
 export function end() { live?.stop(); }
 
 /**
- * shots: [{ id, dur, rate? (its clock runs this many times faster), line?: { who, text, far, at }, enter?(), cam(): { pos, look, fov, to?, lookTo?, fovTo? }, frame?(t, dt), cues?: [[t, fn]], shake? }]
+ * shots: [{ id, dur, rate? (its clock runs this many times faster), line?: { who, text, far, at, id (its voice) }, enter?(), cam(): { pos, look, fov, to?, lookTo?, fovTo? }, frame?(t, dt), cues?: [[t, fn]], shake? }]
  * reset() is run before every shot. click(i): the shot to go to on a click (null: nothing happens).
  * clicks(): whether a click does anything now; the hint and the cursor only promise what is true.
  * Resolves when the last shot is over or the whole thing is skipped. Never resolves if the game was left.
@@ -28,12 +29,15 @@ export function end() { live?.stop(); }
 export function play(shots, { reset, click, next, clicks = () => true } = {}) {
   end();
   if (G.auto) return Promise.resolve();
+  // a shot lasts at least as long as what is said in it
+  shots = shots.map((s) => (Voice.secs(s.line?.id) ? { ...s, dur: Math.max(s.dur, (s.line.at ?? 0.35) + Voice.secs(s.line.id) + 0.7) } : s));
+  Voice.need(shots.map((s) => s.line?.id));
   const gen = G.gen;
   const after = next || ((i) => i + 1), onClick = click || after;
   return new Promise((resolve) => {
-    const root = U.el("div", "film"), cap = U.el("p", "film__cap"), hint = U.el("p", "film__hint"), says = U.el("span"), ring = U.el("i", "film__ring");
+    const root = U.el("div", "film"), cap = U.el("p", "film__cap"), hint = U.el("p", "film__hint"), says = U.el("span");
     cap.setAttribute("aria-live", "polite");
-    hint.append(says, ring);
+    hint.append(says);
     root.tabIndex = -1;
     root.append(U.el("i", "film__bar"), U.el("i", "film__bar film__bar--low"), cap, hint);
     U.layers.over.append(root);
@@ -41,7 +45,7 @@ export function play(shots, { reset, click, next, clicks = () => true } = {}) {
     U.layers.lines.textContent = "";
 
     const from = jump?.from || 1;
-    let i = -1, shot = null, cam = null, t = 0, held = 0, esc = false, cue = 0;
+    let i = -1, shot = null, cam = null, t = 0, cue = 0;
     const hold = jump?.hold ?? null;
     jump = null;
     const enter = (n) => {
@@ -49,8 +53,9 @@ export function play(shots, { reset, click, next, clicks = () => true } = {}) {
       i = n; shot = shots[n]; t = 0; cue = 0;
       root.dataset.shot = String(n + 1);
       cap.textContent = "";
+      Voice.hush();
       const can = clicks();
-      says.textContent = (can ? "Click: next · " : "") + "Hold Esc: skip";
+      says.textContent = (can ? "Click: next · " : "") + "Esc: skip";
       root.classList.toggle("film--runs", !can);
       reset?.();
       shot.enter?.();
@@ -76,10 +81,12 @@ export function play(shots, { reset, click, next, clicks = () => true } = {}) {
         cap.className = "film__cap" + (l.far ? " film__cap--far" : "");
         if (l.who) cap.append(U.el("strong", "", l.who + (l.far ? " (far)" : "") + ". "));
         cap.append(U.el("span", "", l.text));
+        if (l.id && hold === null) Voice.say(l.id, { far: l.far, pos: l.far ? [-3.2, 1.3, -0.4] : undefined });
       }
     };
     const stop = () => {
       off();
+      Voice.hush();
       for (const [type, fn] of keys) removeEventListener(type, fn, true);
       root.remove();
       if (live === me) live = null;
@@ -95,20 +102,15 @@ export function play(shots, { reset, click, next, clicks = () => true } = {}) {
       if (!["Escape", " ", "Enter"].includes(e.key)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (e.key === "Escape") esc = true;
-      else if (!e.repeat) advance();
+      if (e.repeat) return;
+      if (e.key === "Escape") finish();
+      else advance();
     };
-    const up = (e) => { if (e.key === "Escape") esc = false; };
-    const blur = () => { esc = false; };
-    const keys = [["keydown", down], ["keyup", up], ["blur", blur]];
+    const keys = [["keydown", down]];
     for (const [type, fn] of keys) addEventListener(type, fn, true);
     root.addEventListener("click", advance);
     const off = W.onFrame((dt) => {
       if (gen !== G.gen) return stop();
-      held = Math.max(0, esc ? held + dt : held - dt * 3);
-      ring.style.setProperty("--k", Math.min(1, held / 0.9));
-      root.classList.toggle("film--holding", held > 0.02);
-      if (held >= 0.9) return finish();
       if (!shot) return;
       tick(Math.min(dt, 0.25));
       if (t >= shot.dur && hold === null) enter(after(i));

@@ -170,7 +170,7 @@ export async function shatter(fig, parent, { stone = true, floor, big = false, s
     await wait(0.4 * speed);
   } else all();
   A.play("break1", { gain: big ? 0.45 : 0.26, rate: big ? 0.55 : 0.85, pos: where });
-  A.play("dishes", { gain: big ? 0.22 : 0.1, rate: big ? 0.5 : 0.8, dur: big ? 1.6 : 0.8, low: 2600, pos: where });
+  A.play("wooden_03", { gain: big ? 0.3 : 0.18, rate: big ? 0.45 : 0.65, low: 1800, delay: 0.12, pos: where });
   if (big) A.play("gong", { gain: 0.22, rate: 0.45, dur: 4, pos: where });
   for (const s of list) if (!s.go) away(s, big ? 1.15 : 1);
   spray(big ? 0.3 : 0, 1, mid, 1);

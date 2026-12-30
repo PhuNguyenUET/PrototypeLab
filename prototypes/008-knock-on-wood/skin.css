@@ -2,7 +2,7 @@
 .stage { --char: #ecdfc0; }
 
 /* ---------- strips of charred wood ---------- */
-.ui .tagbtn, .title .tagbtn, .ui .order, .settings .lab-btn, .ui .paper.dietag__value, .ui .paper.dietag__bonus {
+.ui .tagbtn, :is(.title, .poster, .endcard) .tagbtn, .ui .order, .settings .lab-btn, .ui .paper.dietag__value, .ui .paper.dietag__bonus {
   position: relative; background: none; color: var(--char); border: solid transparent; border-width: 0;
   border-image: var(--skin-wood0) 14 48 fill / 6px 20px; box-shadow: none; border-radius: 0; clip-path: none;
   text-shadow: 0 -1px 0 #000, 0 1px 1px #000; filter: drop-shadow(0 3px 4px #000c);
@@ -11,17 +11,17 @@
 .ui .tagbtn:nth-of-type(4n+2) { border-image-source: var(--skin-wood1); }
 .ui .tagbtn:nth-of-type(4n+3) { border-image-source: var(--skin-wood2); }
 .ui .tagbtn:nth-of-type(4n) { border-image-source: var(--skin-wood3); }
-.ui .tagbtn--big, .title .tagbtn--big { border-image: var(--skin-big) 16 54 fill / 9px 30px; padding: 0.55em 2em; }
+.ui .tagbtn--big, :is(.title, .poster, .endcard) .tagbtn--big { border-image: var(--skin-big) 16 54 fill / 9px 30px; padding: 0.55em 2em; }
 /* the cut glows from below, and blood starts from the nail */
-.ui .tagbtn:hover:not(:disabled):not([aria-disabled]), .title .tagbtn:hover, .settings .lab-btn:hover, .ui .order:hover:not(:disabled), .ui .tagbtn:focus-visible {
+.ui .tagbtn:hover:not(:disabled):not([aria-disabled]), :is(.title, .poster, .endcard) .tagbtn:hover, .settings .lab-btn:hover, .ui .order:hover:not(:disabled), .ui .tagbtn:focus-visible {
   color: #ffd9a0; transform: translateY(-1px); text-shadow: 0 0 5px #ff6a1a, 0 0 14px #d63c0a, 0 1px 1px #000;
 }
 .ui .tagbtn::after { content: ""; position: absolute; left: 10px; top: 45%; width: 3px; height: 0; border-radius: 0 0 3px 3px; background: linear-gradient(#3a0302, #8c0d08 70%, #b3170d); transition: height 0.9s ease-in; pointer-events: none; }
 .ui .tagbtn:nth-of-type(even)::after { left: auto; right: 10px; }
 .ui .tagbtn:hover:not(:disabled)::after { height: 72%; }
-.ui .tagbtn:active:not(:disabled), .title .tagbtn:active, .settings .lab-btn:active, .ui .order:active:not(:disabled) { transform: translateY(2px) scale(0.98); filter: drop-shadow(0 1px 1px #000) brightness(0.75); }
+.ui .tagbtn:active:not(:disabled), :is(.title, .poster, .endcard) .tagbtn:active, .settings .lab-btn:active, .ui .order:active:not(:disabled) { transform: translateY(2px) scale(0.98); filter: drop-shadow(0 1px 1px #000) brightness(0.75); }
 .ui .tagbtn:disabled, .ui .tagbtn[aria-disabled="true"], .ui .tagbtn.spot--off { border-image-source: var(--skin-off); color: #ddd6ca; opacity: 1; cursor: default; text-shadow: 0 1px 2px #000; }
-.ui .tagbtn:focus-visible, .title .tagbtn:focus-visible, .settings .lab-btn:focus-visible { outline: 2px solid #ffd58a; outline-offset: 3px; }
+.ui .tagbtn:focus-visible, :is(.title, .poster, .endcard) .tagbtn:focus-visible, .settings .lab-btn:focus-visible { outline: 2px solid #ffd58a; outline-offset: 3px; }
 .ui .tagbtn kbd { border-color: #ecdfc066; }
 .ui .push__bar { background: #d63c0a; box-shadow: 0 0 8px #ff6a1a; bottom: 3px; }
 .ui .price { color: #ffb59a; }
@@ -102,6 +102,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ui .tagbtn, .ui .tagbtn::after, .ui .card { transition: none; }
-  .ui .tagbtn:hover, .title .tagbtn:hover, .ui .order:hover { transform: none; }
+  .ui .tagbtn:hover, :is(.title, .poster, .endcard) .tagbtn:hover, .ui .order:hover { transform: none; }
 }
 .settings input { accent-color: #c2401a; }
