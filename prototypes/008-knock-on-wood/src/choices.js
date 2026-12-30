@@ -8,6 +8,9 @@ import * as T from "./table.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as Relics from "./relics.js";
+import * as Goods from "./goods.js";
+import * as Keep from "./keep.js";
+import { heirloomName } from "./things.js";
 import * as Bot from "./bot.js";
 import * as St from "./stage.js";
 import * as Unease from "./unease.js";
@@ -30,7 +33,7 @@ export function toast(text, icon, id) {
   wait(3.2).then(() => t.remove());
 }
 const STAT = { atk: ["sword", "Attack"], guard: ["shield", "Guard"], hp: ["heart", "HP"], roll: ["die", "All rolls"] };
-export async function announce(events) {
+export async function announce(events, { won = false } = {}) {
   for (const e of events) {
     const who = nameOf(e.who);
     switch (e.t) {
@@ -42,17 +45,19 @@ export async function announce(events) {
       case "max": toast(`${who} ${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} most HP`, "heart"); break;
       case "carve": toast(`${who} ${STAT[e.stat][1]} +${e.n}`, STAT[e.stat][0]); break;
       case "omen": Unease.noticed(e.id); break;
-      case "heirloom": { const h = D.HEIRLOOMS[e.id]; await heirloom({ ...h, id: e.id }, e.level); break; }
+      case "dropped": { const it = D.RELICS[e.id] || D.KEEPSAKES[e.id]; if (it) toast(`${it.name} stays here`, it.icon, e.id); Keep.sync(); break; }
+      case "back": await U.line(D.TAKEN.back.replace("{name}", who), { hold: 4 }); T.syncSide(); break;
       case "join": toast(`${who} ${e.where === "shelf" ? "waits on the shelf" : "stands on the board"}`, "piece"); T.syncSide(); break;
       case "lose": toast(`${who} is gone`, "skull"); T.syncSide(); break;
       case "die": await U.line(`${who}. ${D.TEXT.lost[0]}`); T.syncSide(); break;
-      case "keepsake": toast(D.KEEPSAKES[e.id].name, D.KEEPSAKES[e.id].icon, e.id); break;
-      case "relic": toast(D.RELICS[e.id].name, D.RELICS[e.id].icon, e.id); break;
+      case "keepsake": toast(D.KEEPSAKES[e.id].name, D.KEEPSAKES[e.id].icon, e.id); Keep.sync(); break;
+      case "relic": toast(D.RELICS[e.id].name, D.RELICS[e.id].icon, e.id); Keep.sync(); break;
       case "head": toast(D.HEADS[e.id]?.name || "A head", "skull"); break;
       case "skill": toast(`${who}: ${D.SKILLS[e.id].name}`, D.SKILLS[e.id].icon); break;
       case "sharpen": toast(`${who}: ${D.SKILLS[e.id].name} sharpened`, D.SKILLS[e.id].icon); break;
-      case "buttons": if (e.n) toast(`${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} Buttons`, "button"); break;
-      case "knocks": toast(`${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} knocks`, "knock"); break;
+      case "buttons": if (won) await Keep.buttons({ look: true, back: false }); else Keep.buttons(); break;
+      case "gripped": toast("Your hand won't close", "knock"); break;
+      case "knocks": if (e.n) toast(`${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} knocks`, "knock"); break;
       case "puzzle": await U.line(e.text); break;
       case "page": await U.line(e.text, { cls: "verse" }); break;
       default: break;
@@ -60,11 +65,20 @@ export async function announce(events) {
   }
 }
 
+/** The table holds only so much: one of the relics stays behind. */
+async function full() {
+  const r = run();
+  const id = await spread(({ put, cards, done }) => {
+    put(D.FULL.title, D.FULL.note);
+    for (const id of R.leavable(r)) { const k = D.KEEPSAKES[id] || D.RELICS[id]; cards.append(card({ icon: k.icon, pic: id, name: k.name, value: k.effect, text: k.text }, () => done(id))); }
+  }, { auto: "bot", cls: "spread--full" });
+  return id === "bot" ? bot() : R.leaveRelic(r, id);
+}
 /** One of the few things that stay with you for good. */
 export async function heirloom(h, level) {
   if (G.auto) return;
   const gen = G.gen, veil = U.el("div", "veil heirloom"), paper = U.el("div", "paper heirloom__card");
-  paper.append(Relics.ico(h.id, h.icon, "heirloom__icon"), U.el("h3", "", h.name), U.el("p", "", h.effect[level - 1]), U.el("p", "dim", h.text));
+  paper.append(Relics.ico(heirloomName(h.id), h.icon, "heirloom__icon"), U.el("h3", "", h.name), U.rule(h.effect[level - 1]), U.el("p", "dim", h.text));
   veil.append(U.el("h2", "", level > 1 ? "It has got better at it." : "This one stays with you."), paper);
   A.play("musicbox", { gain: 0.12, rate: 0.8, dur: 4 });
   await new Promise((resolve) => {
@@ -97,7 +111,13 @@ const plainButton = (label, fn, back) => { const b = U.button(label, fn); if (ba
 
 // ---------- a set on the table ----------
 const commit = () => T.T.ctx.commit();
-async function staged(kind, data = {}) { await St.open(kind, SETS[kind], data); return SETS[kind]; }
+async function staged(kind, data = {}) {
+  const set = SETS[kind];
+  // the big places bring things that are only fetched when they are needed
+  await Promise.all([Goods.need(set.goods || []), W.loadModels(null, set.models || []), M.load((set.minis || []).filter((n) => !M.ready(n))), W.texturesReady(set.textures || [])]);
+  await St.open(kind, set, data);
+  return set;
+}
 const bot = () => { Bot.step(run(), T.meta()); return []; };
 const held = () => [...run().party, ...run().shelf];
 const LEAVE = -1;
@@ -183,7 +203,7 @@ async function piece(p) {
     const body = U.el("span", "card__body"), n = U.el("span", "numbers");
     n.append(U.stat("heart", h.hp, "HP"), U.stat("sword", "+" + h.atk, "Attack"), U.stat("shield", "+" + h.guard, "Guard"));
     body.append(n, U.stat(s.icon, s.name, s.name));
-    cards.append(card({ name: h.name, value: body, text: h.about[r.about[id] || 0], cls: "card--piece" }, () => done(true)));
+    cards.append(card({ name: h.name, value: body, text: R.aboutOf(r, id), cls: "card--piece" }, () => done(true)));
     foot.append(plainButton(D.PIECE_TEXT.take, () => done(true)), plainButton(D.PIECE_TEXT.leave, () => done(false), true));
   }, { cls: "spread--side" });
   if (!yes) { await set.lay(i); return R.takePiece(r, -1); }
@@ -200,14 +220,14 @@ async function event(p) {
   const r = run();
   if (G.auto) return bot();
   const info = R.eventInfo(r), fresh = St.on() !== info.id, set = await staged(info.id, info), leave = info.acts.find((a) => a.do === "leave");
-  if (fresh) U.line(info.text, { cls: "verse", hold: 4.5 });
+  if (fresh) U.line(info.bound ? `${info.text} ${info.bound}` : info.text, { cls: "verse", hold: info.bound ? 7 : 4.5 });
   const spots = [];
   info.acts.forEach((a, i) => {
     if (a === leave || (a.off && a.why === D.EVENT_WHY.done)) return;
     const at = typeof set.place === "function" ? set.place(a) : set.place[a.do];
-    spots.push({ ...at, glow: at.glow, id: i, label: a.head ? headCard(a.head).name : a.label, tip: a.note, off: a.off, why: a.off ? a.why : "" });
+    spots.push({ ...at, glow: at.glow, id: i, icon: a.icon, label: a.head ? headCard(a.head).name : a.label, tip: a.note, off: a.off, why: a.off ? a.why : "" });
   });
-  const i = await St.ask({ spots, foot: [{ id: LEAVE, label: leave.label, back: true }] });
+  const i = await St.ask({ spots, foot: leave ? [{ id: LEAVE, label: leave.label, back: true }] : [] });
   const a = i === LEAVE ? leave : info.acts[i], act = { do: a.do, i: a.i };
   if (a.need === "piece") {
     act.pid = await St.who(a.label, () => ({ tip: a.note }));
@@ -267,37 +287,38 @@ async function camp() {
 async function saw() {
   const r = run();
   if (G.auto) return bot();
-  const fresh = St.on() !== "saw", set = await staged("saw");
-  if (fresh) U.line(D.SAW_TEXT.intro, { cls: "verse", hold: 3 });
-  const pid = await St.who(D.SAW_TEXT.which, (id) => (R.sawOptions(r, id).length ? { tip: `−${D.SAW_HP} most HP` } : { off: true, why: "There is nothing to put on it." }), D.SAW_TEXT.wait);
-  if (!pid) return R.sawLeave(r);
-  await set.lay(pid);
-  const opts = R.sawOptions(r, pid), bare = r.pieces[pid].head === "bare";
-  const spots = opts.map((o, i) => {
-    const c = headCard(o.head === "own" ? pid : o.head), id = o.head === "own" ? pid : o.head, x = { id: i, label: o.head === "own" ? D.SAW_TEXT.own : c.name, tip: `${c.value}. ${c.text}` };
-    if (o.from) { const g = St.man(o.from).g; return { ...x, at: [g.position.x, 0.142, g.position.z], r: 0.042, h: 0.15, glow: g.userData.glow, why: `Cut from ${nameOf(o.from)}, who is left without.` }; }
-    const h = St.S.loose.find((l) => l.id === id).g;
-    return { ...x, at: [h.position.x, 0.07, h.position.z], r: 0.036, h: 0.06, glow: h.userData.glow };
-  });
-  const k = await St.ask({ spots, text: D.SAW_TEXT.onto, foot: [{ id: LEAVE, label: D.UI.back, back: true }] });
-  const go = k !== LEAVE && (bare && !opts[k].from ? "cord" : await St.ask({ spots: [{ id: "cord", label: D.SAW_TEXT.cut, at: [-0.205, 0.3, -0.09], r: 0.04, h: 0.45, glow: St.S.rig.userData.glow }], foot: [{ id: null, label: D.UI.back, back: true }] }));
-  if (!go) { await set.unlay(pid); return []; }
-  const o = opts[k], events = R.sawPiece(r, pid, o.head, o.from);
-  commit();
-  if (o.from) {
-    await set.unlay(pid);
-    await set.lay(o.from);
-    await set.fall(o.from);
-    await set.raise(o.from);
-    St.goHome(o.from);
+  const p = r.pending[0], fresh = St.on() !== "saw", set = await staged("saw");
+  let events = [], pid = p.pid;
+  if (!pid) {
+    if (fresh) U.line(D.SAW_TEXT.intro, { cls: "verse", hold: 3 });
+    const loses = (id) => { const q = r.pieces[id], d = R.describe(r, id); return q.head === "bare" ? D.SAW_TEXT.keeps : `${D.SAW_TEXT.loses}: Attack ${d.atk}, ${R.skillsOf(q).map((s) => D.SKILLS[s.id].name).join(", ")}`; };
+    pid = await St.who(D.SAW_TEXT.which, (id) => ({ tip: loses(id) }), D.SAW_TEXT.wait);
+    if (!pid) return R.sawLeave(r);
     await set.lay(pid);
-  } else St.S.loose.find((l) => l.id === (o.head === "own" ? pid : o.head)).g.visible = false;
-  if (!bare) await set.fall(pid);
-  await set.raise(pid);
+    const bare = r.pieces[pid].head === "bare";
+    // the rope is in your hand: nothing falls unless you have drawn it all the way
+    if (!bare) {
+      set.close();
+      if (!(await St.holdDown(D.SAW_TEXT.rope, (k, down) => set.haul(k, down, pid), { speed: 0.36 }))) { await set.unhaul(); await set.unlay(pid); return []; }
+    }
+    events = R.sawCut(r, pid);
+    commit();
+    T.syncSide();
+    if (!bare) await set.fall(pid, events.find((e) => e.t === "cut").lost.map((id) => D.SKILLS[id]));
+  } else { await set.lay(pid, true); }
+  // and now it needs another
+  const offers = R.sawOffers(r), spots = await set.offer(offers, pid);
+  const i = await St.ask({ text: D.SAW_TEXT.onto, spots: offers.map((o, k) => {
+    const c = headCard(o.head === "own" ? pid : o.head), s = o.knows && skillCard(o.knows);
+    return { id: k, label: o.head === "own" ? D.SAW_TEXT.own : c.name, ...spots[k], tip: c.value, body: () => { const b = U.el("div"); b.append(U.rule(c.text)); if (s) b.append(U.el("p", "", `${s.name}: ${s.text}`)); return b; }, why: c.note };
+  }) });
+  const o = offers[i], more = R.sawTake(r, i), q = r.pieces[pid];
+  commit();
+  await set.raise(pid, i, [`Attack ${R.describe(r, pid).atk}`, ...R.skillsOf(q).filter((s) => s.own || s.id === o.knows).map((s) => D.SKILLS[s.id].name)]);
   set.heads();
   await St.goHome(pid);
   T.syncSide();
-  return events;
+  return more;
 }
 
 // ---------- the Mouth ----------
@@ -305,9 +326,10 @@ async function mouth() {
   const r = run(), o = D.MOUTH.offers;
   if (G.auto) return bot();
   const fresh = St.on() !== "mouth", set = await staged("mouth");
-  if (fresh) U.line(D.MOUTH.intro, { cls: "verse", hold: 3.5 });
+  const holds = R.mouthHolds(r);
+  if (fresh) U.line(holds ? `${D.MOUTH.intro} ${D.BOUND.mouth.text}` : D.MOUTH.intro, { cls: "verse", hold: holds ? 6 : 3.5 });
   const can = (kind) => held().some((id) => R.canFeed(r, kind, id));
-  const kind = await St.ask({ foot: [{ id: "nothing", label: o.nothing.name, tip: o.nothing.note, back: true }],
+  const kind = await St.ask({ foot: holds ? [] : [{ id: "nothing", label: o.nothing.name, tip: o.nothing.note, back: true }],
     spots: ["piece", "head"].map((k) => ({ id: k, label: o[k].name, tip: o[k].note, off: !can(k), ...set.spots[k] })) });
   if (kind === "nothing") { const events = R.mouthGive(r, "nothing"); commit(); await set.refuse(); return events; }
   const pid = await St.who(D.MOUTH.choose, (id) => { const x = D.RELICS[D.ROLES[id].relic]; return { off: !R.canFeed(r, kind, id), tip: kind === "piece" ? `${x.name}: ${x.effect}` : o.head.note }; });
@@ -391,8 +413,9 @@ async function chair() {
   const r = run();
   if (G.auto) return bot();
   const set = await staged("chair"), none = D.CHAIR.stakes.findIndex((s) => s.none);
-  U.line(D.CHAIR.text, { cls: "verse", hold: 4.5 });
-  const i = await St.ask({ foot: [{ id: none, label: D.CHAIR.stakes[none].label, back: true }],
+  const holds = R.chairHolds(r);
+  U.line(holds ? `${D.CHAIR.text} ${D.BOUND.chair.text}` : D.CHAIR.text, { cls: "verse", hold: holds ? 7 : 4.5 });
+  const i = await St.ask({ foot: holds ? [] : [{ id: none, label: D.CHAIR.stakes[none].label, back: true }],
     spots: D.CHAIR.stakes.slice(0, none).map((s, i) => ({ id: i, label: s.label, tip: s.note, off: !R.canStake(r, i), why: R.canStake(r, i) ? "" : R.relic(r, "voice") ? "You have no voice to call it with." : "Not enough to put down.", at: set.AT[i], r: 0.06, h: 0.08, glow: St.S.stakes[i].userData.glow })) });
   const events = R.chairPlay(r, i), dice = events.find((e) => e.t === "dice");
   commit();
@@ -435,6 +458,16 @@ async function house() {
   return id ? R.takeFind(r, id) : R.leaveHouse(r);
 }
 
+/** Not finished: the last square goes in, and the board turns over. */
+async function turn() {
+  const r = run();
+  let events = [];
+  if (G.auto) return R.turnBoard(r);
+  await U.line(D.FINAL.turn);
+  await T.flip(() => { events = R.turnBoard(r); });
+  await U.line(D.FINAL.turned);
+  return events;
+}
 async function final() {
   const r = run(), options = R.finalOptions(r);
   const id = await spread(({ put, cards, done }) => {
@@ -444,7 +477,7 @@ async function final() {
   return R.finalChoice(r, id);
 }
 
-const HANDLERS = { reward, keepsake, carve, sharpen, piece, event, camp, saw, mouth, pedlar, chair, book, final };
+const HANDLERS = { reward, keepsake, carve, sharpen, piece, event, camp, saw, mouth, pedlar, chair, book, turn, final, full };
 /** Runs the open choice until it is off the list. */
 export async function resolve(p, commit) {
   const r = run(), gen = G.gen;

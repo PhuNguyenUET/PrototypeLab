@@ -1,60 +1,93 @@
-// What is kept between runs: marks, upgrades, descriptions, things seen, endings. Pure: plain JSON, no DOM.
+// What is kept between games: what was found in the house, its places, descriptions, things seen, endings. Pure: plain JSON, no DOM.
 import * as D from "./data.js";
 import * as C from "./core.js";
+import { posted } from "./fight.js";
 
 export function freshMeta() {
-  return { v: 5, heirlooms: {}, milestones: C.freshTally(), marks: 0, earned: 0, upgrades: {}, runs: 0, deaths: 0, puzzles: {}, endings: {}, pages: {},
+  return { v: 6, heirlooms: {}, tally: C.freshTally(), found: {}, rooms: [], drift: [], hung: [], guests: [], runs: 0, deaths: 0, puzzles: {}, endings: {}, pages: {},
     about: {}, runsWith: {}, marked: {}, greet: "none", seen: { kinds: {}, verses: {}, hints: {}, keepsakes: {} }, youUnlocked: false };
 }
+// what the marks on the doorframe used to buy, as things found in the house
+const OLD = { hp: ["wax1", "wax2", "wax3", "wax4"], atk: ["whetstone", "gouge"], guard: ["baize", "offcut"], knock: ["knocker", "beak"], rest: ["bellows", "tongs"], skill: ["page"], keep: ["toykey"],
+  pocket: ["tin"], lamp: ["oilcan"], choose: ["lens"], soldier: ["soldier"], gambler: ["gambler"], doctor: ["doctor"], shield: ["shield"] };
+/** Brings what an older version kept up to date. Nothing that was earned is lost. */
+export function migrate(old) {
+  const meta = { ...freshMeta(), ...old };
+  if (!old || old.v >= 6) return meta;
+  meta.v = 6;
+  meta.tally = { ...C.freshTally(), ...old.milestones, runs: meta.runs };
+  for (const id in old.upgrades || {}) for (const x of (OLD[id] || []).slice(0, old.upgrades[id])) meta.found[x] = true;
+  for (const [id, x] of Object.entries(D.LOOT)) if (x.kind === "heirloom" && (meta.heirlooms[x.id] || 0) >= x.level) meta.found[id] = true;
+  for (const k of ["marks", "earned", "upgrades", "milestones", "between"]) delete meta[k];
+  return meta;
+}
 
-export const upgradeLevel = (meta, id) => meta.upgrades[id] || 0;
-export const upgradeCost = (meta, id) => D.UPGRADES[id].costs[upgradeLevel(meta, id)] ?? null;
-export function buyUpgrade(meta, id) {
-  const cost = upgradeCost(meta, id);
-  if (cost === null || meta.marks < cost) return false;
-  meta.marks -= cost;
-  meta.upgrades[id] = upgradeLevel(meta, id) + 1;
+// ---------- the house: what has been found in it ----------
+/** {hp: 2, atk: 1, ...}: what everything found adds to a game. */
+export function upgradesOf(meta) {
+  const u = {};
+  for (const id in meta.found) for (const [k, n] of Object.entries(D.LOOT[id]?.up || {})) u[k] = (u[k] || 0) + n;
+  return u;
+}
+/** Every statue that is yours, those of the first evening included. */
+export const statuesOf = (meta) => [...D.STARTERS, ...D.ALWAYS_FOUND, ...Object.keys(meta.found).filter((id) => D.LOOT[id]?.kind === "statue").map((id) => D.LOOT[id].role), ...(meta.youUnlocked ? ["you"] : [])];
+/** Can this place be walked into? */
+export const placeOpen = (meta, place) => meta.rooms.includes(place) && (!D.PLACES[place].needs || !!meta.found[D.PLACES[place].needs]);
+/** Can it be found yet? What it waits for: other finds, a room, something done in a game. */
+export const reachable = (meta, id) => { const w = D.LOOT[id].when; return !w || ((w.found || []).every((x) => meta.found[x]) && (!w.room || meta.rooms.includes(w.room)) && Object.entries(w.tally || {}).every(([k, n]) => (meta.tally[k] || 0) >= n)); };
+/** The front door is free and the last square found: the board can be turned over. */
+export const complete = (meta) => nailsLeft(meta) === 0 && !!meta.found.tile;
+/** What still lies in a place. */
+export const lootIn = (meta, place) => [...Object.keys(D.LOOT).filter((id) => D.LOOT[id].place === place && reachable(meta, id)), ...meta.drift.filter((d) => d.place === place).map((d) => d.id)].filter((id) => !meta.found[id]);
+/** Finds something. Returns its entry in D.LOOT, or null if it was found before. */
+export function find(meta, id) {
+  const x = D.LOOT[id];
+  if (!x || meta.found[id]) return null;
+  meta.found[id] = true;
+  if (x.kind === "heirloom") meta.heirlooms[x.id] = Math.max(meta.heirlooms[x.id] || 0, x.level);
+  if (x.kind === "statue") meta.guests.push(x.role);
+  meta.drift = meta.drift.filter((d) => d.id !== id);
+  return x;
+}
+export const nailsLeft = (meta) => D.NAILS.length - meta.hung.length;
+/** What could be hung up by the front door (or pulled with) now. The pliers only when the others are done. */
+export const hangable = (meta) => D.NAILS.filter((id) => meta.found[id] && !meta.hung.includes(id) && (id !== "pliers" || meta.hung.length === D.NAILS.length - 1));
+export function hang(meta, id) {
+  if (!hangable(meta).includes(id)) return false;
+  meta.hung.push(id);
   return true;
 }
+/** After a game: at most one new place; if none is due, something small lies in one you know. Returns {place} or {drift}. */
+export function changeHouse(meta) {
+  const due = Object.keys(D.PLACES).find((id) => !meta.rooms.includes(id) && Object.entries(D.PLACES[id].when).some(([k, n]) => meta.tally[k] >= n));
+  if (due) { meta.rooms.push(due); return { place: due }; }
+  const next = Object.keys(D.LOOT).find((id) => D.LOOT[id].drift && !meta.found[id] && !meta.drift.some((d) => d.id === id));
+  const rooms = meta.rooms.filter((id) => placeOpen(meta, id));
+  if (!next || !rooms.length) return {};
+  const d = { id: next, place: rooms[(meta.runs * 5 + 1) % rooms.length] };
+  meta.drift.push(d);
+  return { drift: d };
+}
+
 /** True the first time only. */
 export function hint(meta, key) {
   if (meta.seen.hints[key]) return false;
   meta.seen.hints[key] = true;
   return true;
 }
-export function earnedMarks(run) {
-  const s = run.stats, M = D.MARKS;
-  const lines = [
-    { id: "square", count: s.squares, n: s.squares * M.square },
-    { id: "elite", count: s.elites, n: s.elites * M.elite },
-    { id: "boss", count: s.bosses, n: s.bosses * M.boss },
-    { id: "page", count: s.pages, n: s.pages * M.page },
-    { id: "ending", count: run.over?.won ? 1 : 0, n: run.over?.won ? M.ending : 0 },
-  ];
-  return { lines, total: Math.ceil(lines.reduce((a, l) => a + l.n, 0)) };
-}
 const WORST = ["fed", "sold", "left", "head", "hurt", "died"];
 const worst = (deeds) => WORST.find((k) => deeds.includes(k)) || "kept";
 
-/** Folds a finished run into meta, once. Returns the marks breakdown. */
+/** Folds a finished run into meta, once, and lets the house change. Returns what changeHouse does. */
 export function endRun(meta, run) {
-  const got = earnedMarks(run);
   meta.runs++;
-  if (!run.over?.won) {
-    meta.deaths++;
-    if (meta.deaths === 1) got.total = Math.max(got.total, 3); // the first upgrade is always affordable
-  } else {
+  if (!run.over?.won) meta.deaths++;
+  else if (run.over.ending) {
     meta.endings[run.over.ending] = true;
     if (run.over.ending === "D") meta.youUnlocked = true;
   }
-  // what the run earned, and what only the counting of runs earns
-  if (run.tally) {
-    meta.milestones = { ...run.tally, runs: meta.runs };
-    Object.assign(meta.heirlooms, run.heirlooms);
-    got.heirlooms = C.earn(meta.milestones, meta.heirlooms);
-  } else got.heirlooms = [];
-  meta.marks += got.total;
-  meta.earned += got.total;
+  if (run.tally) meta.tally = { ...run.tally, runs: meta.runs };
+  const got = changeHouse(meta);
   Object.assign(meta.puzzles, run.puzzles);
   Object.assign(meta.pages, run.puzzles);
   for (const k in run.seen) { meta.seen.kinds[k] = true; meta.seen.verses[k] = true; }
@@ -64,7 +97,7 @@ export function endRun(meta, run) {
     const deeds = run.deeds[id] || [];
     meta.runsWith[id] = (meta.runsWith[id] || 0) + 1;
     const cut = deeds.some((k) => ["fed", "sold", "head"].includes(k));
-    meta.about[id] = Math.max(meta.about[id] || 0, cut || meta.runsWith[id] >= 5 ? 2 : 1);
+    meta.about[id] = Math.max(meta.about[id] || 0, meta.runsWith[id] >= 8 ? 3 : cut || meta.runsWith[id] >= 4 ? 2 : 1);
     if (C.isStarter(id) || deeds.length) meta.marked[id] = worst(deeds);
   }
   const all = Object.values(run.deeds).flat();
@@ -72,6 +105,12 @@ export function endRun(meta, run) {
   return got;
 }
 
+/** What its card says of it: what was done to it last time, or as much as is known by now. from: a run, or meta. */
+export function aboutOf(from, pid) {
+  const m = from.marked?.[pid], n = from.about?.[pid] || 0;
+  if (m && m !== "kept") return D.SCARS[pid]?.[m === "sold" ? "fed" : m] || D.MARKED[m];
+  return n > 2 ? D.KNOWN[pid] : m && D.MARKED[m] && n < 2 ? D.MARKED[m] : D.ROLES[pid].about[n];
+}
 /** For piece cards. Also works before and after a fight. */
 export function describe(run, pid) {
   const p = run.pieces[pid], role = D.ROLES[pid], head = C.headInfo(p);
@@ -81,8 +120,8 @@ export function describe(run, pid) {
   const atk = head.atk + p.atk + p.roll + C.up(run, "atk") + (C.relic(run, "cap") ? D.RELIC_N.cap : 0);
   const guard = role.guard + p.guard + p.roll + C.up(run, "guard") + (C.has(run, "leg") ? 2 : 0);
   return {
-    name: role.name, headName: p.head === "own" ? "" : head.name, about: m && D.MARKED[m] ? D.MARKED[m] : role.about[run.about[pid] || 0],
-    marked: !!(m && D.MARKED[m]), hp: p.hp, max: p.max, atk, guard, atkDie: extra("milktooth"), guardDie: extra("knuckle"), far: head.far,
+    name: role.name, headName: p.head === "own" ? "" : head.name, about: p.turned ? D.TAKEN.card : aboutOf(run, pid),
+    marked: !!(m && D.MARKED[m]), hp: p.hp, max: p.max, atk, guard, atkDie: extra("milktooth"), guardDie: extra("knuckle"), far: head.far, post: role.post, posted: !!run.fight?.pieces[pid] && posted(run, pid),
     skills: C.skillsOf(p).map((s) => {
       const def = C.skillDef(s.id, s.up);
       const plus = (def.base || 0) + p.roll + (def.ops.some((o) => o.dmg) ? p.atk : def.ops.some((o) => o.guard) ? p.guard : 0);

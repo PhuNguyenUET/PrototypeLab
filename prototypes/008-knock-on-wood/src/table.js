@@ -1,11 +1,14 @@
 // The table: lamp, die, bell, the path board and what stands beside it. Also picking with the pointer.
 import * as W from "./world.js";
 import * as M from "./minis.js";
+import * as Goods from "./goods.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
-import { makeDie, makeBell } from "./figures.js";
+import { makeDie } from "./figures.js";
+import { bell as makeBell, curlShape } from "./things.js";
+import { pine, rbox } from "./make.js";
 import * as Dice from "./dice.js";
 
 const { THREE, G, mesh, plain, tween, wait } = W;
@@ -24,7 +27,7 @@ export function build(parlour, ctx) {
   const lamp = W.model("Lantern_01", { h: 0.3 });
   lamp.position.set(-0.6, TOP, -0.34);
   lamp.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  T.flame = mesh(new THREE.SphereGeometry(0.012, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd394 }), -0.6, TOP + 0.13, -0.34, false);
+  T.flame = mesh(new THREE.SphereGeometry(0.012, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd394 }), -0.6, TOP + 0.106, -0.34, false);
   T.flame.scale.y = 2.1;
   const glow = W.lightLantern(lamp, 0.3);
   glow.position.copy(T.flame.position);
@@ -86,10 +89,14 @@ export function onPlane(ev, y) {
   const k = (y - ray.ray.origin.y) / ray.ray.direction.y;
   return k > 0 ? ray.ray.at(k, new THREE.Vector3()) : null;
 }
+let kept = null; // the thing of yours the pointer is on
 function listen() {
   const c = W.canvas;
   c.addEventListener("pointermove", (ev) => {
     const hit = hitAt(ev);
+    if (hit?.kind === "keep") { T.handlers.move?.(null, ev); c.style.cursor = "help"; return U.tip((kept = hit), hit.tip()); }
+    if (kept) U.tip(null);
+    kept = null;
     c.style.cursor = hit && T.handlers.cursor?.(hit) !== false ? "pointer" : "";
     T.handlers.move?.(hit, ev);
   });
@@ -106,18 +113,25 @@ export function handle(h) { T.handlers = h || {}; U.tip(null); if (W.canvas) W.c
 function pathView() {
   const r = run(), n = r?.nodes[r.pos];
   const sx = n ? n.x * SIDE : 0, sz = n ? n.z * SIDE : 0, k = T.zoom;
+  // the other side is all in one line, and whoever sits at the end of it is seen whole
+  if (r?.act === D.LAST.act) { const u = (0.4 - (n?.z ?? 0.4)) / 0.75; return { pos: [0.03, 1.5 - 0.08 * u, 1.24 - 0.3 * u], look: [0.03, 0.9 + 0.02 * u, -0.06 - 0.14 * u], fov: THREE.MathUtils.lerp(38, 48, k) }; }
   const lx = THREE.MathUtils.lerp(sx * 0.55 + 0.05, 0.04, k), lz = THREE.MathUtils.lerp(sz * 0.45 + 0.03, 0.03, k);
   return { pos: [lx, 1.56, lz + 0.8], look: [lx, 0.79, lz], fov: THREE.MathUtils.lerp(42, 54, k) };
 }
 export const FIGHT_VIEW = { pos: [0.02, 1.7, 0.98], look: [0.02, 0.825, 0.015], fov: 33 };
-export function frameBoard(dur = 0.9) { const v = T.view === "fight" ? FIGHT_VIEW : pathView(); return W.camTo(v.pos, v.look, dur, v.fov); }
+const TALL_VIEW = { pos: [0.02, 1.56, 1.2], look: [0.02, 0.888, 0.0], fov: 35 };
+/** Without your left eye you turn your head: what lies on the left comes out of the dark. */
+export function frameBoard(dur = 0.9) {
+  const v = T.view === "fight" ? (run()?.fight?.foes?.some((e) => e.type.startsWith("host")) ? TALL_VIEW : FIGHT_VIEW) : pathView(), turn = run()?.relics.includes("eye") ? -0.09 : 0;
+  return W.camTo([v.pos[0] + turn, v.pos[1], v.pos[2]], [v.look[0] + turn, v.look[1], v.look[2]], dur, v.fov);
+}
 export function wheel(dir) { T.zoom = Math.max(0, Math.min(1, T.zoom + dir * 0.34)); frameBoard(0.35); }
 export function look(pos, at, fov, dur = 0.8) { return W.camTo(pos, at, dur, fov); }
 
 // ---------- the path board ----------
 const xz = (n) => [n.x * SIDE, n.z * SIDE];
 export function nodeWorld(id, y = 0.004) { const n = run().nodes[id]; return new THREE.Vector3(n.x * SIDE, BOARD_Y + y, n.z * SIDE); }
-const PROP_GATE = ["campfire", "guillotine"], GATE = { camp: ["campfire", 0.035], saw: ["guillotine", 0.1], mouth: ["mouths", 0.06, "paint"], pedlar: ["pedlar", 0.09, "paint"], chair: ["neighbour", 0.05, "paint"], event: ["angel", 0.08, "stone"] };
+const PROP_GATE = ["campfire"], GATE = { camp: ["campfire", 0.035], saw: ["guillotine", 0.1], mouth: ["mouths", 0.06, "paint"], pedlar: ["pedlar", 0.09, "paint"], chair: ["girl", 0.055, "ebony"], event: ["angel", 0.08, "stone"] };
 function darken(tile) { tile.material = tile.material.clone(); tile.material.color.set(0x857a70); }
 export function syncBoard() {
   const r = run();
@@ -132,10 +146,11 @@ export function syncBoard() {
       const [x, z] = xz(n), t = { node: n };
       T.tiles[n.id] = t;
       if (n.kind === "boss") {
-        t.fig = M.figure(act.boss, { h: 0.19, finish: "paint", base: "disc" });
+        const last = r.act === D.LAST.act; // on the other side it is as large as it likes
+        t.fig = M.figure(D.ENEMIES[act.boss].model || act.boss, last ? { h: 0.38, finish: "paint", base: null, tint: 0xcdbfae } : { h: 0.19, finish: "paint", base: "disc" });
         t.fig.position.set(x, 0, z);
         T.board.add(t.fig);
-        t.hit = pickable(t.fig, { r: 0.05, h: 0.2, kind: "node", id: n.id });
+        t.hit = pickable(t.fig, { r: last ? 0.09 : 0.05, h: last ? 0.38 : 0.2, kind: "node", id: n.id });
       } else {
         t.tile = M.tile(n.kind, act.key, 0.031);
         t.tile.position.set(x, -0.0005, z);
@@ -144,7 +159,7 @@ export function syncBoard() {
         if (n.stop) {
           // nobody goes past these: the thing itself stands on its square
           const [what, h, finish] = GATE[n.kind] || GATE.camp;
-          t.gate = PROP_GATE.includes(what) ? M.prop(what, { h }) : M.figure(what, { h, finish, base: null });
+          t.gate = what === "guillotine" ? Goods.good(what, { h }) : PROP_GATE.includes(what) ? M.prop(what, { h }) : M.figure(what, { h, finish, base: null });
           t.gate.position.set(x, 0.0035, z);
           T.board.add(t.gate);
         }
@@ -208,7 +223,7 @@ export function syncSide() {
   T.sides = {};
   if (!r) return;
   const place = (id, x, z) => {
-    const p = r.pieces[id], f = M.figure(id, { h: 0.095, finish: "oak", head: p.head });
+    const p = r.pieces[id], f = M.figure(id, { h: 0.095, finish: "oak", head: p.head, turned: p.turned });
     f.position.set(x, TOP, z);
     f.rotation.y = -0.45;
     T.side.add(f);
@@ -223,7 +238,8 @@ export function syncSide() {
 let scrap = null;
 function leavings(deaths) {
   if (!deaths) return;
-  scrap ||= { mat: new THREE.MeshStandardMaterial({ color: 0xd8bc8c, roughness: 0.75 }), curl: new THREE.TorusGeometry(0.011, 0.0028, 5, 14, 4.4), block: new THREE.BoxGeometry(0.03, 0.018, 0.022) };
+  scrap ||= { mat: pine().clone(), curl: curlShape(), block: rbox(0.03, 0.018, 0.022, 0.0012) };
+  scrap.mat.side = THREE.DoubleSide;
   const put = (geo, x, y, z, rx, ry) => {
     const m = new THREE.Mesh(geo, scrap.mat);
     m.position.set(x, TOP + y, z);
@@ -231,8 +247,8 @@ function leavings(deaths) {
     m.castShadow = m.receiveShadow = true;
     T.side.add(m);
   };
-  put(scrap.block, -0.53, 0.009, 0.14, 0, 0.6);
-  for (let i = 0; i < Math.min(4, deaths) * 4; i++) put(scrap.curl, -0.52 + Math.sin(i * 2.4) * 0.04 - (i % 3) * 0.008, 0.004, 0.19 + Math.cos(i * 1.7) * 0.06, Math.PI / 2 - (i % 4) * 0.2, i * 1.3);
+  put(scrap.block, -0.3, 0.009, 0.525, 0, 0.6);
+  for (let i = 0; i < Math.min(4, deaths) * 4; i++) put(scrap.curl, -0.22 + Math.sin(i * 2.4) * 0.07 - (i % 3) * 0.012, 0.004, 0.52 + Math.cos(i * 1.7) * 0.03, Math.PI / 2 - (i % 4) * 0.2, i * 1.3);
 }
 
 // ---------- the die ----------
@@ -249,8 +265,11 @@ function posts() {
   });
   return list;
 }
-/** A real throw of `die` that ends near `target` (a Vector3, or [x, z]) with `value` up. Resolves when it lies still. */
-export async function flight(die, value, target, { from, power = 1, shake = 1, over, secs = 1.2 } = {}) {
+/**
+ * A real throw of `die` that ends near `target` (a Vector3, or [x, z]) with `value` up. Resolves when it lies still.
+ * feel: how much of it reaches you, 0..1: your eyes follow, the table answers, dust gets up.
+ */
+export async function flight(die, value, target, { from, power = 1, shake = 1, over, secs = 1.2, feel = from ? 0 : 1 } = {}) {
   const sides = die.sides || 6, half = die.size / 2, to = target.isVector3 ? target : new THREE.Vector3(target[0], 0, target[1]);
   const start = from || new THREE.Vector3(0.1 + (Math.random() - 0.5) * 0.12, 1.05, 0.62);
   const s = Dice.plan({ sides, half, from: start, target: to, floor: over || ground, posts: posts(), power, ideal: secs, walls: [[0, -0.52, 1], [0, 0.56, -1], [1, -0.46, 1]] });
@@ -261,55 +280,123 @@ export async function flight(die, value, target, { from, power = 1, shake = 1, o
   a.set(...F[n].slice(3));
   const up = Dice.SHAPES[sides].faces[s.top].clone().applyQuaternion(a), y = new THREE.Vector3(0, sides === 6 ? 1 : -1, 0);
   flat.setFromUnitVectors(up, y).multiply(a);
-  const ball = new THREE.Vector3(), rest = W.rig.look.clone(), steady = !!from;
-  let next = 0, knocks = 0;
-  await tween(Math.min(s.length, secs) * (T.pace || 1), (k) => {
+  const ball = new THREE.Vector3(), rest = W.rig.look.clone(), fov = W.rig.fov, eyes = T.view === "stage" ? 0 : feel, still = G.reducedFlicker;
+  let next = 0, jolt = 0, first = true;
+  await tween(s.length * (T.pace || 1), (k) => {
     const f = k * n, i = Math.min(n, Math.floor(f)), j = Math.min(n, i + 1), m = f - i, p = F[i], q = F[j];
     ball.set(p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m, p[2] + (q[2] - p[2]) * m);
     die.position.copy(ball);
     die.quaternion.copy(a.set(p[3], p[4], p[5], p[6])).slerp(b.set(q[3], q[4], q[5], q[6]), m);
     if (k > 0.86) die.quaternion.slerp(flat, ((k - 0.86) / 0.14) ** 2);
-    // two or three soft knocks and no more
     while (next < s.hits.length && s.hits[next].t <= k * s.length) {
-      const h = s.hits[next++], loud = Math.min(1, h.v / 2.6);
-      if (knocks < 3 && loud > 0.08) A.play("wooden_0" + (1 + (knocks++ % 3)), { gain: (0.07 + 0.22 * loud) * shake, rate: (sides === 6 ? 1.15 : 1.5) + Math.random() * 0.15, pos: [h.x, 0.8, h.z] });
+      const h = s.hits[next++], loud = Math.min(1, h.v / 2.6), pos = [h.x, 0.8, h.z];
+      A.play(loud > 0.4 ? "woodhit" + (1 + (next % 4)) : "wooden_0" + (1 + (next % 3)), { gain: (0.09 + 0.6 * loud) * shake, rate: (sides === 6 ? 1.1 : 1.5) + Math.random() * 0.2 - loud * 0.25, pos });
+      // the first landing is the heavy one: the table itself is heard under it
+      if (first && loud > 0.3 && feel) { A.play("woodhit7", { gain: 0.5 * feel * shake, rate: 0.5, low: 420, pos }); first = false; }
+      jolt = Math.max(jolt, loud);
+      if (loud > 0.22 && feel) puff(ball.x, ball.z, loud * feel);
     }
-    // the eyes hardly follow
-    if (!steady && T.view !== "stage") W.rig.look.set(rest.x + (ball.x - rest.x) * 0.05 * Math.sin(k * Math.PI), rest.y, rest.z + (ball.z - rest.z) * 0.04 * Math.sin(k * Math.PI));
+    jolt *= 0.86;
+    if (!eyes) return;
+    const lean = W.ease(Math.min(1, k * 1.5)) * eyes;
+    W.rig.look.set(rest.x + (ball.x - rest.x) * 0.24 * lean, rest.y + (still ? 0 : jolt * 0.006 * eyes * Math.sin(G.time * 88)), rest.z + (ball.z - rest.z) * 0.16 * lean);
+    W.rig.fov = fov - 3.4 * lean;
   }, (k) => k);
   die.quaternion.copy(flat);
-  if (!steady && T.view !== "stage") W.rig.look.copy(rest);
+  if (!eyes) return;
+  told(die, value);
+  const held = W.rig.look.clone(), lens = W.rig.fov;
+  // it is looked at for a moment, then you sit back
+  wait(0.3).then(() => tween(0.55, (k) => { W.rig.look.lerpVectors(held, rest, k); W.rig.fov = lens + (fov - lens) * k; }));
+}
+/** What the die says: the lamp catches it, a six rings, a one takes some of the light with it. */
+let halo = null;
+function told(die, value) {
+  if (!halo) {
+    const map = W.canvasTex(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, "#fff"); g.addColorStop(0.35, "#fff8"); g.addColorStop(1, "#fff0"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+    halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.rotation.x = -Math.PI / 2;
+    T.root.add(halo);
+  }
+  const best = value === die.sides || (die.sides === undefined && value === 6), worst = value === 1, pos = die.position.toArray();
+  halo.material.color.set(best ? 0xffb648 : worst ? 0x7a1a10 : 0xd08a3a);
+  halo.position.set(die.position.x, die.position.y - die.size / 2 + 0.0025, die.position.z);
+  A.play("wooden_02", { gain: 0.25, rate: 0.8, pos });
+  if (best) A.play("bell2", { gain: 0.16, rate: 1.5, pos });
+  if (worst) A.play("creak", { gain: 0.16, rate: 0.7, dur: 0.7 });
+  const lamp = W.lights.level;
+  halo.visible = true;
+  tween(0.85, (k) => {
+    const up = Math.min(1, k * 7) * (1 - k) ** 1.4;
+    halo.scale.setScalar(0.12 + 0.11 * k + (best ? 0.05 : 0));
+    halo.material.opacity = up * (best ? 1 : 0.62);
+    if (!G.reducedFlicker) W.lights.level = lamp * (1 + up * (worst ? -0.4 : best ? 0.3 : 0.1));
+    if (k >= 1) { halo.visible = false; W.lights.level = lamp; }
+  }, (k) => k);
+}
+/** Dust got up by a landing: a few soft specks that spread low over the wood. */
+const puffs = [];
+let speck = null;
+function puff(x, z, k) {
+  let p = puffs.find((o) => !o.visible);
+  if (!p) {
+    if (puffs.length >= 5) return;
+    speck ??= W.canvasTex(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 0, 16, 16, 15); g.addColorStop(0, "#fff"); g.addColorStop(1, "#fff0"); c.fillStyle = g; c.fillRect(0, 0, 32, 32); });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(26 * 3), 3));
+    p = new THREE.Points(geo, new THREE.PointsMaterial({ map: speck, color: 0xb89a70, size: 0.016, transparent: true, depthWrite: false }));
+    p.frustumCulled = false;
+    puffs.push(p);
+    T.root.add(p);
+  }
+  const at = p.geometry.attributes.position, y = ground(x, z) + 0.004;
+  const go = Array.from({ length: 26 }, () => { const a = Math.random() * 6.283, d = (0.02 + 0.06 * Math.random()) * (0.5 + k); return [Math.cos(a) * d, Math.random() * 0.016 * (0.5 + k), Math.sin(a) * d]; });
+  p.visible = true;
+  tween(0.75, (t) => {
+    const out = 1 - (1 - t) ** 3;
+    go.forEach(([a, b, c], i) => at.setXYZ(i, x + a * out, y + b * Math.sin(Math.min(1, t * 1.4) * Math.PI), z + c * out));
+    at.needsUpdate = true;
+    p.material.opacity = 0.42 * k * (1 - t);
+    if (t >= 1) p.visible = false;
+  }, (t) => t);
 }
 /** Where the die comes to rest: the middle of the board, or the space between the two sides in a fight. */
-const DIE_AIM = { board: [0, 0.03], fight: [0, 0] };
-/** Picks the die up from where it lies and tosses it low into the middle. About a second. */
-export async function throwDie(value, { aim } = {}) {
-  const pace = T.pace || 1;
-  const die = T.die, home = die.position.clone(), lift = new THREE.Vector3(0.1, 0.96, 0.5), at = aim || DIE_AIM[T.view === "fight" ? "fight" : "board"];
-  if (!G.auto) {
-    const q = die.quaternion.clone(), spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.2, 0.8, 0.4));
-    await tween(0.22 * pace, (k) => { die.position.lerpVectors(home, lift, k); die.quaternion.copy(q).slerp(spin, k); });
-    A.play("dice" + (1 + (value % 4)), { gain: 0.1, rate: 1.7, dur: 0.12, pos: lift.toArray() });
-  }
-  await flight(die, value, at, { power: 0.7, secs: 0.8 });
-}
-/** Where the turn's die lies in a fight: beside the bell, not among the figures. */
-const TURN_AT = [0.505, 0.22];
-export const turnDieAt = () => T.die.position.clone().setY(T.die.position.y + 0.055);
-/** The die of this turn, and the heirloom dice next to it. still: it is already lying there (after a reload). */
-export async function turnDie(value, extra = [], { still = false } = {}) {
+const DIE_AIM = { board: [0, 0.03], fight: [0, 0.005] };
+/** Picks the die up, rattles it in the hand and throws it into the middle. extra: [{die, value}], smaller dice that go with it. */
+export async function throwDie(value, { aim, extra = [] } = {}) {
+  const pace = T.pace || 1, die = T.die, home = die.position.clone(), lift = new THREE.Vector3(0.12, 1.05, 0.6), at = aim || DIE_AIM[T.view === "fight" ? "fight" : "board"];
   for (const k in T.extra || {}) T.extra[k].visible = false;
-  const die = T.die, extras = extra.map((x) => [bonusDie(x.die), x.value]);
-  const at = (i) => [TURN_AT[0] + 0.012 * i, TURN_AT[1] + 0.066 * (i + 1)];
-  if (still || G.auto) {
-    die.show(value);
-    die.position.set(TURN_AT[0], TOP + die.size / 2, TURN_AT[1]);
-    extras.forEach(([d, v], i) => { d.show(v); const [x, z] = at(i); d.position.set(x, TOP + d.size / 2, z); });
-    return;
+  const small = extra.map((x) => [bonusDie(x.die), x.value]);
+  if (!G.auto) {
+    const q = die.quaternion.clone(), spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.2, 0.8, 0.4)), e = new THREE.Euler(), fov = W.rig.fov;
+    small.forEach(([d], i) => d.position.set(lift.x + 0.045 + 0.02 * i, lift.y - 0.3, lift.z));
+    A.play("woodhit2", { gain: 0.12, rate: 1.5, pos: home.toArray() });
+    await tween(0.26 * pace, (k) => { die.position.lerpVectors(home, lift, k); die.position.y += Math.sin(k * Math.PI) * 0.04; die.quaternion.copy(q).slerp(spin, k); });
+    // the closed hand: it knocks about in there, faster and faster, and you lean in
+    for (let i = 0; i < 5; i++) A.play("dice" + (1 + ((i + value) % 4)), { gain: 0.14 + 0.03 * i, rate: 1.5 + i * 0.06, delay: (i * 0.105 - i * i * 0.006) * pace, dur: 0.13, pos: lift.toArray() });
+    await tween(0.46 * pace, (k) => {
+      const a = 0.5 + k * 0.7, t = k * (28 + 14 * k);
+      die.position.set(lift.x + Math.sin(t) * 0.016 * a, lift.y + Math.cos(t * 1.23) * 0.013 * a, lift.z + 0.03 * k * k);
+      die.setRotationFromEuler(e.set(1.2 + k * 10, 0.8 + k * 14, 0.4 + k * 8));
+      small.forEach(([d], i) => { d.position.set(lift.x + 0.045 + 0.02 * i - Math.cos(t + i) * 0.012, lift.y - 0.012 + Math.sin(t * 1.1 + i) * 0.014, lift.z + 0.02); d.setRotationFromEuler(e.set(k * 11 + i, k * 8, k * 5)); });
+      if (T.view !== "stage") W.rig.fov = fov - 0.9 * k;
+    }, (k) => k);
+    W.rig.fov = fov;
+    A.play("noise_01", { gain: 0.1, rate: 1.9, dur: 0.22 });
   }
-  const home = die.position.clone(), lift = new THREE.Vector3(0.53, 0.94, 0.34);
-  await tween(0.14, (k) => { die.position.lerpVectors(home, lift, k); die.rotation.set(k * 1.6, k, 0); });
-  await Promise.all([flight(die, value, TURN_AT, { from: lift, power: 0.45, secs: 0.46 }), ...extras.map(([d, v], i) => flight(d, v, at(i), { from: lift.clone().setX(0.55), power: 0.45, secs: 0.46, shake: 0.4 }))]);
+  await Promise.all([flight(die, value, at, { secs: 1.15 }), ...small.map(([d, v], i) => flight(d, v, [at[0] + 0.1 + 0.05 * i, at[1] + 0.03], { from: lift.clone().add(new THREE.Vector3(0.05, 0, 0.02 * i)), secs: 1.05, shake: 0.5 }))]);
+}
+/** Where the turn's die lies once it has been read: beside the bell, not among the figures. */
+const TURN_AT = [0.505, 0.22], smallAt = (i) => [TURN_AT[0] + 0.012 * (i + 1), TURN_AT[1] + 0.066 * (i + 1)];
+export const turnDieAt = () => T.die.position.clone().setY(T.die.position.y + 0.055);
+/** Carries the thrown dice of this turn to their place beside the bell. at once: after a reload. */
+export async function keepDie(value, extra = [], now = false) {
+  const die = T.die, shown = Object.values(T.extra || {}).filter((d) => d.visible);
+  const all = [[die, value, TURN_AT], ...extra.map((x, i) => [shown[i] || bonusDie(x.die), x.value, smallAt(i)])];
+  const to = all.map(([d, , [x, z]]) => new THREE.Vector3(x, TOP + d.size / 2, z));
+  if (now || G.auto) { all.forEach(([d, v], i) => { d.show(v); d.position.copy(to[i]); }); return; }
+  const was = all.map(([d]) => d.position.clone());
+  await tween(0.42 * (T.pace || 1), (k) => all.forEach(([d], i) => { d.position.lerpVectors(was[i], to[i], k); d.position.y += Math.sin(k * Math.PI) * 0.08; }));
 }
 /** The small extra die: four or six sides, bone. */
 function bonusDie(sides) {
@@ -336,7 +423,7 @@ export function knockWindow(label, hold = 1.3) {
   const gen = G.gen;
   const box = U.el("div", "dietag");
   if (label !== undefined) box.append(U.el("span", "paper dietag__value", label));
-  const can = r.knocks > 0;
+  const can = r.knocks > 0 && !r.roll?.fixed; // where it always comes up the same there is nothing to knock for
   return new Promise((resolve) => {
     let done = false;
     const end = (knocked) => {
@@ -360,6 +447,25 @@ export function knockWindow(label, hold = 1.3) {
 export function knockSound() {
   A.knocks(2, { pos: [0.3, 0.8, 0.3], gap: 0.17, gain: 0.55 });
   A.knocks(2, { pos: [-2.4, 1.2, -0.4], delay: 1.6, muffled: true, gain: 0.4 });
+}
+
+/** What stood on it goes down into the wood, and the whole board is turned over, away from you. between(): the rules turn it too. */
+export async function flip(between) {
+  const back = M.board("last", SIDE), things = T.board.children.filter((c) => c !== T.slab), was = things.map((c) => [c, c.position.y, c.scale.clone()]);
+  W.camTo([0.05, 1.62, 1.02], [0.02, 0.92, 0], 1.6, 50);
+  A.play("creak", { gain: 0.3, rate: 0.6 });
+  await tween(1.5, (k) => { for (const [c, y, s] of was) { c.position.y = y - 0.05 * k; c.scale.set(s.x, s.y * Math.max(0.001, 1 - k), s.z); } });
+  for (const c of things) c.visible = false;
+  back.rotation.x = Math.PI; back.position.y = -0.0362;
+  T.slab.add(back);
+  A.play("wooden_02", { gain: 0.25, rate: 0.5 });
+  const up = SIDE / 2 + 0.03;
+  await tween(2.6, (k) => { const e = k * k * (3 - 2 * k), a = -Math.PI * e; T.slab.rotation.x = a; T.slab.position.y = Math.abs(Math.sin(a)) * up; T.slab.position.z = -Math.sin(Math.PI * e) * 0.02; });
+  A.clack([0, 0.8, 0], 0.7); A.play("wood_falling_01", { gain: 0.35, rate: 0.7 });
+  between();
+  T.boardKey = null;
+  syncBoard();
+  frameBoard(1.6);
 }
 
 // ---------- turning the board over ----------
@@ -403,7 +509,10 @@ export async function toPath(dur = 1) {
   await tween(dur * 0.7, (k) => { T.board.position.y = BOARD_Y + 0.45 * (1 - k); T.board.rotation.x = -0.9 * (1 - k); T.side.position.x = 0.5 * (1 - k); });
   await cam;
 }
+const resets = [];
+export const onReset = (fn) => resets.push(fn);
 export function reset() {
+  for (const fn of resets) fn();
   clearBoard();
   T.side.clear();
   T.field.clear();

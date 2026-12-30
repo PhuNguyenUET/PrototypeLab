@@ -7,6 +7,7 @@ import * as T from "./table.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as Relics from "./relics.js";
+import { heirloomName } from "./things.js";
 
 const { THREE, G } = W;
 const run = () => T.run();
@@ -82,7 +83,8 @@ export function numbers(pid) {
   const d = R.describe(run(), pid), row = U.el("div", "numbers");
   const with_ = (n, die) => (die ? `${n}+d${die}` : n);
   row.append(U.stat("heart", `${d.hp}/${d.max}`, "HP"), U.stat("sword", with_(d.atk, d.atkDie), "Attack, plus the die"), U.stat("shield", with_(d.guard, d.guardDie), "Guard, plus the die"));
-  if (d.far) row.append(U.tipped(U.stat("far", "", "Reaches the back row"), () => "Its Attack reaches a covered back row."));
+  if (d.far) row.append(U.tipped(U.stat("far", "", "Far blow"), () => "Its Attack is a far blow: from any row, on anybody."));
+  if (d.post) row.append(U.tipped(U.stat(d.post.icon, "", U.words(d.post.text), "post"), () => d.post.text));
   return row;
 }
 export function skillList(pid, full) {
@@ -95,7 +97,7 @@ export function skillList(pid, full) {
     for (let i = 0; i < s.cd; i++) pips.append(U.el("i"));
     head.append(pips);
     li.append(head);
-    if (full) li.append(U.el("p", "", s.text));
+    if (full) li.append(U.rule(s.text));
     else U.tipped(li, () => s.text);
     list.append(li);
   }
@@ -103,14 +105,14 @@ export function skillList(pid, full) {
 }
 
 /** A paper card that can be chosen. parts: {icon, art, name, text, value, foot, cls, off, why} */
-export function card({ icon, pic, art, name, text, value, note, cls = "", off, why }, fn) {
+export function card({ icon, pic, art, name, text, value, note, cls = "", off, why, isRule }, fn) {
   const b = U.button("", () => { if (!off) { A.clack(undefined, 0.3); fn(); } }, "paper card " + cls + (off ? " card--off" : ""));
   if (off) b.setAttribute("aria-disabled", "true");
   if (art) b.append(art);
   if (icon) b.append(Relics.ico(pic, icon, "card__icon"));
   if (name) b.append(U.el("span", "card__name", name));
-  if (value) b.append(typeof value === "string" ? U.el("span", "card__value", value) : value);
-  if (text) b.append(U.el("span", "card__text", text));
+  if (value) b.append(typeof value === "string" ? U.rule(value, "card__value", "span") : value);
+  if (text) b.append(isRule ? U.rule(text, "card__text", "span") : U.el("span", "card__text", text));
   if (note) b.append(U.el("span", "card__note", note));
   if (why) b.append(U.el("span", "card__why", why));
   return b;
@@ -162,11 +164,11 @@ export function skillCard(id, extra = {}) {
   const s = D.SKILLS[id];
   const heals = s.ops.some((o) => o.heal !== undefined || o.drain);
   const rest = heals ? Math.max(D.HEAL_CD, s.cd) : Math.max(D.MIN_CD, s.cd);
-  return { icon: s.icon, name: s.name, text: s.text.replace("{v}", dieText(s.base)) + (heals ? ` ${D.HEAL_USES} times a fight.` : ""), value: s.cd ? `Every ${rest} turns` : "", cls: s.rare ? "card--rare" : "", ...extra };
+  return { icon: s.icon, name: s.name, text: s.text.replace("{v}", dieText(s.base)) + (heals ? ` ${D.HEAL_USES} times a fight.` : ""), value: s.cd ? `{clock}${rest}` : "", isRule: true, cls: s.rare ? "card--rare" : "", ...extra };
 }
 export function headCard(id, extra = {}) {
   const h = D.HEADS[id] || D.ROLES[id], s = D.SKILLS[h.skill];
-  return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? ", reaches far" : ""}`, text: `${s.name}: ${s.text.replace("{v}", dieText(s.base))}`, note: D.HEADS[id]?.text, ...extra };
+  return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? " {far}" : ""}`, text: `${s.name}: ${s.text.replace("{v}", dieText(s.base))}`, isRule: true, note: D.HEADS[id]?.text, ...extra };
 }
 
 // ---------- the box of pieces ----------
@@ -211,11 +213,11 @@ export function openBox(changed) {
   const things = U.el("div", "things");
   const thing = (icon, name, effect, text, cls = "", id) => {
     const t = U.el("div", "paper thing " + cls), body = U.el("div");
-    body.append(U.el("b", "", name), U.el("p", "", effect), U.el("p", "dim", text));
+    body.append(U.el("b", "", name), U.rule(effect || ""), U.el("p", "dim", text));
     t.append(Relics.ico(id, icon, "thing__icon"), body);
     things.append(t);
   };
-  for (const { id, level } of R.heirlooms(r)) { const x = D.HEIRLOOMS[id]; thing(x.icon, x.name, x.effect[level - 1], x.text, "thing--heirloom", id); }
+  for (const { id, level } of R.heirlooms(r)) { const x = D.HEIRLOOMS[id]; thing(x.icon, x.name, x.effect[level - 1], x.text, "thing--heirloom", heirloomName(id)); }
   for (const id of r.relics) { const x = D.RELICS[id]; thing(x.icon, x.name, x.cost ? `${x.effect}. ${x.cost}.` : x.effect, x.text, "", id); }
   for (const id of r.keepsakes) { const x = D.KEEPSAKES[id]; thing(x.icon, x.name, x.effect, x.text, "", id); }
   for (const id of r.heads) { const h = D.HEADS[id] || D.ROLES[id]; thing("skull", D.HEADS[id] ? h.name : `${h.name}'s head`, `Attack +${h.atk}`, D.HEADS[id]?.text || "In the case."); }

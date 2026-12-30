@@ -2,13 +2,18 @@
 // place(act) for what can be taken hold of, and play for what then happens. Measures are metres, y = 0 is the table.
 import * as W from "./world.js";
 import * as M from "./minis.js";
+import * as Goods from "./goods.js";
 import * as A from "./audio.js";
 import * as T from "./table.js";
 import * as U from "./ui.js";
 import * as St from "./stage.js";
 import * as Relics from "./relics.js";
+import { buttonShape, BUTTONS } from "./things.js";
+import { gloss, turn, bend } from "./make.js";
 import * as D from "./data.js";
 import { MORE } from "./sets2.js";
+import { LATER } from "./sets3.js";
+import { altar } from "./altar.js";
 
 const { THREE, G, mesh, plain, tween, wait } = W;
 const { V, rnd, light, dark, stutter, shake, burst, blood, drip, flame, candle, man, carry, goHome, tremble } = St;
@@ -40,6 +45,24 @@ export function cloth(w, d, color = 0xa99b80, stain = 0) {
   m.receiveShadow = true;
   return m;
 }
+/** Of a piece with its neck in the plank: a raised hand or a staff would come through the wood. Leaves it out. Returns the way back. */
+function behind(g, neck) {
+  const was = [], head = g.userData.head, p = V(0, 0, 0);
+  if (!neck) return () => {};
+  g.updateWorldMatrix(true, true);
+  g.traverse((o) => {
+    if (!o.isMesh || !o.geometry.index || !o.geometry.attributes._paint) return;
+    for (let q = o; q; q = q.parent) if (q === head) return;
+    const c = o.worldToLocal(neck.getWorldPosition(p)).clone(), one = 1 / o.getWorldScale(V(0, 0, 0)).y, at = o.geometry.attributes.position, idx = o.geometry.index, keep = [];
+    for (let i = 0; i < idx.count; i += 3) { const t = [0, 1, 2].map((k) => idx.getX(i + k)); if (t.every((v) => at.getY(v) < c.y - (Math.hypot(at.getX(v) - c.x, at.getZ(v) - c.z) < 0.021 * one ? 0 : 0.007 * one))) keep.push(...t); }
+    const cut = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(o.geometry.attributes)) cut.setAttribute(k, a);
+    cut.setIndex(keep); cut.boundingBox = o.geometry.boundingBox; cut.boundingSphere = o.geometry.boundingSphere;
+    was.push([o, o.geometry]); o.geometry = cut;
+  });
+  return () => { for (const [o, geo] of was) { o.geometry = geo; } };
+}
+const FALL = 1; // of the blade, in its own measure
 /** A dish or cup turned on a wheel. */
 export const turned = (pts, mat, seg = 32) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), mat); m.castShadow = m.receiveShadow = true; return m; };
 export const plate = (r = 0.045, c = 0xb9ae98) => turned([[0, 0.002], [r * 0.6, 0.002], [r * 0.72, 0.005], [r, 0.009], [r, 0.0105], [r * 0.7, 0.0075], [r * 0.55, 0.0045], [0, 0.0045]], plain(c, { roughness: 0.35, side: THREE.DoubleSide }));
@@ -72,13 +95,32 @@ export function heap(rx, rz, h, color = 0x2a1d13) {
 /** The piece on the set, whatever it is called there. */
 export const place = (id, x, z, o) => carry(man(id).g, V(x, o?.y || 0, z), o);
 /** Cards, buttons, heads that come out of somewhere. */
-export function gift(kind, y = 0.02) {
+/** What a skill mostly does, as the colour of its wax. */
+const seal = (id) => { const o = D.SKILLS[id]?.ops || []; return o.some((x) => x.heal !== undefined || x.drain) ? 0x4d6b3a : o.some((x) => x.dmg !== undefined) ? 0x7c1d12 : o.some((x) => x.guard !== undefined) ? 0x2f4f66 : 0x5b3a6b; };
+export function gift(kind, y = 0.02, id = null) {
+  if (id && kind === "keepsake") { const g = new THREE.Group(), o = Relics.model(id); o.scale.multiplyScalar(1.35); g.add(o); return g; }
   if (kind === "head") return M.looseHead("dollhead", { h: 0.05, finish: "paint" });
   const g = new THREE.Group();
-  if (kind === "buttons") for (let i = 0; i < 12; i++) { const b = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.003, 14), plain([0x8a6a3a, 0x5a2a1a, 0xb0a080, 0x2a2a30][i % 4], { roughness: 0.35 }), rnd(-0.035, 0.035), 0.002 + i * 0.0013, rnd(-0.03, 0.03)); b.rotation.set(rnd(-0.3, 0.3), 0, rnd(-0.3, 0.3)); g.add(b); }
-  else if (kind === "skill") { const p = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.08, 16, 1, true), plain(0xc9b78c, { roughness: 0.9, side: THREE.DoubleSide }), 0, 0.009, 0); p.rotation.z = Math.PI / 2; g.add(p, mesh(new THREE.TorusGeometry(0.0096, 0.0016, 6, 20).rotateY(Math.PI / 2), plain(0x7c1d12), 0, 0.009, 0)); }
+  if (kind === "buttons") for (let i = 0; i < 12; i++) { const b = mesh(buttonShape(), gloss(BUTTONS[i % BUTTONS.length]), rnd(-0.035, 0.035), 0.0005 + i * 0.0014, rnd(-0.03, 0.03)); b.rotation.set(rnd(-0.3, 0.3), 0, rnd(-0.3, 0.3)); g.add(b); }
+  else if (kind === "skill") {
+    // a sheet rolled up, tied, and sealed
+    const N = 150, geo = new THREE.PlaneGeometry(1, 0.082, N, 24), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const t = p.getX(i) + 0.5, a = t * 15.5, r = 0.0042 + 0.0048 * t, z = p.getY(i); p.setXYZ(i, z + 0.0012 * Math.sin(a * 0.7), 0.0092 + Math.sin(a) * r * (1 + 0.05 * Math.sin(z * 90)), Math.cos(a) * r); }
+    geo.computeVertexNormals();
+    const c = seal(id), wax = bend(new THREE.SphereGeometry(0.0062, 40, 24), (v) => { const a = Math.atan2(v.z, v.x); v.y *= 0.34; const k = 1 + 0.09 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7); v.x *= k; v.z *= k; if (v.y > 0 && Math.hypot(v.x, v.z) < 0.0042) v.y = 0.0013 + 0.0003 * Math.cos(a * 6); });
+    g.add(mesh(geo, plain(0xc9b78c, { roughness: 0.92, side: THREE.DoubleSide }), 0, 0, 0));
+    for (const x of [-0.0016, 0.0016]) g.add(mesh(new THREE.TorusGeometry(0.0095, 0.0009, 12, 60).rotateY(Math.PI / 2), plain(c, { roughness: 0.9 }), x, 0.0092, 0));
+    g.add(mesh(wax, gloss(c, { roughness: 0.4 }), 0, 0.0192, 0));
+  }
   else if (kind === "carve") { const k = W.model("ornate_medieval_dagger", { max: 0.1 }); k.rotation.x = Math.PI / 2; k.position.set(0, 0.008, -0.05); g.add(k); }
-  else { g.add(mesh(new THREE.BoxGeometry(0.05, 0.026, 0.036), wood(), 0, 0.013, 0), mesh(new THREE.BoxGeometry(0.053, 0.007, 0.039), wood(), 0, 0.029, 0), mesh(new THREE.BoxGeometry(0.01, 0.01, 0.003), plain(0xb08a3c, { metalness: 0.8, roughness: 0.35 }), 0, 0.022, 0.019)); }
+  else {
+    // something tied up in a handkerchief
+    const cloth = bend(turn([[0, 0], [0.018, 0], [0.027, 0.004], [0.0305, 0.012], [0.028, 0.021], [0.019, 0.029], [0.008, 0.0345], [0.0056, 0.0375], [0.0075, 0.0415], [0.014, 0.049], [0.019, 0.0525], [0.0178, 0.0528], [0.007, 0.0425], [0, 0.0405]], { round: true, seg: 120 }), (v) => {
+      const a = Math.atan2(v.z, v.x), t = Math.max(0, Math.min(1, (v.y - 0.012) / 0.024)), k = 1 + (0.045 * Math.sin(a * 5 + 0.6) + 0.03 * Math.sin(a * 11)) * (0.4 + t) + (v.y > 0.036 ? 0.32 * Math.sin(a * 4) + 0.12 * Math.sin(a * 9 + 1) : 0);
+      v.x *= k; v.z *= k; if (v.y > 0.045) v.y += 0.006 * Math.sin(a * 4);
+    });
+    g.add(mesh(cloth, plain(0x7d6f58, { roughness: 1, side: THREE.DoubleSide }), 0, 0, 0), mesh(new THREE.TorusGeometry(0.0066, 0.0013, 14, 60).rotateX(Math.PI / 2), plain(0x5a1a12), 0, 0.037, 0), mesh(new THREE.TorusGeometry(0.0067, 0.0012, 14, 60).rotateX(Math.PI / 2), plain(0x5a1a12), 0, 0.0392, 0));
+  }
   return g;
 }
 
@@ -174,10 +216,11 @@ export const SETS = {
     build() {
       const s = S();
       add(cloth(0.36, 0.3, 0x9a8c74, 3), 0.0, 0.1);
-      s.rig = add(M.prop("guillotine", { h: 0.52 }), 0, -0.1);
-      s.blade = s.rig.userData.parts.blade;
+      s.rig = add(Goods.good("guillotine", { h: 0.52 }), 0, -0.187); // the posts stand at -0.1, the bench behind them
+      const iron = []; s.rig.traverse((o) => { if (o.isMesh) iron.push(o); });
+      s.blade = iron[1]; // it hangs a little below the beam
+      s.blade.position.y = -0.14;
       s.bladeY = s.blade.position.y;
-      s.blade.material = M.material({ wood: 0, tint: 0xffffff, rough: 0.42 }); s.blade.material.metalness = 0.35; s.blade.material.userData.u.uTint.value.setRGB(1.9, 2, 2.15);
       s.basket = add(turned([[0.036, 0.0], [0.045, 0.02], [0.05, 0.045], [0.052, 0.046], [0.046, 0.02], [0.034, 0.004], [0, 0.004]], plain(0x6a4a28, { roughness: 0.95, side: THREE.DoubleSide })), 0, 0.045);
       const hay = heap(0.036, 0.036, 0.022, 0x7a6432); add(hay, 0, 0.045, 0, 0.012);
       if (run().omens.blood > 0) { blood(0.03, -0.02, 0.03, { dur: 0, dark: true }); blood(-0.05, 0.12, 0.02, { dur: 0, dark: true, y: 0.005 }); }
@@ -191,147 +234,168 @@ export const SETS = {
       s.loose = run().heads.map((id, i) => ({ id, g: add(M.looseHead(id, { h: 0.056, finish: D.HEADS[id] ? "paint" : "oak" }), -0.3 - 0.02 * (i % 2) + Math.floor(i / 4) * 0.09, 0.2 - (i % 4) * 0.095, 0.5) }));
     },
     /** Lays a piece on the bed, neck under the blade. */
-    async lay(pid) {
+    async lay(pid, now) {
       const m = man(pid), g = m.g, neck = g.userData.neck, a = g.position.clone(), q0 = g.quaternion.clone();
       g.rotation.set(0, 0, 0);
       g.updateWorldMatrix(true, true);
       const n = neck ? neck.getWorldPosition(V(0, 0, 0)).y - (T.TOP + g.position.y) : 0.095;
-      const to = V(0, 0.146, -0.1 - n + 0.002), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
-      await tween(1.1, (k) => { g.position.lerpVectors(a, to, k); g.position.y += Math.sin(k * Math.PI) * 0.12; g.quaternion.copy(q0).slerp(q1, k); });
+      const to = V(0, 0.1405, -0.096 - n), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+      await tween(now ? 0 : 1.3, (k) => { g.position.lerpVectors(a, to, k); g.position.y += Math.sin(k * Math.PI) * 0.12; g.quaternion.copy(q0).slerp(q1, k); });
+      m.whole = behind(g, neck);
+      if (now) return m;
       A.clack(undefined, 0.45);
-      m.laid = true;
+      A.play("lock", { gain: 0.3, rate: 0.7, delay: 0.15 });
+      // the others would rather not see it
+      for (const [id, o] of S().men) if (id !== pid) { const r0 = o.g.rotation.y; tween(1.6 + rnd(0, 0.8), (k) => { o.g.rotation.y = r0 + (Math.PI * (o.home.x < 0 ? -0.8 : 0.8) - r0) * k; }); }
       return m;
     },
     async unlay(pid) {
       const m = man(pid), g = m.g, a = g.position.clone(), q0 = g.quaternion.clone(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, 0));
+      m.whole?.();
+      St.view(0.8);
+      this.faces();
       await tween(0.8, (k) => { g.position.lerpVectors(a, m.home, k); g.position.y += Math.sin(k * Math.PI) * 0.12; g.quaternion.copy(q0).slerp(q1, k); });
       g.rotation.set(0, 0.4, 0);
       A.clack(undefined, 0.3);
     },
-    /** The blade. Leaves the head in the basket and gives it back. */
-    async fall(pid) {
-      const s = S(), m = man(pid), g = m.g, down = s.bladeY - 0.262;
-      A.play("squeak1", { gain: 0.25, rate: 0.8 });
-      await tween(0.5, (k) => { s.blade.position.y = s.bladeY + 0.018 * k; });
-      await wait(0.35);
-      A.play("metal2", { gain: 0.5, rate: 0.7 });
-      await tween(0.17, (k) => { s.blade.position.y = s.bladeY + 0.018 - (0.018 + s.bladeY - down) * k; }, (k) => k * k);
-      A.play("woodhit7", { gain: 0.8, rate: 0.6 }); A.play("wet1", { gain: 0.6, rate: 0.8 }); A.play("crack1", { gain: 0.4 });
-      shake(2.4, 0.6);
-      const b = W.uniforms().black;
-      b.value = 0.85; tween(0.5, (k) => { b.value = 0.85 * (1 - k); });
+    /** The others look round again. */
+    faces() { for (const o of S().men.values()) if (o.g.parent && Math.abs(o.g.rotation.y) > 1) { const r0 = o.g.rotation.y; tween(1.2, (k) => { o.g.rotation.y = r0 + ((o.home.x > 0.01 ? -0.4 : 0.4) - r0) * k; }); } },
+    /** Down to the neck, and most of the light goes. */
+    close() { St.view(1.6, { pos: [0.13, 1.1, 0.5], look: [0, 0.995, -0.08], fov: 34 }); light({ lamp: 0.2, glow: 1.5 }, 1.4); },
+    /** The rope: the blade goes up by jerks as long as it is held, and slips when it is let go. */
+    haul(k, down, pid) {
+      const s = S(), step = Math.floor(k * 9);
+      s.blade.position.y = s.bladeY - 0.03 + 0.16 * (step + Math.min(1, (k * 9 - step) * 2.2)) / 9 + (down ? Math.sin(G.time * 47) * 0.002 : 0);
+      if (step > (s.notch ?? 0)) { A.play("squeak" + (1 + (step % 2)), { gain: 0.2 + k * 0.12, rate: 0.62 + k * 0.2, dur: 0.4 }); A.play("tick2", { gain: 0.4, rate: 0.7 }); }
+      s.notch = step;
+      if (G.time > (s.beat || 0)) { s.beat = G.time + 1.05 - k * 0.5; A.play("heart", { gain: 0.25 + k * 0.45, rate: 0.9 }); }
+      const g = man(pid).g;
+      g.rotation.z = k > 0.35 ? Math.sin(G.time * 39) * 0.012 * k : 0;
+      W.lights.glow = 1.5 - 0.4 * k;
+    },
+    async unhaul() { const s = S(), y = s.blade.position.y; s.notch = 0; A.play("squeak1", { gain: 0.2, rate: 0.6 }); light({ lamp: 0.55, glow: 1.6 }, 0.8); await tween(0.5, (k) => { s.blade.position.y = y + (s.bladeY - y) * k; }); },
+    /** The blade. Black, and the sound of it; then nothing at all; then what it knew leaves it. lost: skills. */
+    async fall(pid, lost) {
+      const s = S(), m = man(pid), g = m.g, down = s.bladeY - FALL, top_ = s.blade.position.y, b = W.uniforms().black;
+      A.music(null, { out: 0.12 });
+      await wait(0.55);
+      A.play("lock", { gain: 0.5, rate: 0.6 });
+      A.play("metal2", { gain: 0.55, rate: 0.62 });
+      await tween(0.2, (k) => { s.blade.position.y = top_ - (top_ - down) * k; }, (k) => k * k);
+      b.value = 1;
+      A.play("woodhit7", { gain: 0.9, rate: 0.5 }); A.play("gong", { gain: 0.1, rate: 0.35, dur: 3.5 }); A.play("wet1", { gain: 0.7, rate: 0.7 }); A.play("crack1", { gain: 0.5, rate: 0.8 });
       const head = g.userData.head;
-      burst(V(0, 0.15, -0.07), { n: 22, color: 0x4a0705, size: 0.004, spread: 0.1, up: 0.05, life: 0.6 });
-      blood(0.01, -0.02, 0.05, { dur: 1.6 }); blood(-0.035, 0.02, 0.022); blood(0.06, 0.05, 0.015);
       if (head) {
         S().g.attach(head);
-        const p = head.position.clone(), r = head.rotation.clone();
-        await tween(0.42, (k) => { head.position.set(p.x, p.y + (0.052 - p.y) * k * k, p.z + (0.045 - p.z) * k); head.rotation.set(r.x + k * 2.2, r.y, r.z + k * 0.5); }, (k) => k);
-        A.play("woodhit3", { gain: 0.3, rate: 0.7 });
-        shake(0.4, 0.25);
+        g.position.z -= 0.018; // what is left of it lies behind the blade
+        head.position.set(0, 0.052, 0.045);
+        head.rotation.set(2.1, 0.2, 0.5);
+        A.play("woodhit3", { gain: 0.34, rate: 0.6, delay: 0.42 }); A.play("woodhit2", { gain: 0.18, rate: 0.6, delay: 0.62 });
       }
       m.fallen = head;
-      drip(V(0, 0.135, -0.055), 6, 0.3);
-      await wait(1.1);
-      A.play("squeak2", { gain: 0.16, rate: 0.7 });
-      await tween(0.9, (k) => { s.blade.position.y = down + (s.bladeY - down) * k; });
+      m.head = "bare";
+      g.rotation.z = 0;
+      blood(0.01, -0.02, 0.055, { dur: 2.6 }); blood(-0.035, 0.02, 0.024); blood(0.07, 0.06, 0.016); blood(-0.08, 0.09, 0.009); blood(0.03, 0.14, 0.011);
+      // held in the dark a breath longer than is comfortable
+      await wait(1.25);
+      shake(1.6, 0.5);
+      St.view(0, { pos: [0.1, 1.02, 0.42], look: [0.0, 0.865, -0.01], fov: 27 });
+      St.view(2.9, { pos: [0.06, 1.05, 0.46], look: [0.0, 0.87, 0.0], fov: 27 });
+      light({ lamp: 0.1, glow: 1.1 }, 0.1);
+      tween(0.9, (k) => { b.value = 1 - k; });
+      drip(V(0, 0.135, -0.055), 9, 0.36);
+      if (head) tween(2.2, (k) => { head.rotation.z = 0.5 + 0.22 * Math.sin(k * 5) * (1 - k); });
+      await wait(1);
+      for (const x of lost) {
+        const n = U.el("s", "", x.name);
+        U.floater(S().g.localToWorld(V(rnd(-0.02, 0.02), 0.1, 0.05)), [U.ico(x.icon), n], "lost");
+        A.play("breath", { gain: 0.16, rate: 1.5, dur: 0.7 });
+        await wait(0.55);
+      }
+      U.line(D.SAW_TEXT.gone, { cls: "verse", hold: 2.4 });
+      await wait(1.5);
+      A.play("squeak2", { gain: 0.14, rate: 0.6 });
+      tween(1.6, (k) => { s.blade.position.y = down + (s.bladeY - down) * k; });
     },
-    /** Something else is put where the head was; the piece stands up again. fresh: a new figure to stand in its place. */
-    async raise(pid) {
-      const m = man(pid), g = m.g, head = run().pieces[pid].head;
+    /** Out of the dark in front of the frame: heads on blocks, each turned to you. Returns where each can be taken hold of. */
+    async offer(list, pid) {
+      const s = S(), n = list.length, gap = Math.min(0.15, 0.6 / n);
+      s.blade.position.y = Math.max(s.blade.position.y, s.bladeY - FALL);
+      s.notch = 0;
+      await light({ lamp: 0, glow: 0.12 }, 0.6);
+      s.stands = [];
+      const out = list.map((o, i) => {
+        const id = o.head === "own" ? pid : o.head, x = (i - (n - 1) / 2) * gap, z = 0.165;
+        // one out of the case is set down among the others
+        if (o.loose) { const h = s.loose.find((q) => q.id === id && !q.used); if (h) { h.used = true; h.g.visible = false; } }
+        const block = add(M.figure("stump", { h: 0.026, finish: "ebony", base: null }), x, z), h = add(M.looseHead(id, { h: 0.07, finish: D.HEADS[id] ? "paint" : "oak" }), x, z, 0, 0.025);
+        h.rotation.y = Math.PI + rnd(-0.4, 0.4);
+        s.stands[i] = { h, block };
+        return { at: [x, 0.112, z], r: Math.min(0.045, gap * 0.48), h: 0.11, glow: h.userData.glow };
+      });
+      A.play("wooden_01", { gain: 0.25, rate: 0.5 }); A.play("wooden_03", { gain: 0.25, rate: 0.55, delay: 0.24 }); A.play("wooden_02", { gain: 0.25, rate: 0.5, delay: 0.5 });
+      St.view(0.05, { pos: [0.02, 1.15, 0.64], look: [0, 0.878, 0.13], fov: 27 + Math.max(0, n - 3) * 5 });
+      await wait(0.75);
+      await light({ lamp: 0.3, glow: 1.5 }, 0.9);
+      // one after the other they turn round
+      for (const [i, q] of s.stands.entries()) if (q.block) { const r0 = q.h.rotation.y; A.play("creak", { gain: 0.16, rate: 1.2 - 0.12 * i, dur: 0.9 }); tween(0.9, (k) => { q.h.rotation.y = r0 * (1 - k) - q.h.position.x * 1.2 * k; }); await wait(0.34); }
+      await wait(0.5);
+      return out;
+    },
+    /** The chosen one is carried over and driven on; the piece stands up again and looks at you. gains: what it can do now. */
+    async raise(pid, i, gains) {
+      const s = S(), m = man(pid), g = m.g, head = run().pieces[pid].head, took = s.stands[i];
+      // the others are let go of in the dark
+      s.stands.forEach((q, j) => { if (j !== i && q.block) { const y = q.h.position.y; tween(0.7, (k) => { q.h.position.y = y - 0.14 * k; q.block.position.y = -0.07 * k; if (k >= 1) { q.h.removeFromParent(); q.block.removeFromParent(); } }); } });
       m.fallen?.removeFromParent();
-      const n = M.figure(pid, { h: 0.112, finish: "oak", head }), a = g.position.clone(), q0 = g.quaternion.clone(), to = V(0.13, 0, 0.16), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.25, 0));
+      const n = M.figure(pid, { h: 0.112, finish: "oak", head }), a = g.position.clone(), q0 = g.quaternion.clone(), to = V(0.0, 0, 0.1), q1 = new THREE.Quaternion();
       n.position.copy(a); n.quaternion.copy(q0);
       const nh = n.userData.head;
       if (nh) nh.visible = false;
-      S().g.add(n);
+      s.g.add(n);
       g.removeFromParent();
       Object.assign(m, { g: n, head, fallen: null });
-      await tween(0.95, (k) => { n.position.lerpVectors(a, to, k); n.position.y += Math.sin(k * Math.PI) * 0.12; n.quaternion.copy(q0).slerp(q1, k); });
+      const h = took.h, from = h.position.clone(), r0 = h.rotation.y, over = V(0, 0.2, 0.1);
+      St.view(1.5, { pos: [0.1, 1.06, 0.5], look: [0, 0.865, 0.09], fov: 27 });
+      if (took.block) tween(0.7, (k) => { took.block.position.y = -0.07 * k; if (k >= 1) took.block.removeFromParent(); });
+      await Promise.all([
+        tween(1.05, (k) => { n.position.lerpVectors(a, to, k); n.position.y += Math.sin(k * Math.PI) * 0.1; n.quaternion.copy(q0).slerp(q1, k); }),
+        tween(1.05, (k) => { h.position.lerpVectors(from, over, k); h.position.z += Math.sin(k * Math.PI) * 0.05; h.rotation.y = r0 * (1 - k); }),
+      ]);
       A.clack(undefined, 0.4);
-      if (nh) {
-        nh.visible = true;
-        const y = nh.position.y;
-        A.play("creak", { gain: 0.16, rate: 1.5 });
-        await tween(1.1, (k) => { nh.position.y = y + (1 - k) * 0.9; nh.rotation.y = (1 - k) * -3.4; });
-        A.play("break2", { gain: 0.35, rate: 1.4 }); A.clack(undefined, 0.6);
-        shake(0.5, 0.25); tremble(n, 1.2, 0.6);
-        blood(0.13, 0.18, 0.02, { y: 0.004 });
+      await wait(0.25);
+      n.updateWorldMatrix(true, true);
+      const seat = nh ? s.g.worldToLocal(nh.getWorldPosition(V(0, 0, 0))) : V(0, 0.09, 0.1);
+      A.play("creak", { gain: 0.2, rate: 1.1 });
+      await tween(0.8, (k) => { h.position.lerpVectors(over, seat, k); h.rotation.y = -2.4 * k; });
+      h.removeFromParent();
+      if (nh) nh.visible = true;
+      const y = nh?.position.y || 0;
+      // three nails
+      for (let k = 0; k < 3; k++) {
+        A.play("hammer" + (1 + k), { gain: 0.55 + 0.1 * k, rate: 0.85 });
+        if (nh) { nh.position.y = y + 0.1 - 0.05 * k; nh.rotation.y = -2.4 + 0.5 * k; }
+        shake(0.7 + 0.35 * k, 0.22); tremble(n, 1.3, 0.3);
+        if (k < 2) blood(rnd(-0.05, 0.05), 0.1 + rnd(-0.02, 0.05), rnd(0.006, 0.014), { y: 0.004 });
+        await wait(0.42 + 0.1 * k);
       }
+      await wait(0.6);
+      // it turns its new head and finds you
+      A.play("creak", { gain: 0.24, rate: 0.7 });
+      if (nh) await tween(1.5, (k) => { nh.rotation.y = -1.4 * (1 - k) + 0.12 * k; nh.position.y = y; });
+      n.userData.glow?.(0xffa850, 0.5);
+      A.play("bell3", { gain: 0.14, rate: 0.6 });
+      for (const [j, x] of gains.entries()) { U.floater(s.g.localToWorld(V(0.05, 0.13 - 0.018 * j, 0.1)), x, "name"); await wait(0.42); }
+      await wait(0.6);
+      n.userData.glow?.(0, 0);
+      St.view(1.2);
+      this.faces();
+      await light({ lamp: 0.55, glow: 1.6 }, 0.8);
       n.rotation.set(0, 0.25, 0);
-      await wait(0.7);
     },
   },
 
-  // ------------------------------------------------ the circle
-  circle: {
-    cam: { pos: [0, 1.66, 0.84], look: [0, 0.78, 0.02], fov: 36 }, lamp: 0.04, glow: 1.25, color: 0xffa050, at: [0, 0.3, -0.02], flick: 0.7,
-    build() {
-      const s = S(), tex = W.canvasTex(1024, 1024, (c) => {
-        let q = 7; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647);
-        c.clearRect(0, 0, 1024, 1024); c.translate(512, 512); c.strokeStyle = c.fillStyle = "#fff"; c.lineCap = "round";
-        const line = (pts, w) => { for (let n = 0; n < 5; n++) { c.globalAlpha = 0.34 + r() * 0.3; c.lineWidth = w * (0.4 + r()); c.beginPath(); pts.forEach(([x, y], i) => c[i ? "lineTo" : "moveTo"](x + (r() - 0.5) * 5, y + (r() - 0.5) * 5)); c.stroke(); } };
-        const ring = (d, w, from = 0, to = 6.35) => line(Array.from({ length: 90 }, (_, i) => { const a = from + ((to - from) * i) / 89; return [Math.cos(a) * d * (1 + 0.006 * Math.sin(a * 5)), Math.sin(a) * d]; }), w);
-        ring(470, 9); ring(405, 5); ring(150, 6);
-        for (let k = 0; k < 5; k++) { const a = (k * 4 * Math.PI) / 5 - Math.PI / 2, b = ((k + 1) * 4 * Math.PI) / 5 - Math.PI / 2; line(Array.from({ length: 12 }, (_, i) => [Math.cos(a) * 402 * (1 - i / 11) + Math.cos(b) * 402 * (i / 11), Math.sin(a) * 402 * (1 - i / 11) + Math.sin(b) * 402 * (i / 11)]), 6); }
-        // small marks between the rings: counting, hands, eyes that are shut
-        for (let k = 0; k < 20; k++) { c.save(); c.rotate((k / 20) * 6.283 + 0.06); c.translate(0, -437); const w = Math.floor(r() * 4); if (w === 0) for (let i = 0; i < 4; i++) line([[i * 9 - 14, -16], [i * 9 - 15, 16]], 4); else if (w === 1) { line([[-22, 0], [-10, 9], [10, 9], [22, 0]], 4); for (let i = -1; i < 2; i++) line([[i * 10, 10], [i * 13, 19]], 3); } else if (w === 2) { line([[0, -18], [0, 18]], 4); line([[-12, -6], [12, -6]], 4); line([[-12, 18], [12, 18]], 4); } else { line([[-14, 14], [0, -16], [14, 14], [-14, 14]], 4); } c.restore(); }
-        c.globalCompositeOperation = "destination-out"; for (let i = 0; i < 5200; i++) { c.globalAlpha = r(); c.fillRect((r() - 0.5) * 1024, (r() - 0.5) * 1024, 1 + r() * 4, 1 + r() * 2); }
-      });
-      // the chalk; k fills it with red from the middle outwards, all the way round
-      s.chalk = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
-        uniforms: { map: { value: tex }, k: { value: 0 }, lit: { value: 1 }, t: { value: 0 } },
-        vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-        fragmentShader: `varying vec2 vUv; uniform sampler2D map; uniform float k, lit, t; void main(){ float a = texture2D(map, vUv).a; vec2 p = vUv - .5; float r = length(p) * 2., an = atan(p.x, -p.y) / 6.2832 + .5;
-          float f = smoothstep(0., .06, k * 1.55 - r * .55 - an * .8); float beat = .75 + .25 * sin(t * 3.4 - r * 5.);
-          gl_FragColor = vec4(mix(vec3(.50, .47, .41) * lit, vec3(.62, .015, .01) * (.45 + beat), f), a * mix(.8, 1., f)); }` }));
-      s.chalk.rotation.x = -Math.PI / 2; s.chalk.position.set(0, 0.0016, -0.03); s.g.add(s.chalk);
-      s.offs.push(W.onFrame((dt) => { s.chalk.material.uniforms.t.value += dt; s.chalk.material.uniforms.lit.value = 0.12 + 0.55 * Math.min(1, W.lights.glow / 1.2 + W.lights.level); }));
-      s.candles = [0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * 6.283 - Math.PI / 2, c = candle(["tall", "mid", "low", "mid", "tall"][i], 0.1, Math.cos(a) * 0.262, -0.03 + Math.sin(a) * 0.262); s.g.add(c); return c; });
-      add(M.figure("goatskull", { h: 0.085, finish: "paint", base: null }), 0, -0.4, 0);
-      add(M.figure("deerskull", { h: 0.1, finish: "paint", base: null }), -0.4, -0.2, 0.9);
-      add(M.figure("skull", { h: 0.06, finish: "paint", base: null }), 0.4, -0.17, -0.9);
-    },
-    place: { give: { at: [0, 0.03, -0.03], r: 0.1, h: 0.02 }, blood: { at: [0.249, 0.12, -0.111], r: 0.04, h: 0.1 } },
-    async fill(dur) { const u = S().chalk.material.uniforms.k; A.play("heart", { gain: 0.5, dur }); await tween(dur, (k) => { u.value = k; W.lights.stage.color.lerpColors(new THREE.Color(0xffa050), new THREE.Color(0xff1a08), k); for (const c of S().candles) c.userData.flame.userData.red(k); }); },
-    async give({ a, b }) {
-      const s = S();
-      await place(a, 0, -0.03, { turn: 0 });
-      await place(b, 0, 0.17, { turn: Math.PI });
-      St.view(3.6, { pos: [0, 1.36, 0.56], look: [0, 0.82, -0.04], fov: 40 });
-      A.play("ghostly", { gain: 0.12, rate: 0.55, dur: 6 });
-      await this.fill(2.6);
-      tremble(man(a).g, 1.6, 1.4);
-      for (const c of [s.candles[3], s.candles[1], s.candles[4], s.candles[2], s.candles[0]]) { c.userData.out(); await light({ glow: W.lights.glow * 0.62 }, 0.28); await wait(0.2); }
-      A.play("wet2", { gain: 0.6, rate: 0.55 }); A.play("break2", { gain: 0.6, rate: 0.6, delay: 0.15 }); A.play("gong", { gain: 0.3, rate: 0.5, delay: 0.2 });
-      const m = man(a), n = man(b);
-      m.g.visible = false;
-      n.g.position.set(0, 0, -0.03); n.g.rotation.y = 0;
-      blood(0, -0.03, 0.075, { dur: 0.1 }); blood(0.07, 0.03, 0.02, { dur: 0.1 });
-      await shake(1.6, 0.7);
-      await wait(0.9);
-      s.men.delete(a); m.g.removeFromParent();
-      s.candles.forEach((c) => c.userData.lit());
-      n.g.scale.setScalar(1.12);
-      n.g.userData.glow(0xff2010, 1.2);
-      await light({ glow: 1.5 }, 0.5);
-      await tween(1.4, (k) => { n.g.scale.setScalar(1.12 - 0.12 * k); n.g.userData.glow(0xff2010, 1.2 * (1 - k)); });
-      await wait(0.4);
-    },
-    async blood({ pid }) {
-      await place(pid, 0, -0.03, { turn: 0 });
-      St.view(3, { pos: [0, 1.36, 0.56], look: [0, 0.82, -0.04], fov: 40 });
-      A.play("wet3", { gain: 0.4, rate: 0.8 });
-      tremble(man(pid).g, 1.4, 0.9);
-      drip(V(0.018, 0.07, -0.008), 7, 0.3);
-      await wait(0.6);
-      blood(0, -0.025, 0.05, { dur: 2.4 });
-      await this.fill(3);
-      await stutter(3);
-      await wait(0.6);
-    },
-    async leave() { for (const c of S().candles) { c.userData.out(); await wait(0.12); } },
-  },
+  circle: altar,
 
   // ------------------------------------------------ the tray
   tray: {
@@ -376,7 +440,7 @@ export const SETS = {
       const y0 = s.doc.position.y;
       A.play("metal1", { gain: 0.3, rate: 1.2 });
       const a = g.position.clone();
-      tween(2.2, (k) => { s.doc.position.set(0, y0 + 0.02 * k, -0.24 + 0.16 * k); s.doc.rotation.x = 0.16 * k; });
+      tween(2.2, (k) => { s.doc.position.set(0, y0 + 0.058 * Math.min(1, k * 4), -0.24 + 0.16 * k); s.doc.rotation.x = 0.16 * k; });
       await tween(0.9, (k) => { g.position.lerpVectors(a, V(0, 0.25, 0.1), k); g.rotation.x = 0.7 * k; });
       A.play("heart", { gain: 0.7, dur: 5 });
       W.uniforms().blood.value = 0;
@@ -435,4 +499,5 @@ export const SETS = {
     async leave() { const s = S(), c = cloth(0.56, 0.3, 0xb8ae9a); add(c, 0, 0.02, 0, 0.3); await tween(0.9, (k) => { c.position.y = 0.3 - 0.283 * k; }); await wait(0.4); const b = mesh(new THREE.SphereGeometry(0.03, 20, 12), c.material, -0.14, 0.002, 0.02); b.scale.set(1, 0.5, 0.8); s.g.add(b); A.play("paper2", { gain: 0.2, rate: 0.7 }); await tween(1.1, (k) => { b.position.x = -0.14 + 0.13 * k; }); },
   },
   ...MORE,
+  ...LATER,
 };

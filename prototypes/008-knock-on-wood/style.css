@@ -157,9 +157,6 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .hp { position: relative; width: 82px; height: 17px; background: #140b06; border: 1px solid #b59a6a; border-radius: 2px; overflow: hidden; }
 .hp i { position: absolute; inset: 0 auto 0 0; background: #7c1d12; transition: width 0.3s; }
 .hp span { position: relative; display: block; text-align: center; font-size: 15px; line-height: 15px; color: #fff2d6; text-shadow: 0 1px 1px #000; }
-.half { position: relative; width: 16px; height: 16px; color: #c3daf5; }
-.half .ic { position: absolute; inset: 0; width: 16px; height: 16px; opacity: 0.3; }
-.half .ic + .ic { opacity: 1; clip-path: inset(0 50% 0 0); }
 .unit__marks { display: flex; gap: 5px; align-items: center; font-size: 17px; min-height: 0; }
 .unit__marks .stat { pointer-events: none; }
 .pip { color: #e9c77f; width: 17px; height: 17px; }
@@ -172,6 +169,8 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .floater.guard { color: #c3daf5; }
 .floater.heal { color: #e9c77f; }
 .floater.curse { color: #bdd8a4; font-size: 19px; }
+.floater.lost { color: #b9a58c; font-size: 22px; }
+.floater.lost s { text-decoration: line-through 2px #a5281a; }
 .floater.name { color: #f3e2bb; font-size: 20px; }
 
 /* the orders, in an arc round a lifted piece */
@@ -199,6 +198,13 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .layer--thread circle { fill: #b02c1a; stroke: #ecd9ae; stroke-width: 1.5; }
 
 .dietag { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* the throw has been read: the number stands up, and the orders take it */
+.dietag--told { animation: told 0.42s cubic-bezier(.2, 1.7, .4, 1) both; }
+.ui--told .order__sum b { animation: told 0.38s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes told { from { transform: scale(1.7); opacity: 0; } to { transform: none; opacity: 1; } }
+.order__sum small .ic, .orb__sum small .ic { width: 11px; height: 11px; vertical-align: -1px; }
+.tagbtn--call { font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .dietag--told, .ui--told .order__sum b { animation: none; } }
 .dietag__value { font-size: 24px; padding: 0 0.55em; }
 .knock__left { background: var(--red); color: #ffeccc; border-radius: 50%; min-width: 1.35em; text-align: center; }
 .way { font-size: 15px; }
@@ -211,7 +217,7 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .layer--lines { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; padding: 0 180px 14px; }
 .print { pointer-events: auto; max-width: 620px; text-align: center; font-size: 19px; color: #f0e0bc; background: radial-gradient(closest-side, #060302ee 30%, #06030200); padding: 8px 60px; text-shadow: 0 1px 2px #000, 0 0 8px #000; animation: rise 0.35s; cursor: pointer; }
 .print.verse { font-size: 22px; font-style: italic; }
-.print.hint { font-size: 18px; font-style: italic; color: var(--bone); }
+.print.hint { font-size: 18px; font-style: italic; color: var(--bone); padding: 3px 22px 5px; background: radial-gradient(closest-side, rgba(8, 5, 3, 0.72), rgba(8, 5, 3, 0.5) 60%, transparent); }
 .print strong { font-weight: 400; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .toasts { position: absolute; z-index: 7; left: 12px; bottom: 56px; display: grid; gap: 5px; justify-items: start; pointer-events: none; }
@@ -333,7 +339,7 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .spot--piece { font-size: 15px; padding: 0.3em 0.7em; }
 .spot--off { opacity: 0.55; cursor: default; }
 .spot .price { font-size: 15px; }
-.stagebar .spread__text { font-style: italic; }
+.stagebar .spread__text { font-style: italic; color: var(--bone); padding: 3px 22px 5px; background: radial-gradient(closest-side, rgba(8, 5, 3, 0.82), rgba(8, 5, 3, 0.62) 65%, transparent); }
 .spread--side { align-items: flex-end; padding-right: 12vw; }
 .spread--side .spread__foot { width: 250px; justify-content: center; }
 .heirloom { background: #050302b8; }
@@ -377,5 +383,19 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .chip--trait { color: #d9c9a0; padding: 3px 5px; font-size: 18px; }
 .chip--on { background: #e8c878ee; color: #241308; }
 .chip--fuse b { font-size: 27px; }
-.rule { position: absolute; left: calc(50% - 160px); top: 10px; transform: translateX(-50%); zoom: var(--ui, 1); pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 4px 16px; font: inherit; font-size: 24px; color: #ecdcb4; background: #17100aee; border: 1px solid #b59a6a; border-radius: 4px 8px 4px 7px; }
+.rule { position: absolute; left: 14px; top: 10px; zoom: var(--ui, 1); pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 4px 16px; font: inherit; font-size: 24px; color: #ecdcb4; background: #17100aee; border: 1px solid #b59a6a; border-radius: 4px 8px 4px 7px; }
 .rule b { font-weight: 400; }
+
+/* rules by their signs */
+.sign { width: 1.05em; height: 1.05em; vertical-align: -0.17em; margin: 0 0.12em 0 0.06em; }
+.tip .sign, .card .sign { color: #4c2a14; }
+.tip .sign--sword, .card .sign--sword { color: #8a2113; }
+.tip .sign--shield, .card .sign--shield { color: #2f4a6b; }
+.tip .sign--heal, .card .sign--heal, .tip .sign--heart, .card .sign--heart { color: #7a5a10; }
+.tip .sign--rot, .card .sign--rot { color: #43602a; }
+.tip .tip__line { font-size: 1.2em; white-space: pre; }
+.chip .chip__row { margin-left: 3px; opacity: 0.9; }
+.rowsign { display: grid; place-items: center; width: 30px; height: 26px; color: #f0d08a; background: #17100ab8; border: 1px solid #b59a6a66; border-radius: 4px; opacity: 0.72; cursor: help; pointer-events: auto; filter: drop-shadow(0 1px 2px #000); transition: opacity 0.2s; }
+.rowsign--foe { opacity: 0.45; }
+.rowsign:hover, .rowsign:focus-visible { opacity: 1; }
+.rowsign .ic { width: 21px; height: 21px; }

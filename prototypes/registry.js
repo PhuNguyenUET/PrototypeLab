@@ -90,7 +90,7 @@ window.PROTOTYPES = [
   {
     id: "008-knock-on-wood",
     title: "Knock on Wood",
-    description: "First-person horror board-game roguelite: one die, four carved boards, events that stand on the table in front of you, and wooden pieces you can behead, feed or try to bring home. No jumpscares.",
+    description: "First-person horror board-game roguelite: one die, carved boards, events that stand on the table in front of you, wooden pieces you can behead or feed, and a house that has changed each time you wake up in it. No jumpscares.",
     status: "exploring",
     tags: ["game", "horror", "roguelike", "board-game", "dice", "3d", "first-person", "desktop"],
     author: "AugustAurelien",

@@ -1,4 +1,4 @@
-// The four endings, each a place to look at while its lines go by.
+// The five endings, each a place to look at while its lines go by.
 import * as W from "./world.js";
 import * as A from "./audio.js";
 import * as M from "./minis.js";
@@ -7,6 +7,10 @@ import * as D from "./data.js";
 import * as People from "./people.js";
 import * as T from "./table.js";
 import * as Film from "./film.js";
+import * as Forest from "./forest.js";
+import * as Prints from "./prints.js";
+import * as Goods from "./goods.js";
+import { chest } from "./box.js";
 
 const { THREE, G, mesh, plain, box, surface, canvasTex, wait, tween } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -16,26 +20,6 @@ export function init(parlour, host) { P = parlour; app = host; }
 export function end() {
   for (const fn of undo.splice(0).reverse()) fn();
   app?.querySelectorAll(".poster, .photo, .endcard").forEach((e) => e.remove());
-}
-
-/** The closed box with its name burnt into the lid. */
-export function makeBox() {
-  const g = new THREE.Group();
-  const wood = plain(0x5a3318, { roughness: 0.55 });
-  const tex = canvasTex(512, 384, (x) => {
-    x.fillStyle = "#8a5a2e"; x.fillRect(0, 0, 512, 384);
-    x.strokeStyle = "#3a200c";
-    for (let i = 0; i < 40; i++) { x.globalAlpha = 0.25; x.beginPath(); x.moveTo(0, i * 10 + 3); x.bezierCurveTo(170, i * 10 - 8, 340, i * 10 + 14, 512, i * 10); x.stroke(); }
-    x.globalAlpha = 1; x.lineWidth = 6; x.strokeRect(24, 24, 464, 336);
-    x.fillStyle = "#1c0e04"; x.textAlign = "center";
-    x.font = "bold 62px 'IM Fell', Georgia, serif";
-    x.fillText("KNOCK ON", 256, 180); x.fillText("WOOD", 256, 256);
-  });
-  const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: 0x140c06 });
-  g.add(mesh(new THREE.BoxGeometry(0.34, 0.05, 0.26), wood, 0, 0.025, 0));
-  g.add(mesh(new THREE.BoxGeometry(0.35, 0.018, 0.27), [wood, wood, top, wood, wood, wood], 0, 0.059, 0));
-  for (const x of [-0.16, 0.16]) for (const z of [-0.12, 0.12]) g.add(mesh(new THREE.SphereGeometry(0.006, 8, 6), plain(0x6a6660, { metalness: 0.8, roughness: 0.4 }), x, 0.07, z));
-  return g;
 }
 
 function stage() {
@@ -73,20 +57,21 @@ function outdoors(sky, density) {
     W.lights.level = 1;
   });
 }
-function rain(g, n = 700) {
+function rain(g, n = 1500) {
   const pos = new Float32Array(n * 6);
   for (let i = 0; i < n; i++) {
     const x = (Math.random() - 0.5) * 9, y = Math.random() * 4, z = (Math.random() - 0.5) * 8;
-    pos.set([x, y, z, x + 0.015, y + 0.13, z], i * 6);
+    const long = 0.2 + Math.random() * 0.28;
+    pos.set([x, y, z, x + long * 0.07, y + long, z], i * 6);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  g.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xc4d2e0, transparent: true, opacity: 0.35 })));
+  g.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9aa6b2, transparent: true, opacity: 0.13, depthWrite: false })));
   const off = W.onFrame((dt) => {
     for (let i = 0; i < n; i++) {
       const k = i * 6 + 1;
-      pos[k] -= dt * 4.5;
-      pos[k + 3] -= dt * 4.5;
+      pos[k] -= dt * 8;
+      pos[k + 3] -= dt * 8;
       if (pos[k] < 0) { pos[k] += 4; pos[k + 3] += 4; }
     }
     geo.attributes.position.needsUpdate = true;
@@ -112,65 +97,84 @@ async function light(to, dur = 1.6) {
   await tween(dur, (k) => (u.black.value = from + (to - from) * k));
 }
 
-// ---------- A: the box goes into the field ----------
+// ---------- A: the box goes into the ground, in the wood behind the lane ----------
 async function buried() {
-  outdoors(0x77808c, 0.1);
-  W.lights.hemi.color.set(0xb9c6d8);
-  W.lights.hemi.intensity = 1.7;
+  await Promise.all([Forest.load(), People.load()]);
+  outdoors(0x262c34, 0.105);
+  W.lights.hemi.color.set(0x8fa0b8);
+  W.lights.hemi.intensity = 0.62;
   const g = stage();
-  const sun = new THREE.DirectionalLight(0xffc79a, 2.6);
-  sun.position.set(-4, 1.4, -3);
-  g.add(sun);
-  const ground = mesh(new THREE.PlaneGeometry(30, 30), surface("brown_mud_leaves_01", 0x9a9488), 0, 0, 0, false);
-  ground.rotation.x = -Math.PI / 2;
-  const earth = new THREE.MeshStandardMaterial({ color: 0x3a281c, roughness: 1 });
-  const hole = mesh(new THREE.CircleGeometry(0.4, 40), new THREE.MeshBasicMaterial({ color: 0x0b0706 }), 0, 0.006, 0.15, false);
-  const rim = mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 40), earth, 0, 0.0, 0.15);
-  hole.rotation.x = rim.rotation.x = -Math.PI / 2;
-  const heap = mesh(new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), earth, 0.78, 0, 0.1);
-  heap.scale.y = 0.55;
-  const chest = makeBox();
-  chest.position.set(0, 0.01, 0.15);
-  chest.rotation.y = 0.25;
-  const spade = new THREE.Group();
-  spade.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.85, 8), plain(0x5a3a1e), 0, 0.55, 0), mesh(new THREE.BoxGeometry(0.17, 0.24, 0.012), plain(0x55524e, { metalness: 0.7, roughness: 0.5 }), 0, 0.1, 0), mesh(new THREE.BoxGeometry(0.12, 0.03, 0.03), plain(0x5a3a1e), 0, 0.98, 0));
-  spade.position.set(0.95, 0, 0.15);
-  spade.rotation.z = -0.16;
-  g.add(ground, hole, rim, heap, chest, spade);
+  const sun = new THREE.DirectionalLight(0xff9f66, 1.15);
+  sun.position.set(-4.5, 2.1, -3.4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 14 });
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; sun.shadow.radius = 5;
+  // the sky behind the camera
+  const face = new THREE.DirectionalLight(0x8fa6c8, 0.62); face.position.set(1.2, 2.2, 4);
+  g.add(sun, sun.target, face, face.target);
+  const wood = Forest.wood(), kist = chest(), spade = Forest.spade(wood);
+  kist.position.set(0, -0.47, 0.15);
+  kist.rotation.y = 0.25;
+  g.add(wood.group, kist, spade);
+  undo.push(W.onFrame(() => wood.tick(G.time)), () => sun.shadow.map?.dispose());
   // the three of them, looking at the box
-  await People.load();
-  const shade = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, (c) => { const q = c.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, "rgba(6,5,4,.8)"); q.addColorStop(1, "rgba(6,5,4,0)"); c.clearRect(0, 0, 64, 64); c.fillStyle = q; c.fillRect(0, 0, 64, 64); }) });
-  const chestAt = new THREE.Vector3(0, 0.2, 0.15);
-  for (const [i, [n, x, z, ry]] of [["ines", -0.98, -0.3, 1.2], ["wren", -0.12, -1.15, 0.1], ["tobias", 1.12, -0.62, -1.1]].entries()) {
+  const chestAt = V(0, -0.1, 0.15);
+  for (const [i, [n, x, z, ry]] of [["ines", -0.98, -0.3, 1.2], ["wren", -0.12, -1.0, 0.1], ["tobias", 1.3, -0.85, -0.95]].entries()) {
     const p = await People.person(n, "stand", i * 0.12); // the still beginning of the clip: arms down
-    p.root.position.set(x, 0.02, z);
+    p.root.position.set(x, wood.height(x, z), z);
     p.root.rotation.y = ry;
     p.calm = p.energy = 0.03;
-    const under = mesh(new THREE.PlaneGeometry(0.75, 0.6), shade, x, 0.012, z, false);
-    under.rotation.x = -Math.PI / 2;
-    g.add(under);
     p.look = chestAt;
     p.lookK = 1;
     g.add(p.root);
     undo.push(() => p.dispose());
   }
-  for (const [n, h, x, z] of [["oldtree", 3.2, -3.4, -5], ["oldtree", 2.4, 4.2, -6.5], ["stump", 0.4, 1.9, -1.9]]) g.add(person(n, h, x, z, x, 0x3a3630));
-  rain(g);
+  // a lantern on the ground, for the digging
+  const lantern = W.model("Lantern_01", { h: 0.3 }), glow = new THREE.PointLight(0xffa04a, 1.5, 4, 1.5);
+  lantern.position.set(-0.82, wood.height(-0.82, 0.62) - 0.01, 0.62); glow.position.set(-0.78, 0.3, 0.6); glow.castShadow = true; glow.shadow.bias = -0.002; glow.shadow.normalBias = 0.02;
+  g.add(lantern, glow);
+  undo.push(W.onFrame(() => { glow.intensity = 1.5 + Math.sin(G.time * 9) * 0.06 + Math.sin(G.time * 23) * 0.04; }));
+  rain(g, 900);
   // filmed: cuts, a line under each, no buttons
   const at = (pos, look, fov, to) => () => ({ pos: V(...pos), look: V(...look), fov, to: V(...(to || pos)) });
   const [door, sleeve, dug, pieces, cold] = D.SLIDES.A.map((l) => ({ text: l.text }));
   const shot = (id, line, cam, more) => ({ id, line, cam, dur: line ? 3.5 + line.text.length * 0.05 : 6, shake: 0.6, ...more });
-  A.scene({ rain: 0.1 });
+  A.scene({ rain: 0.12, music: "end" }, { up: 5 });
   await Film.play([
     shot("field", door, at([0.1, 1.7, 2.6], [0, 0.72, -0.2], 50, [0.1, 1.68, 2.52]), { cues: [[0.2, () => A.play("birds", { gain: 0.14 })]] }),
     shot("sleeve", sleeve, at([0.35, 1.3, 0.25], [-0.14, 1.08, -1.15], 36, [0.31, 1.3, 0.21])),
-    shot("dug", dug, at([1.55, 0.85, 1.35], [0.35, 0.18, 0.1], 40, [1.49, 0.83, 1.31])),
-    shot("pieces", pieces, at([0.12, 0.55, 0.72], [0, 0.04, 0.15], 36, [0.1, 0.5, 0.67])),
+    shot("dug", dug, at([-0.62, 1.3, 1.45], [0.2, -0.22, 0.12], 46, [-0.58, 1.24, 1.38])),
+    shot("pieces", pieces, at([0.1, 0.72, 0.98], [0, -0.36, 0.12], 40, [0.08, 0.62, 0.9])),
     shot("cold", cold, at([-0.55, 1.36, 0.05], [-0.12, 1.31, -1.15], 26, [-0.52, 1.36, 0])),
     // the field again, and then, very far down, one knock
-    shot("under", null, at([0.1, 1.5, 2.2], [0, 0.3, 0.1], 46, [0.08, 1.3, 1.9]), { enter: () => A.scene({}), cues: [[2.6, () => A.knocks(1, { muffled: true, gain: 0.35 })]] }),
+    shot("under", null, at([0.1, 1.62, 2.5], [0, 0.62, -0.1], 50, [0.08, 1.45, 2.2]), { enter: () => { wood.shape(1); kist.visible = false; A.scene({ rain: 0.04, dull: true, music: null }); }, cues: [[2.6, () => A.knocks(1, { muffled: true, gain: 0.35 })]] }),
   ], { reset: () => (W.uniforms().black.value = 0) });
 }
+
+/** A wet grey morning behind an open door: bare trees in the haze, and rain in three depths, too fine to be counted. */
+const morning = () => new THREE.ShaderMaterial({
+  uniforms: { t: { value: 0 } },
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+  fragmentShader: `
+    uniform float t; varying vec2 vUv;
+    float h1(float n){ return fract(sin(n * 91.17) * 43758.5453); }
+    float n1(float x){ float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.), f * f * (3. - 2. * f)); }
+    float fall(vec2 p, float cols, float speed, float len){
+      p.x += p.y * .035; float c = floor(p.x * cols), r = h1(c + cols), y = fract(p.y * len + t * speed * (.8 + .4 * r) + r * 7.);
+      float x = abs(fract(p.x * cols) - .3 - .4 * h1(c * 3.1));
+      return smoothstep(.22, 0., x) * smoothstep(0., .25, y) * smoothstep(1., .55, y) * step(.6, h1(c * 7.7 + floor(p.y * len + t * speed * (.8 + .4 * r) + r * 7.) * 3.3));
+    }
+    void main(){
+      float land = .34 + .012 * n1(vUv.x * 9.), far = land + .10 + .09 * n1(vUv.x * 13. + 4.) + .035 * n1(vUv.x * 60.), near = land + .2 * n1(vUv.x * 5. + 9.) + .05 * n1(vUv.x * 90.);
+      vec3 c = mix(vec3(.62, .66, .69), vec3(.36, .42, .49), smoothstep(land, 1., vUv.y));
+      c = mix(c, vec3(.47, .51, .53), smoothstep(far + .015, far - .015, vUv.y));
+      c = mix(c, vec3(.31, .34, .345), smoothstep(near + .01, near - .01, vUv.y) * .8);
+      vec3 ground = mix(vec3(.10, .115, .10), vec3(.33, .355, .35), smoothstep(0., land, vUv.y));
+      c = mix(c, ground, smoothstep(land + .006, land - .006, vUv.y));
+      float r = fall(vUv, 38., 4.2, 3.) * .16 + fall(vUv + .3, 74., 3.6, 5.) * .10 + fall(vUv + .7, 130., 3., 8.) * .06;
+      gl_FragColor = vec4(pow(c, vec3(2.2)) * .85 + r * .34, 1.);
+    }` });
 
 // ---------- B: the front door, open, and only you ----------
 async function onlyYou() {
@@ -185,52 +189,71 @@ async function onlyYou() {
   undo.push(() => { W.lights.hemi.intensity = 0.35; W.lights.cold.intensity = h; W.lights.level = 1; P.door.set(0); });
   P.door.set(1.5);
   const x = outer.end;
-  const sky = canvasTex(128, 256, (c) => {
-    const grad = c.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, "#8d9db4"); grad.addColorStop(0.62, "#cfd3d6"); grad.addColorStop(0.65, "#39413a"); grad.addColorStop(1, "#1b201c");
-    c.fillStyle = grad; c.fillRect(0, 0, 128, 256);
-    c.strokeStyle = "rgba(40,48,58,.35)";
-    for (let i = 0; i < 90; i++) { const px = (i * 47) % 128, py = (i * 83) % 250; c.beginPath(); c.moveTo(px, py); c.lineTo(px - 2, py + 10); c.stroke(); }
-  });
-  const gap = mesh(new THREE.PlaneGeometry(1.02, 2.24), new THREE.MeshBasicMaterial({ map: sky, fog: false }), x + 0.062, 1.13, -0.3, false);
+  const sky = morning();
+  undo.push(W.onFrame((dt) => { sky.uniforms.t.value += dt; }), () => sky.dispose());
+  const gap = mesh(new THREE.PlaneGeometry(1.02, 2.24), sky, x - 0.03, 1.13, -0.3, false);
   gap.rotation.y = Math.PI / 2;
   const day = new THREE.PointLight(0xbfd0ee, 3.4, 6, 1.4);
   day.position.set(x + 0.45, 1.6, -0.3);
   outer.group.add(gap, day);
   outer.front.set(1.75);
   camera([x + 3.1, 1.55, -0.12], [x, 1.12, -0.34], 50);
-  A.scene({ rain: 0.16 });
+  A.scene({ rain: 0.16, music: "end" }, { up: 6 });
   await light(0, 2.2);
   tween(14, (k) => W.rig.pos.setX(x + 3.1 - k * 0.9), (k) => k);
   await lines(D.SLIDES.B);
 }
 
-// ---------- C: the table, the box shut, a school photograph ----------
-function photograph() {
-  const c = U.el("canvas", "photo");
-  c.width = 460; c.height = 320;
-  c.setAttribute("role", "img");
-  c.setAttribute("aria-label", "A school photograph with gaps in the rows");
-  const x = c.getContext("2d");
-  x.fillStyle = "#c9b993"; x.fillRect(0, 0, 460, 320);
-  x.fillStyle = "#8d7f62"; x.fillRect(16, 16, 428, 250);
-  const gaps = new Set([2, 8, 13]);
-  let n = 0;
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 6 - (row === 0 ? 1 : 0); i++, n++) {
-    if (gaps.has(n)) continue;
-    const px = 62 + i * 68 + (row === 0 ? 34 : 0), py = 70 + row * 66;
-    x.fillStyle = "#2c2316";
-    x.beginPath(); x.moveTo(px - 30, py + 72); x.quadraticCurveTo(px - 26, py + 16, px, py + 14); x.quadraticCurveTo(px + 26, py + 16, px + 30, py + 72); x.fill();
-    x.fillStyle = "#d8c49c"; x.beginPath(); x.ellipse(px, py, 13, 17, 0, 0, 7); x.fill();
-    x.fillStyle = "#3a2a18"; x.beginPath(); x.ellipse(px, py - 8, 14, 10, 0, Math.PI, 0); x.fill();
-  }
-  x.fillStyle = "#3a2c18";
-  x.font = "26px 'IM Fell', Georgia, serif";
-  x.textAlign = "center";
-  x.fillText("Year Eleven, Summer", 230, 301);
-  return c;
+// ---------- a board won, and still a nail in the door ----------
+/** You run for it. The door opens, and behind it is the hall, and at the far end of that somebody has just opened the door. */
+export async function shut() {
+  const gen = G.gen;
+  end();
+  const halls = [0, 1, 2].map(() => W.buildOuter(0)), first = halls[0], g = stage(), long = -2.65 - first.end;
+  halls.forEach((h, i) => { h.group.position.x = -i * (long + 0.02); g.add(h.group); });
+  await People.load();
+  if (gen !== G.gen) return;
+  const you = await People.person("tobias", "stand", 0.1); // only ever a shape against the light
+  you.calm = you.energy = 0.03;
+  you.root.position.set(first.end * 2 + 2.65 + 0.75, 0, -0.3);
+  you.root.rotation.y = -Math.PI / 2;
+  g.add(you.root);
+  const door = first.end, lamp = new THREE.PointLight(0xffa552, 0, 7, 1.5), far = new THREE.PointLight(0x9fb4d8, 0, 9, 1.3), cold = W.lights.cold.intensity, hemi = W.lights.hemi.intensity;
+  g.add(lamp, far);
+  T.T.board.visible = T.T.side.visible = true;
+  undo.push(() => { you.dispose(); W.lights.cold.intensity = cold; W.lights.hemi.intensity = hemi; P.door.set(0); W.lights.level = 1; });
+  P.door.set(1.5);
+  W.lights.level = 0.15; W.lights.cold.intensity = 0; W.lights.hemi.intensity = 0.4;
+  far.position.set(first.end * 2 + 2.65 - 0.5, 1.7, -0.2);
+  A.scene({ rain: 0.12, music: null });
+  const [last, open, behind] = D.NIGHT.shut, step = (t, i, gain = 0.34) => [t, () => A.play("step" + (1 + (i % 4)), { gain, rate: 1.15 })];
+  const run = (t, from, to, dur) => { // your own steps
+    const k = Math.min(1, t / dur), x = from + (to - from) * k, s = t * 9.2;
+    W.rig.pos.set(x, 1.5 + (Film.still() ? 0 : Math.abs(Math.sin(s)) * 0.035), -0.32 + (Film.still() ? 0 : Math.sin(s) * 0.03));
+    lamp.position.set(x - 0.3, 1.35, -0.1); lamp.intensity = 3.4;
+  };
+  await Film.play([
+    { id: "run", dur: 3.4, line: { text: last, at: 0.2 }, shake: 1.6, cam: () => ({ pos: V(-2.7, 1.5, -0.32), look: V(door, 1.2, -0.3), fov: 62 }),
+      enter() { first.front.set(0); halls[1].front.set(0); far.intensity = 0; you.root.visible = false; }, cues: [0.1, 0.42, 0.75, 1.08, 1.4, 1.72, 2.05, 2.38, 2.7, 3.02].map((t, i) => step(t, i)),
+      aim(t) { run(t, -2.7, door + 1.35, 3.4); W.rig.look.set(door, 1.2, -0.3); } },
+    { id: "door", dur: 4, line: { text: open, at: 0.9 }, shake: 0.8, cam: () => ({ pos: V(door + 1.35, 1.5, -0.3), to: V(door + 0.95, 1.5, -0.3), look: V(door, 1.22, -0.3), fov: 58 }),
+      enter() { you.root.visible = true; }, cues: [[0.15, () => A.play("lock", { gain: 0.4 })], [0.7, () => A.play("creak", { gain: 0.5, rate: 0.8 })], [1.7, () => A.play("creak", { gain: 0.2, rate: 0.62, low: 900, pos: [door - 4, 1, 0] })]],
+      frame(t) { const k = Film.span(t, 0.7, 2.8); first.front.set(1.5 * k); halls[1].front.set(1.5 * k); far.intensity = 9 * Film.span(t, 1.2, 3); lamp.position.set(door + 0.9, 1.4, -0.1); lamp.intensity = 3.4; } },
+    // it stops when you stop
+    { id: "behind", dur: 6.4, line: { text: behind, at: 0.7 }, shake: 0.6, cam: () => ({ pos: V(door + 0.95, 1.5, -0.3), to: V(door - 0.9, 1.5, -0.3), look: V(door - 5, 1.28, -0.3), fov: 48, fovTo: 34 }),
+      enter() { you.root.visible = true; first.front.set(1.5); halls[1].front.set(1.5); far.intensity = 9; }, cues: [step(0.4, 0, 0.3), step(1.3, 1, 0.3), step(2.3, 2, 0.25), [2.5, () => A.play("step3", { gain: 0.2, low: 900, pos: [door - 4.2, 0, 0] })], [4.6, () => A.play("doorclose", { gain: 0.5, rate: 0.8 })]],
+      frame(t) { lamp.position.set(door + 0.7 - t * 0.2, 1.4, -0.1); you.look = t > 3.3 ? V(door + 0.5, 1.45, 0.9) : null; const k = 1 - Film.span(t, 4.5, 4.62); lamp.intensity = 3.4 * k; far.intensity = 9 * k; W.lights.hemi.intensity = 0.4 * k; W.lights.level = 0.15 * k; } },
+  ], { reset: () => { W.uniforms().black.value = 0; } });
+  if (gen !== G.gen) return;
+  W.uniforms().black.value = 1;
+  A.play("woodhit1", { gain: 0.4, rate: 0.6 });
+  end();
+  await wait(0.8);
 }
+
+// ---------- C: the table, the box shut, a school photograph ----------
 async function nothingHappened() {
+  const gen = G.gen;
   T.T.board.visible = T.T.side.visible = false;
   T.lampOn(true);
   W.lights.level = 1;
@@ -238,82 +261,60 @@ async function nothingHappened() {
   T.T.die.visible = false;
   undo.push(() => (T.T.die.visible = true));
   const g = stage();
-  const chest = makeBox();
-  chest.position.set(-0.12, T.TOP, 0.04);
-  chest.rotation.y = 0.12;
-  g.add(chest);
+  const kist = chest();
+  kist.position.set(-0.12, T.TOP, 0.04);
+  kist.rotation.y = 0.12;
+  g.add(kist);
   camera([-0.05, 1.42, 0.92], [0.08, 0.8, -0.14], 50);
-  A.scene({ rain: 0.14 });
+  A.scene({ rain: 0.14, music: "end" }, { up: 6 });
   await light(0, 2);
   const [first, second, ...rest] = D.SLIDES.C;
   await lines([first, second]);
-  app.append(photograph());
+  const photo = await Prints.photograph();
+  if (gen !== G.gen) return;
+  app.append(photo);
   await lines(rest);
 }
 
 // ---------- D: a poster, and a board in an attic ----------
-function poster() {
-  const gen = G.gen;
-  return new Promise((resolve) => {
-    const c = U.el("canvas", "poster__sheet");
-    c.width = 720; c.height = 900;
-    c.setAttribute("role", "img");
-    const P_ = D.POSTER;
-    c.setAttribute("aria-label", `${P_.head}. ${P_.since} ${P_.names.join(", ")}. ${P_.body} ${P_.foot}`);
-    const x = c.getContext("2d");
-    x.fillStyle = "#e3dac2"; x.fillRect(0, 0, 720, 900);
-    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(110,90,50,${0.04 + (i % 3) * 0.02})`; x.beginPath(); x.arc((i * 197) % 720, (i * 331) % 900, 12 + (i * 7) % 70, 0, 7); x.fill(); }
-    x.fillStyle = x.strokeStyle = "#17110b";
-    x.textAlign = "center";
-    x.font = "bold 138px 'IM Fell', Georgia, serif";
-    x.fillText(P_.head, 360, 150);
-    x.font = "32px 'IM Fell', Georgia, serif";
-    x.fillText(P_.since, 360, 204);
-    // small drawn faces
-    P_.names.forEach((name, i) => {
-      const px = 105 + i * 170, py = 350;
-      x.lineWidth = 3; x.strokeRect(px - 72, py - 110, 144, 190);
-      x.beginPath(); x.ellipse(px, py - 30, 34, 42, 0, 0, 7); x.stroke();
-      x.beginPath(); x.moveTo(px - 56, py + 80); x.quadraticCurveTo(px - 46, py + 18, px, py + 16); x.quadraticCurveTo(px + 46, py + 18, px + 56, py + 80); x.stroke();
-      if (i < 3) for (const dx of [-13, 13]) { x.beginPath(); x.arc(px + dx, py - 38, 3, 0, 7); x.fill(); }
-      x.beginPath(); x.moveTo(px - 10, py - 8); x.lineTo(px + 10, py - 8); x.stroke();
-      if (i === 0) { x.beginPath(); x.arc(px, py - 52, 36, Math.PI, 0); x.fill(); x.fillRect(px + 20, py - 56, 34, 8); }
-      if (i === 1) { x.beginPath(); x.arc(px, py - 84, 17, 0, 7); x.fill(); x.fillRect(px - 36, py - 62, 72, 8); }
-      if (i === 2) { x.beginPath(); x.moveTo(px - 46, py - 40); x.lineTo(px, py - 96); x.lineTo(px + 46, py - 40); x.stroke(); }
-      x.font = "26px 'IM Fell', Georgia, serif";
-      x.fillText(name, px, py + 118);
-    });
-    x.font = "34px 'IM Fell', Georgia, serif";
-    let line = "", y = 560;
-    for (const word of P_.body.split(" ")) {
-      if (x.measureText(line + word).width > 600) { x.fillText(line, 360, y); line = ""; y += 46; }
-      line += word + " ";
-    }
-    x.fillText(line, 360, y);
-    x.font = "italic 36px 'IM Fell', Georgia, serif";
-    x.fillText(P_.foot, 360, 820);
-    for (const [px, py] of [[30, 30], [690, 30], [30, 870], [690, 870]]) { x.fillStyle = "#4b4238"; x.beginPath(); x.arc(px, py, 9, 0, 7); x.fill(); }
+async function poster() {
+  const gen = G.gen, P_ = D.POSTER, c = await Prints.poster(["tobias", "ines", "wren", "you"], P_);
+  if (gen !== G.gen) return;
+  c.className = "poster__sheet";
+  c.setAttribute("role", "img");
+  c.setAttribute("aria-label", `${P_.head}. ${P_.since} ${P_.names.join(", ")}. ${P_.body} ${P_.foot}`);
+  await new Promise((resolve) => {
     const root = U.el("div", "poster");
     const b = U.button(D.UI.cont, () => { if (gen !== G.gen) return; root.remove(); resolve(); }, "tagbtn tagbtn--big poster__next");
-    const wet = U.el("div", "slides__rain");
-    wet.setAttribute("aria-hidden", "true");
-    root.append(c, wet, b);
+    root.append(c, b);
     app.append(root);
     b.focus({ preventScroll: true });
   });
 }
+const ATTIC = ["rocker", "mannequin", "wheelchair", "birdcage", "crib"];
 async function missing() {
-  A.scene({});
+  A.scene({ rain: 0.05, dull: true, music: null });
   W.uniforms().black.value = 1;
   await lines(D.SLIDES.D);
-  A.scene({ rain: 0.3 });
+  A.scene({ rain: 0.3, music: "end" }, { up: 6 });
+  await Goods.need(ATTIC);
+  await W.loadModels(null, ["vintage_wooden_drawer_01", "vintage_suitcase", "book_encyclopedia_set_01"]);
   await poster();
   outdoors(0x040303, 0.14);
   W.lights.hemi.intensity = 0.5;
   const g = stage();
   const floor = mesh(new THREE.PlaneGeometry(10, 10), surface("wood_floor_worn", 0x8a7a68), 0, 0, 0, false);
   floor.rotation.x = -Math.PI / 2;
-  const crate = box(1.1, 0.5, 1.1, surface("dark_wooden_planks", 0x8a6a50), 0, 0.25, 0, 1.2);
+  // under the roof, with everything else nobody could throw away
+  const crate = new THREE.Group(), trunk = W.model("vintage_wooden_drawer_01", { max: 1.5 }), tb = new THREE.Box3().setFromObject(trunk);
+  trunk.position.y = 0.5 - tb.max.y; crate.add(trunk);
+  const things = [
+    [Goods.good("rocker", { h: 1.0 }), -1.15, -1.25, 0.7], [Goods.good("mannequin", { h: 1.62 }), 1.15, -1.75, -0.4], [Goods.good("wheelchair", { h: 0.98 }), 0.2, -2.1, 0.35], [Goods.good("birdcage", { h: 0.66 }), -0.62, -2.3, 0.2],
+    [W.model("vintage_suitcase", { h: 0.46 }), 1.35, -0.75, 0.9], [W.model("book_encyclopedia_set_01", { max: 0.42 }), -1.2, -0.35, 0.5], [Goods.good("crib", { h: 0.9 }), -1.95, -2.2, 0.8]];
+  for (const [o, x, z, ry] of things) { o.position.x = x; o.position.z = z; o.rotation.y = ry; g.add(o); }
+  const planks = surface("dark_wooden_planks", 0x6a5444);
+  for (const k of [-1, 1]) { const roof = box(0.06, 3.4, 8, planks, k * 1.75, 1.75, -1, 1.1); roof.rotation.z = k * 0.62; g.add(roof); }
+  const gable = box(5, 3.6, 0.06, planks, 0, 1.6, -2.9, 1.1); g.add(gable);
   const board = M.board("wood", 0.9);
   board.position.y = 0.535;
   g.add(floor, crate, board);
@@ -323,7 +324,6 @@ async function missing() {
     f.rotation.y = -x;
     g.add(f);
   }
-  for (const [x, z, s] of [[-1.3, -0.9, 0.5], [1.4, -1.1, 0.7], [-1.6, 0.4, 0.35]]) g.add(box(s, s, s, surface("dark_wooden_planks", 0x5a4636), x, s / 2, z, 1));
   const sun = new THREE.SpotLight(0xbfcfe8, 9, 5, 0.5, 0.7, 1.4);
   sun.position.set(-1, 2.2, 0.8);
   sun.target = board;
@@ -333,6 +333,100 @@ async function missing() {
   await light(0, 2.5);
   A.knocks(1, { muffled: true, gain: 0.3, delay: 2 });
   await wait(5);
+}
+
+// ---------- E: out by the side door, alone ----------
+async function runAway() {
+  await Promise.all([Forest.load(), People.load(), W.loadModels(null, ["old_bed_frame", "alarm_clock_01", "ClassicNightstand_01", "WoodenChair_01"]), W.texturesReady(["dark_wooden_planks", "worn_plaster_wall", "wood_floor_worn"])]);
+  outdoors(0x05070a, 0.13);
+  W.lights.hemi.color.set(0x7f93b4);
+  const g = stage(), night = new THREE.Group(), fence = new THREE.Group(), room = new THREE.Group();
+  g.add(night, fence, room);
+  // the wood, at night, and behind you one window with a light in it
+  const wood = Forest.wood({ clear: (x, z, r) => Math.abs(x) < 1.35 + r || (z > 1.5 && Math.abs(x - 0.5) < 3.2 + r), rows: 2, dug: false }), torch = new THREE.SpotLight(0xffe2b0, 0, 11, 0.6, 1, 1.2), moon = new THREE.DirectionalLight(0x8ea6cc, 0.55);
+  moon.position.set(3, 6, -4);
+  night.add(wood.group, moon, torch, torch.target);
+  // the house itself, by what moon there is; and behind the round window, somebody has a light on
+  const lamp = { value: 1 }, sky = { value: 0 }, card = (w, h, frag, uniforms) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms,
+    vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "varying vec2 v; " + frag + "\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" }));
+  const house = new THREE.Group(), front = card(7.13, 7.2, `uniform sampler2D map; uniform float lamp, flash; void main(){ vec3 t = texture2D(map, v).rgb; float a = smoothstep(.35, .7, t.b);
+      float mist = 1. - smoothstep(.0, .42, v.y); vec3 c = pow(t.r, 1.5) * (vec3(.020, .029, .045) + flash * vec3(.5, .6, .8)) + vec3(.0012, .0017, .0025);
+      c = mix(c, vec3(.0045, .0065, .0095), mist * .75) + pow(t.g, 1.7) * lamp * vec3(1.05, .47, .13);
+      gl_FragColor = vec4(c, a * smoothstep(0., .05, v.y));`, { map: { value: W.tex("house_night", true) }, lamp, flash: sky });
+  const behind = card(44, 18, `uniform float flash; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+      void main(){ vec2 p = v * vec2(9., 5.); float k = n(p) * .5 + n(p * 2.3 + 4.) * .3 + n(p * 5.1) * .2; float up = smoothstep(.1, .75, v.y);
+      gl_FragColor = vec4((mix(vec3(.013, .019, .029), vec3(.006, .009, .015), up) * (.45 + 1.2 * k)) * (.12 + .88 * smoothstep(.13, .27, v.y + .04 * n(p * 3.))) * (1. + flash * 16.), 1.);`, { flash: sky });
+  behind.position.set(0, 6.4, -1.5); front.position.y = 3.35; front.renderOrder = 1; behind.renderOrder = 0; house.add(behind, front); house.position.set(0.6, 0, 11.5); house.rotation.y = Math.PI;
+  night.add(house);
+  rain(night, 1100);
+
+  // a fence by the road, and what has been nailed to it
+  const planks = surface("dark_wooden_planks", 0x75695c);
+  for (let i = 0; i < 17; i++) { const b = box(0.2, 1.9 + ((i * 37) % 11) * 0.012, 0.028, planks, -1.68 + i * 0.21, 0.95, ((i * 53) % 7) * 0.0022, 1.3); b.rotation.z = (((i * 29) % 9) - 4) * 0.0022; fence.add(b); }
+  const sheets = [];
+  for (const [i, n] of ["ines", "tobias", "wren"].entries()) {
+    const c = await Prints.poster([n], { head: D.POSTER.head, foot: D.POSTER.foot, ...D.RUN.posters[n] }), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const geo = new THREE.PlaneGeometry(0.42, 0.56, 24, 30), p = geo.attributes.position;
+    for (let k = 0; k < p.count; k++) { const x = p.getX(k) / 0.21, y = p.getY(k) / 0.28; p.setZ(k, 0.004 + 0.003 * Math.sin(x * 4 + y * 3 + i) + 0.028 * Math.max(0, x * (i % 2 ? 1 : -1) * 0.6 - y * 0.6 - 0.55) ** 1.5 * 4); }
+    geo.computeVertexNormals();
+    const s = mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 0.72, side: THREE.DoubleSide }), (i - 1) * 0.56, 1.36 + (i === 1 ? 0.035 : 0), 0.03, true);
+    s.rotation.z = [0.03, -0.022, 0.045][i]; fence.add(s); sheets.push(s);
+    for (const [dx, dy] of [[-0.18, 0.25], [0.18, 0.25]]) { const nail = mesh(new THREE.SphereGeometry(0.006, 16, 12), plain(0x3b342c, { metalness: 0.8, roughness: 0.5 }), dx, dy, 0.008); s.add(nail); }
+    undo.push(() => t.dispose());
+  }
+  const street = new THREE.SpotLight(0xffc27c, 0, 7, 0.6, 0.8, 1.2); street.position.set(0.9, 3.1, 1.9); street.target = sheets[1]; street.castShadow = true; street.shadow.bias = -0.0005; fence.add(street);
+  rain(fence, 700);
+
+  // your own room, from the pillow
+  const plaster = surface("worn_plaster_wall", 0x6f7683), boards = surface("wood_floor_worn", 0x6d5c4c);
+  room.add(box(5, 0.06, 5, boards, 0, -0.03, 0, 1.2), box(5, 2.7, 0.06, plaster, 0, 1.35, -2.1, 1), box(0.06, 2.7, 5, plaster, 1.95, 1.35, 0, 1), box(0.06, 2.7, 5, plaster, -1.95, 1.35, 0, 1));
+  const win = W.makeWindow({ y: 1.5, scale: 1.45 }); win.position.set(0.0, 1.5, -2.062); room.add(win);
+  const bed = W.model("old_bed_frame", { h: 1.02 }), size = new THREE.Box3().setFromObject(bed).getSize(V(0, 0, 0));
+  if (size.x > size.z) bed.rotation.y = Math.PI / 2;
+  bed.position.set(0, 0, 0.35); room.add(bed);
+  const cloth = new THREE.PlaneGeometry(1.0, 2.0, 90, 180).rotateX(-Math.PI / 2), cp = cloth.attributes.position;
+  for (let i = 0; i < cp.count; i++) { // knees, feet, and the folds between them
+    const x = cp.getX(i), z = cp.getZ(i), leg = (o) => Math.exp(-(((x - o) / 0.1) ** 2)), foot = Math.exp(-(((z + 0.72) / 0.1) ** 2)), side = Math.max(0, Math.abs(x) - 0.4);
+    cp.setY(i, 0.57 + (leg(-0.12) + leg(0.13)) * (0.08 + 0.09 * foot) * Math.min(1, (z + 0.95) * 5) + 0.012 * Math.sin(z * 17 + x * 9 + Math.sin(x * 11) * 2) + 0.006 * Math.sin(x * 31 - z * 23) - side * side * 14);
+  }
+  cloth.computeVertexNormals();
+  const blanket = mesh(cloth, new THREE.MeshStandardMaterial({ color: 0x3c4350, roughness: 0.95, side: THREE.DoubleSide }), 0, 0, 0.3, true); room.add(blanket);
+  const stand = W.model("ClassicNightstand_01", { h: 0.58 }), clock = W.model("alarm_clock_01", { h: 0.13 }); stand.position.set(-0.98, 0, 0.35); clock.position.set(-0.9, W.heightAt(stand, -0.98, 0.35), 0.36); clock.rotation.y = 0.85; room.add(stand, clock);
+  const chair = W.model("WoodenChair_01", { h: 1.75 }); room.add(chair);
+  const three = [];
+  for (const [i, [n, x, z]] of [["ines", -0.66, -1.46], ["wren", 0.0, -1.58], ["tobias", 0.68, -1.42]].entries()) {
+    const p = await People.person(n, "stand", i * 0.17), rough = People.finer(p), back = People.shadowed(p, { color: 0x010102, soft: 0.15 });
+    p.root.position.set(x, 0, z); p.calm = p.energy = 0.02; p.look = V(0, 0.95, 1.1); p.lookK = 1; room.add(p.root); three.push(p); undo.push(() => { back(); rough(); p.dispose(); });
+  }
+  const flash = new THREE.SpotLight(0xb9cdf2, 0, 8, 0.75, 0.6, 1.1); flash.position.set(1.25, 2.0, -2.0); flash.target.position.set(-0.4, 0.4, 0.6); flash.castShadow = true; flash.shadow.bias = -0.0008; flash.shadow.radius = 4; flash.shadow.mapSize.set(1024, 1024);
+  const dim = new THREE.PointLight(0x6f86ad, 0.5, 5, 1.2); dim.position.set(0.5, 2.1, -0.6);
+  const lampNear = new THREE.PointLight(0xffb060, 0, 2.2, 1.6); lampNear.position.set(-0.75, 1.0, 0.5);
+  const wall = new THREE.PointLight(0xb9cdf2, 0, 3.4, 1.1); wall.position.set(0, 1.75, -1.86);
+  room.add(flash, flash.target, dim, lampNear, wall);
+  undo.push(W.onFrame(() => { if (night.visible) wood.tick(G.time); }));
+
+  const only = (o) => { for (const q of [night, fence, room]) q.visible = q === o; W.scene.fog.density = o === night ? 0.13 : 0.03; W.lights.hemi.intensity = o === night ? 0.5 : o === fence ? 0.32 : 0.16; };
+  const bolt = (t, at) => { const k = t - at; return k < 0 ? 0 : Math.exp(-k * 7) + (k > 0.22 ? 0.9 * Math.exp(-(k - 0.22) * 3.6) : 0); };
+  const pillow = (more) => () => ({ pos: V(0.03, 1.02, 1.16), look: V(0.0, 0.98, -1.4), fov: 62, ...more });
+  const step = (t, i) => [t, () => A.play("step" + (1 + (i % 4)), { gain: 0.32, rate: 1.2, low: 1800 })];
+  const [ran, monday, some, first, second, long, notAngry, forget] = D.SLIDES.E, len = (l) => 3.2 + l.text.length * 0.052;
+  const nights = (where, shown, line, at, extra) => ({ line, dur: len(line) + 0.8, shake: 0.35, cam: pillow(extra), enter() { only(room); chair.visible = !!where; if (where) { chair.position.set(where[0], 0, where[1]); chair.rotation.y = where[2]; } three.forEach((p) => (p.root.visible = shown)); lampNear.intensity = 0; dim.intensity = shown ? 0.5 : 1.3; },
+    cues: [[at + 0.5, () => A.play("thunder", { gain: 0.3, rate: 0.8 })]], frame(t) { const k = bolt(t, at); flash.intensity = 34 * k; wall.intensity = shown ? 0.1 + 5 * k : 1.2 * k; } });
+  A.scene({ rain: 0.4, music: null }, { up: 0.5 });
+  await Film.play([
+    { id: "run", dur: 4.6, line: ran, shake: 2, cam: () => ({ pos: V(0, 1.5, 4), look: V(0, 1.2, -6), fov: 66 }),
+      enter() { only(night); torch.intensity = 95; }, cues: Array.from({ length: 13 }, (_, i) => step(0.1 + i * 0.34, i)),
+      aim(t) { const z = 4 - t * 2.5, s = t * 9.2, calm = Film.still() ? 0 : 1, sx = Math.sin(s) * 0.05 * calm, y = 1.5 + wood.height(0, z, 2) + Math.abs(Math.sin(s)) * 0.05 * calm; W.rig.pos.set(sx, y, z); W.rig.look.set(sx * 2 + Math.sin(t * 1.7) * 0.4, 1.2 + Math.sin(s * 0.5) * 0.05 * calm, z - 6); torch.position.set(sx + 0.2, y - 0.2, z); torch.target.position.set(Math.sin(t * 2.3) * 0.9, 0.5 + 0.2 * Math.sin(t * 3.1), z - 6); } },
+    { id: "back", dur: 5.6, line: D.RUN.back, shake: 1, cam: () => ({ pos: V(0.1, 1.5, -0.4), to: V(0.06, 1.5, -0.9), look: V(0.7, 1.9, 11), fov: 44 }), enter() { only(night); torch.intensity = 0; lamp.value = 1; sky.value = 0; },
+      cues: [step(0.2, 2), [3.5, () => A.play("woodhit1", { gain: 0.2, rate: 0.6, low: 700 })]], frame(t) { lamp.value = t < 3.5 ? 1 - 0.25 * Math.max(0, Math.sin(t * 13)) * Film.span(t, 2.7, 3.4) : 0; sky.value = 0.55 * bolt(t, 4.1); } },
+    { id: "posters", dur: len(monday) + 1, line: monday, shake: 0.6, cam: () => ({ pos: V(-0.62, 1.4, 1.02), to: V(0.56, 1.42, 1.02), look: V(-0.52, 1.36, 0), lookTo: V(0.5, 1.36, 0), fov: 40 }), enter() { only(fence); A.scene({ rain: 0.3, music: "end" }, { up: 5 }); }, frame() { street.intensity = 26 + Math.sin(G.time * 31) * 0.8; } },
+    { id: "wet", dur: len(some), line: some, shake: 0.5, cam: () => ({ pos: V(0.5, 1.42, 0.62), to: V(0.52, 1.42, 0.55), look: V(0.56, 1.4, 0), fov: 36 }), enter() { only(fence); }, frame() { street.intensity = 26; } },
+    { id: "night1", ...nights([-1.15, -1.45, 0.6], false, first, 1.5) },
+    { id: "night2", ...nights([0, -1.2, 0], false, second, 1.2) },
+    { id: "clock", dur: len(long), line: long, shake: 0.4, cam: () => ({ pos: V(-0.42, 0.86, 0.72), to: V(-0.46, 0.84, 0.68), look: V(-0.9, 0.66, 0.36), fov: 30 }), enter() { only(room); chair.visible = false; three.forEach((p) => (p.root.visible = false)); dim.intensity = 0.5; lampNear.intensity = 0.7; flash.intensity = 0; }, cues: [0.4, 1.4, 2.4, 3.4, 4.4].map((t) => [t, () => A.play("tick", { gain: 0.3 })]) },
+    { id: "three", ...nights([1.05, -0.2, -0.9], true, notAngry, 1.6, { fovTo: 50 }) },
+    { id: "forget", dur: len(forget) + 1.5, line: forget, shake: 0.3, cam: pillow({ fov: 50, fovTo: 44 }), enter() { only(room); chair.visible = true; chair.position.set(1.05, 0, -0.2); chair.rotation.y = -0.9; wall.intensity = 0.1; three.forEach((p) => (p.root.visible = true)); dim.intensity = 0.45; lampNear.intensity = 0; flash.intensity = 0; A.scene({ rain: 0.08, dull: true, music: null }, { up: 2 }); }, cues: [[len(forget) - 0.4, () => A.knocks(1, { muffled: true, gain: 0.4 })]] },
+  ], { reset: () => (W.uniforms().black.value = 0) });
 }
 
 function card(name) {
@@ -346,14 +440,14 @@ function card(name) {
   });
 }
 
-/** which: "A" | "B" | "C" | "D". */
+/** which: "A" | "B" | "C" | "D" | "E". */
 export async function ending(which) {
   if (G.auto) return;
   const gen = G.gen;
   end();
   U.layers.hud.textContent = "";
   W.uniforms().black.value = 1;
-  await ({ A: buried, B: onlyYou, C: nothingHappened, D: missing })[which]();
+  await ({ A: buried, B: onlyYou, C: nothingHappened, D: missing, E: runAway })[which]();
   if (gen !== G.gen) return;
   await light(1, 2);
   app.querySelectorAll(".photo").forEach((e) => e.remove());

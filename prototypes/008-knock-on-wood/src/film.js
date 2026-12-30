@@ -22,17 +22,18 @@ export function end() { live?.stop(); }
 /**
  * shots: [{ id, dur, rate? (its clock runs this many times faster), line?: { who, text, far, at }, enter?(), cam(): { pos, look, fov, to?, lookTo?, fovTo? }, frame?(t, dt), cues?: [[t, fn]], shake? }]
  * reset() is run before every shot. click(i): the shot to go to on a click (null: nothing happens).
+ * clicks(): whether a click does anything now; the hint and the cursor only promise what is true.
  * Resolves when the last shot is over or the whole thing is skipped. Never resolves if the game was left.
  */
-export function play(shots, { reset, click, next } = {}) {
+export function play(shots, { reset, click, next, clicks = () => true } = {}) {
   end();
   if (G.auto) return Promise.resolve();
   const gen = G.gen;
   const after = next || ((i) => i + 1), onClick = click || after;
   return new Promise((resolve) => {
-    const root = U.el("div", "film"), cap = U.el("p", "film__cap"), hint = U.el("p", "film__hint", "Click: next · Hold Esc: skip"), ring = U.el("i", "film__ring");
+    const root = U.el("div", "film"), cap = U.el("p", "film__cap"), hint = U.el("p", "film__hint"), says = U.el("span"), ring = U.el("i", "film__ring");
     cap.setAttribute("aria-live", "polite");
-    hint.append(ring);
+    hint.append(says, ring);
     root.tabIndex = -1;
     root.append(U.el("i", "film__bar"), U.el("i", "film__bar film__bar--low"), cap, hint);
     U.layers.over.append(root);
@@ -48,6 +49,9 @@ export function play(shots, { reset, click, next } = {}) {
       i = n; shot = shots[n]; t = 0; cue = 0;
       root.dataset.shot = String(n + 1);
       cap.textContent = "";
+      const can = clicks();
+      says.textContent = (can ? "Click: next · " : "") + "Hold Esc: skip";
+      root.classList.toggle("film--runs", !can);
       reset?.();
       shot.enter?.();
       const c = shot.cam();
@@ -80,7 +84,7 @@ export function play(shots, { reset, click, next } = {}) {
       root.remove();
       if (live === me) live = null;
     };
-    const finish = () => { stop(); A.scene({}); if (gen === G.gen) resolve(); };
+    const finish = () => { stop(); if (gen === G.gen) resolve(); };
     const advance = () => {
       if (!shot || t < 0.25) return;
       const n = onClick(i);

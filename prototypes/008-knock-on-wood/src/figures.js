@@ -1,16 +1,21 @@
-// The die and the brass bell. Everything else that stands on the table comes from minis.js.
-import { THREE, plain, mesh, canvasTex } from "./world.js";
+// The dice. Everything else that stands on the table comes from minis.js and things.js.
+import { THREE, mesh, canvasTex } from "./world.js";
 
-const lathe = (pts, seg = 28) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
 
 const faces = new Map();
 function face(n) {
-  if (!faces.has(n)) faces.set(n, canvasTex(128, 128, (g) => {
-    g.fillStyle = "#d9c192"; g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = "#8a6638"; g.lineWidth = 8; g.strokeRect(4, 4, 120, 120);
+  if (!faces.has(n)) faces.set(n, canvasTex(512, 512, (g) => {
+    g.scale(4, 4);
+    g.fillStyle = "#d3bd90"; g.fillRect(0, 0, 128, 128);
+    // bone: fine grain, darker towards the worn edge, a few old scratches
+    for (let i = 0; i < 420; i++) { g.strokeStyle = i % 3 ? "rgba(120,86,44,.10)" : "rgba(255,244,214,.12)"; g.lineWidth = 0.35; const x = Math.random() * 128, y = Math.random() * 128; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 5 + Math.random() * 14, y + Math.random() * 2 - 1); g.stroke(); }
+    const v = g.createRadialGradient(64, 64, 34, 64, 64, 90); v.addColorStop(0, "rgba(110,70,30,0)"); v.addColorStop(1, "rgba(96,58,24,.75)"); g.fillStyle = v; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 9; i++) { g.strokeStyle = "rgba(60,34,14,.35)"; g.lineWidth = 0.4 + Math.random() * 0.5; const x = Math.random() * 128, y = Math.random() * 128, a = Math.random() * 7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 26, y + Math.sin(a) * 26); g.stroke(); }
     g.fillStyle = "#1d1006";
     for (const i of { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]) {
-      g.beginPath(); g.arc(30 + (i % 3) * 34, 30 + Math.floor(i / 3) * 34, 12, 0, 7); g.fill();
+      const x = 30 + (i % 3) * 34, y = 30 + Math.floor(i / 3) * 34, pit = g.createRadialGradient(x - 2, y - 3, 2, x, y, 12.5);
+      pit.addColorStop(0, "#0c0603"); pit.addColorStop(0.78, "#24130a"); pit.addColorStop(0.9, "#6b4a26"); pit.addColorStop(1, "rgba(238,220,176,.9)");
+      g.fillStyle = pit; g.beginPath(); g.arc(x, y, 12.5, 0, 7); g.fill();
     }
   }));
   return faces.get(n);
@@ -70,15 +75,4 @@ export function makeDie(size = 0.05, sides = 6, tone = 0xffffff) {
   };
   die.show(3);
   return die;
-}
-
-export function makeBell() {
-  const g = new THREE.Group();
-  const brass = plain(0xb08a3c, { metalness: 0.85, roughness: 0.32 }).clone(), dark = plain(0x3a2214, { roughness: 0.6 });
-  g.add(mesh(lathe([[0.05, 0], [0.047, 0.008], [0.04, 0.03], [0.033, 0.058], [0.02, 0.076], [0, 0.08]]), brass));
-  g.add(mesh(new THREE.TorusGeometry(0.049, 0.006, 8, 28).rotateX(Math.PI / 2), brass, 0, 0.004, 0));
-  g.add(mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.045, 10), dark, 0, 0.1, 0));
-  g.add(mesh(new THREE.SphereGeometry(0.015, 12, 10), dark, 0, 0.128, 0));
-  g.userData.brass = brass;
-  return g;
 }

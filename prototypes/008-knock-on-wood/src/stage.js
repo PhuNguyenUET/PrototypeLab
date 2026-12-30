@@ -71,7 +71,7 @@ export function burst(at, { n = 14, color = 0x3a2a1c, size = 0.005, spread = 0.1
     const s = size * rnd(0.5, 1.4), d = mesh(new THREE.BoxGeometry(s, s * 0.7, s * 0.9), plain(color), at.x, at.y, at.z, false);
     parent.add(d);
     const vx = rnd(-1, 1) * spread, vz = rnd(-1, 1) * spread, vy = rnd(0.4, 1) * up, spin = rnd(3, 11);
-    tween(life * rnd(0.7, 1.2), (k) => { d.position.set(at.x + vx * k, Math.max(floor + s * 0.35, at.y + vy * 4 * k * (1 - k) - (at.y - floor) * k * k), at.z + vz * k); d.rotation.set(k * spin, k * spin * 0.7, 0); }, (k) => k)
+    tween(life * rnd(0.7, 1.2), (k) => { d.position.set(at.x + vx * k, Math.max(floor + s * 0.62, at.y + vy * 4 * k * (1 - k) - (at.y - floor) * k * k), at.z + vz * k); d.rotation.set(k * spin, k * spin * 0.7, 0); }, (k) => k)
       .then(() => wait(stay)).then(() => d.removeFromParent());
   }
 }
@@ -91,9 +91,9 @@ export async function drip(at, n = 4, gap = 0.35, floor = 0) {
 
 // ---------- flames ----------
 const flameMat = () => new THREE.ShaderMaterial({
-  uniforms: { t: { value: 0 }, seed: { value: Math.random() * 90 }, on: { value: 1 }, red: { value: 0 } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.);
-    vec2 s = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz)); vec4 up = viewMatrix * vec4(0., 1., 0., 0.);
+  uniforms: { t: { value: 0 }, seed: { value: Math.random() * 90 }, on: { value: 1 }, red: { value: 0 }, own: { value: 0 } },
+  vertexShader: `varying vec2 vUv; uniform float own; void main(){ vUv = uv; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.);
+    vec2 s = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz)); vec4 up = viewMatrix * vec4(mix(vec3(0., 1., 0.), normalize(modelMatrix[1].xyz), own), 0.);
     vec3 u = normalize(up.xyz); vec3 r = normalize(cross(u, vec3(0., 0., 1.)));
     c.xyz += r * position.x * s.x + u * (position.y + .5) * s.y; gl_Position = projectionMatrix * c; }`,
   fragmentShader: `varying vec2 vUv; uniform float t, seed, on, red;
@@ -110,14 +110,15 @@ const flameMat = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
 });
 const quad = new THREE.PlaneGeometry(1, 1);
-/** A flame h high whose foot is at the point. userData.on 0..1 is how much of it burns. */
-export function flame(x, y, z, h = 0.03, w = 0.6) {
+/** A flame h high whose foot is at the point. userData.set(0..1): how much of it burns. own: it is not part of a set, and userData.stop() ends it. */
+export function flame(x, y, z, h = 0.03, w = 0.6, own = false) {
   const m = new THREE.Mesh(quad, flameMat());
   m.position.set(x, y, z);
   m.scale.set(h * w, h, 1);
   m.frustumCulled = false;
-  S.offs.push(W.onFrame((dt) => { m.material.uniforms.t.value += dt * (G.reducedFlicker ? 0.25 : 1); }));
-  m.userData = { set: (v) => { m.material.uniforms.on.value = v; }, red: (v) => { m.material.uniforms.red.value = v; } };
+  const stop = W.onFrame((dt) => { m.material.uniforms.t.value += dt * (G.reducedFlicker ? 0.25 : 1); });
+  if (!own) S.offs.push(stop);
+  m.userData = { stop, set: (v) => { m.material.uniforms.on.value = v; }, red: (v) => { m.material.uniforms.red.value = v; } };
   return m;
 }
 /** One of the three wax candles, lit. */
@@ -141,11 +142,11 @@ export function lineUp() {
   const r = run(), ids = S.set.noLine ? [] : [...r.party, ...r.shelf];
   for (const [id, m] of S.men) if (!ids.includes(id) || m.head !== r.pieces[id].head) { m.g.removeFromParent(); if (!ids.includes(id)) S.men.delete(id); }
   ids.forEach((id, i) => {
-    const home = HOME(i, ids.length, r.shelf.includes(id)), old = S.men.get(id);
+    const home = (S.set.home || HOME)(i, ids.length, r.shelf.includes(id)), old = S.men.get(id);
     if (old && old.head === r.pieces[id].head) { old.home = home; return; }
-    const g = M.figure(id, { h: 0.112, finish: "oak", head: r.pieces[id].head });
+    const g = M.figure(id, { h: 0.112, finish: "oak", head: r.pieces[id].head, turned: r.pieces[id].turned });
     g.position.copy(old ? old.g.position : home);
-    g.rotation.y = home.x > 0.01 ? -0.4 : 0.4;
+    g.rotation.y = S.set.facing ?? (home.x > 0.01 ? -0.4 : 0.4);
     S.g.add(g);
     S.men.set(id, { id, g, home, head: r.pieces[id].head });
   });
@@ -168,6 +169,21 @@ export const at3 = (g) => g.getWorldPosition(V(0, 0, 0)).toArray();
 export function tremble(g, k = 1, dur = 0.5) {
   const z = g.rotation.z, x = g.rotation.x;
   return tween(dur, (t) => { g.rotation.z = z + Math.sin(t * 52) * 0.035 * k * (1 - t); g.rotation.x = x + Math.sin(t * 43) * 0.02 * k * (1 - t); }, (t) => t);
+}
+
+/** Lifts what leans or lies until no point of it is lower than the table. Call after turning it. */
+export function keepUp(g, floor = 0.0012) {
+  let far = g.userData.farthest;
+  if (!far) { // the outermost points, in many directions, are all that can touch
+    const v = V(0, 0, 0), inv = new THREE.Matrix4(), pts = [], dirs = [];
+    g.updateWorldMatrix(true, true); inv.copy(g.matrixWorld).invert();
+    g.traverse((o) => { const p = o.isMesh && o.geometry.attributes.position; if (!p) return; const step = Math.max(1, Math.floor(p.count / 6000)); for (let i = 0; i < p.count; i += step) pts.push(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv).clone()); });
+    for (let i = 0; i < 90; i++) { const y = 1 - (2 * (i + 0.5)) / 90, r = Math.sqrt(1 - y * y), a = i * 2.39996; dirs.push(V(Math.cos(a) * r, y, Math.sin(a) * r)); }
+    far = g.userData.farthest = [...new Set(dirs.map((d) => pts.reduce((b, p) => (p.dot(d) > b.dot(d) ? p : b), pts[0])))];
+  }
+  const w = V(0, 0, 0); let low = Infinity;
+  for (const p of far) low = Math.min(low, w.copy(p).multiply(g.scale).applyQuaternion(g.quaternion).y);
+  if (g.position.y + low < floor) g.position.y = floor - low;
 }
 
 // ---------- asking ----------
@@ -245,9 +261,9 @@ export function holdDown(label, at, { back = D.UI.back, speed = 0.5 } = {}) {
     const box = U.el("section", "spread spread--low stagebar"), bar = U.el("span", "push__bar"), b = U.button(label, () => {}, "tagbtn push");
     const gen = G.gen;
     b.append(bar);
-    const no = U.button(back, () => { box.remove(); resolve(false); });
-    no.dataset.back = "1";
-    box.append(b, no);
+    box.append(b);
+    // back: null, and there is no way back
+    if (back) { const no = U.button(back, () => { box.remove(); resolve(false); }); no.dataset.back = "1"; box.append(no); }
     U.layers.screen.textContent = "";
     U.layers.screen.append(box);
     let down = false, k = 0;
@@ -294,6 +310,7 @@ export async function open(kind, set, data) {
   const c = { ...CAM, ...set.cam };
   // things are put down in the dark
   for (let i = 0; i < 3; i++) A.play("wooden_0" + (1 + (i % 3)), { gain: 0.2, rate: rnd(0.55, 0.75), delay: 0.1 + i * 0.24, pos: [rnd(-0.3, 0.3), 0.8, 0] });
+  if (set.enter) { await wait(0.4); return set.enter(); }
   if (!set.away) W.camTo([c.pos[0], c.pos[1] + 0.05, c.pos[2] + 0.1], c.look, 0, c.fov + 3);
   await wait(0.75);
   view(set.away ? 1.6 : 1.5);

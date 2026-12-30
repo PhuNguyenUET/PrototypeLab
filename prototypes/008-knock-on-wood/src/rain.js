@@ -8,43 +8,40 @@ const NOISE = `
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
   float fbm(vec2 p){ return vn(p)*.5 + vn(p*2.03+7.)*.25 + vn(p*4.1+3.)*.125 + vn(p*8.3)*.0625; }`;
 
-// Water on glass as a height: beads that cling, swell and dry, and runs that stick, slip and leave beads behind.
+// Water on glass as a height. Real drops are small (2 to 8 mm on this pane) and none is round: they cling, swell and dry, and
+// now and then one is heavy enough to run, by fits and starts, thinning out and leaving a broken thread behind.
 const GLASS = `
   uniform float amount;
-  float beads(vec2 p, float t, float size, float many){
+  float beads(vec2 p, float t, float size, float many, float px){
     vec2 c = floor(p), r = h22(c + size * 13.);
-    float k = t * (.018 + .03 * r.x) + r.y, life = fract(k), born = h2(c + floor(k) * 3.7);
-    vec2 q = fract(p) - .34 - .32 * h22(c + born * 31.); q.y *= .84;
-    float rad = (.07 + .25 * r.x * r.x) * smoothstep(0., .06, life) * (1. - smoothstep(.86, 1., life)) * step(born, many), d = length(q);
-    return sqrt(max(0., 1. - d * d / max(rad * rad, 1e-4))) * rad;
+    float k = t * (.012 + .02 * r.x) + r.y, life = fract(k), born = h2(c + floor(k) * 3.7 + size);
+    vec2 q = fract(p) - .3 - .4 * h22(c + born * 31.);
+    q.y *= .72 + .2 * r.y; q += (vec2(vn(p * 3.1 + size), vn(p * 3.1 + 40.)) - .5) * .13;
+    float rad = (.06 + .2 * r.x * r.x * r.x) * smoothstep(0., .04, life) * (1. - smoothstep(.8, 1., life)) * step(born, many);
+    return max(0., 1. - dot(q, q) / max(rad * rad, 1e-4)) * rad * .8 * (1. - smoothstep(.2, .6, px));
   }
-  float runs(vec2 p, float t, float cols, float seed){
-    float c = floor(p.x * cols), r = h1(c * 7.31 + seed), s = t * (.035 + .075 * h1(c + seed * 3.)) + r * 9.;
-    s += .035 * sin(s * 37. + r * 6.) + .018 * sin(s * 91.);      // it sticks, then slips
-    float lap = floor(s), r2 = h2(vec2(c, lap + seed)), y = 1.12 - fract(s) * 1.3, w = .12 + .1 * h2(vec2(lap, c));
-    float bend = (vn(vec2(p.y * 6. + r2 * 40., c)) - .5) * .5 + (vn(vec2(p.y * 21., c + 5.)) - .5) * .1;
+  float runs(vec2 p, float t, float cols, float seed, float px){
+    float c = floor(p.x * cols), r = h1(c * 7.31 + seed), s = t * (.02 + .07 * r * r) + r * 9.;
+    s += .05 * sin(s * 23. + r * 6.) + .02 * sin(s * 71.);      // it sticks, then slips
+    float lap = floor(s), r2 = h2(vec2(c, lap + seed)), y = 1.1 - fract(s) * 1.25, w = .07 + .07 * h2(vec2(lap, c));
+    float bend = (vn(vec2(p.y * 7. + r2 * 40., c)) - .5) * .62 + (vn(vec2(p.y * 27., c + 5.)) - .5) * .16;
     float x = p.x * cols - c - .5 - bend, dy = (p.y - y) * cols, up = step(0., dy);
-    float head = length(vec2(x, dy * mix(1., .55, up)) / w), h = sqrt(max(0., 1. - head * head)) * w * .9;
-    float age = dy / cols, wd = w * .55 * exp(-max(0., age) * 5.);
-    h = max(h, up * max(0., 1. - x * x / (wd * wd + 1e-4)) * wd * .34);
-    float k = dy * 1.9, id = floor(k), br = w * (.16 + .34 * h2(vec2(id + 3., c - lap))) * (1. - smoothstep(.15, .75, age)) * up;
-    vec2 b = vec2(x + (h2(vec2(id, c + lap)) - .5) * w * .7, (fract(k) - .5) / 1.9);
-    h = max(h, sqrt(max(0., 1. - dot(b, b) / max(br * br, 1e-4))) * br);
-    return h * step(r2, .25 + amount * .6);
+    float head = dot(vec2(x, dy * mix(.9, .3, up)) / w, vec2(x, dy * mix(.9, .3, up)) / w), h = max(0., 1. - head) * w * .8;
+    float age = dy / cols, gap = smoothstep(.34, .6, vn(vec2(c * 3., p.y * 34. + lap * 9.)) + .35 * exp(-age * 9.));
+    float wd = w * (.2 + .34 * exp(-max(0., age) * 11.));
+    h = max(h, up * gap * max(0., 1. - x * x / (wd * wd + 1e-4)) * wd * .42 * (1. - smoothstep(.12, .8, age)));
+    return h * step(r2, .12 + amount * .42) * (1. - smoothstep(.1, .4, px));
   }
   float water(vec2 p, float t){
-    float h = beads(p * 9., t, 1., .55) / 9.;
-    h = max(h, beads(p * 21. + 3., t * 1.4, 2., .7) / 21.);
-    h = max(h, beads(p * 47. + 8., t * 2., 3., .6) / 47. * .9);
-    h = max(h, runs(p, t, 7., 1.) / 7.);
-    h = max(h, runs(p + .31, t * 1.25, 12., 2.) / 12.);
+    float px = length(fwidth(p));
+    float h = beads(p * 31. + 3., t, 1., .34, px * 31.) / 31.;
+    h = max(h, beads(p * 64. + 8., t * 1.4, 2., .62, px * 64.) / 64.);
+    h = max(h, beads(p * 127., t * 2., 3., .7, px * 127.) / 127.);
+    h = max(h, runs(p, t, 15., 1., px * 15.) / 15.);
+    h = max(h, runs(p + .31, t * 1.3, 27., 2., px * 27.) / 27.);
     return h;
   }
-  /** How steep the water is, read off the neighbouring pixels. */
-  vec2 slope(float h, vec2 p){
-    vec2 px = dFdx(p), py = dFdy(p); float det = px.x * py.y - px.y * py.x, a = dFdx(h), b = dFdy(h);
-    return vec2(a * py.y - b * px.y, b * px.x - a * py.x) / (abs(det) < 1e-12 ? 1e-12 : det);
-  }`;
+`;
 
 // Rain that falls between you and the dark: near drops long and few, far ones a mist.
 const FALL = `
@@ -65,37 +62,45 @@ const FALL = `
 const quadVert = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }";
 
 /** The glass of the parlour's window. state: rain 0..1, beat (falls in pulses), day, red 0..1, flash 0..1 */
-export function windowGlass() {
-  const u = { t: { value: 40 }, wind: { value: 0 }, amount: { value: 1 }, day: { value: 0 }, red: { value: 0 }, flash: { value: 0 } };
+export function windowGlass(view, { open = false } = {}) { // open: no pane in it, only the night and the rain
+  const u = { view: { value: view }, t: { value: 40 }, wind: { value: 0 }, amount: { value: 1 }, day: { value: 0 }, red: { value: 0 }, flash: { value: 0 } };
   const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: quadVert, fragmentShader: `
-    varying vec2 vUv; uniform float t, wind, day, red, flash; ${NOISE}${GLASS}${FALL}
+    varying vec2 vUv; uniform sampler2D view; uniform float t, wind, day, red, flash; ${NOISE}${GLASS}${FALL}
+    // a theatre cut from card, one flat behind the other, with a small lamp between them (layers: tools drew them, r far, g the lane, b the near tree)
+    vec3 card(vec2 p, float soft, float push){ return texture2D(view, clamp(vec2(p.x + push, p.y) * .96 + .02, .002, .998), soft).rgb; }
     vec3 night(vec2 p, float soft){
-      float sky = fbm(p * vec2(2.2, 3.) + vec2(wind * .012, 0.));
-      vec3 c = mix(vec3(.006, .011, .020), vec3(.022, .036, .058), smoothstep(.1, 1., p.y) * (.55 + sky * .9));
-      c += flash * vec3(.55, .66, .9) * (.25 + .9 * sky) * smoothstep(.15, .9, p.y);
-      float sway = sin(wind * .8 + p.y * 3.) * .012 * p.y;
-      float crown = fbm(vec2(p.x * 5. + sway * 40., p.y * 5.)) * .42, tree = smoothstep(soft, -soft, p.y - .40 - crown * (1. + .4 * sin(p.x * 7.)));
-      float trunk = smoothstep(.03 + soft, .012, abs(p.x - .73 - (p.y - .4) * .16 - sway * 2.)) + smoothstep(.016 + soft, .004, abs(p.x - .70 + (p.y - .7) * .42 - sway * 3.)) * step(.55, p.y);
-      c = mix(c, vec3(.004, .006, .008) + flash * .02, clamp(max(tree, trunk * .92), 0., 1.));
-      vec2 l = p - vec2(.25, .52); float d = length(l * vec2(.8, 1.));
-      c += vec3(1., .55, .2) * (.012 / (d * d * 6. + .012)) * .32;                       // the lamp in the lane
-      c += vec3(1., .5, .18) * smoothstep(.05 + soft * 2., .0, d) * .8;
-      c += vec3(.7, .32, .12) * smoothstep(.03, 0., abs(l.x + sin(p.y * 60. - wind) * .006)) * smoothstep(.36, .0, p.y) * .13;
-      c += vec3(.30, .38, .48) * fall(p * vec2(1.1, 1.4), wind * 1.1, amount) * (.22 + .8 * exp(-d * 3.) + flash) * amount;
-      c = mix(c, min(c.r, .16) * vec3(1.5, .05, .04) + vec3(.055, .002, .002) * (.4 + p.y), red);
-      return mix(c, vec3(.52, .56, .57) * (.75 + .25 * p.y) * (1. - .5 * tree), day);
+      float breath = sin(wind * .5) * .0016, sway = (sin(wind * .8 + p.y * 3.) * .0045 + sin(wind * 2.1 + p.x * 5.) * .0012) * p.y;
+      float far = card(p, soft, breath * .4).r, lane = card(p, soft, breath).g, near = card(p, soft, sway).b;
+      float edge = card(p + vec2(.004, -.003), soft, breath).g, brim = card(p + vec2(.005, -.004), soft, sway).b;
+      // the backcloth: washes of blue-grey in bands, with a worn moon behind them
+      float band = fbm(vec2(p.x * 1.6 + wind * .006, p.y * 5.)), q = floor((p.y * .8 + band * .5) * 6.) / 6.; q = mix(q, p.y * .8 + band * .5, .45);
+      float m = length((p - vec2(.36, .80)) * vec2(.72, 1.)), moon = smoothstep(.062, .056, m) * (.75 + .25 * vn(p * 40.)) + exp(-m * 7.) * .28;
+      vec3 c = mix(vec3(.009, .015, .024), vec3(.028, .044, .066), q) + vec3(.10, .115, .12) * moon * (.55 + .45 * smoothstep(.2, .6, band));
+      c += flash * vec3(.5, .6, .8) * (.35 + .8 * q);
+      float d = length((p - vec2(.245, .335)) * vec2(.72, 1.)), glow = .0011 / (d * d * 5. + .004);
+      vec3 warm = vec3(1., .52, .18);
+      c = mix(c, vec3(.013, .021, .032) + warm * glow * .05 + flash * vec3(.10, .13, .18), far);
+      float who = smoothstep(.35, .6, flash) * smoothstep(.030, .026, abs(p.x - .354) + .012 * step(.268, p.y)) * smoothstep(.222, .226, p.y) * smoothstep(.306, .300, p.y);
+      c = mix(c, vec3(.006), who);
+      c = mix(c, vec3(.0055, .008, .012) + warm * glow * .035 + flash * vec3(.025, .032, .045) + clamp(lane - edge, 0., 1.) * (vec3(.03, .042, .055) + warm * glow * .16), lane);
+      c += warm * (smoothstep(.0125, .009, d) * .9 + glow * .13);
+      c = mix(c, vec3(.0025, .0034, .005) + clamp(near - brim, 0., 1.) * (vec3(.022, .030, .040) + flash * .12), near);
+      c += vec3(.30, .38, .48) * fall(p * vec2(1.1, 1.4), wind * 1.1, amount) * (.14 + .5 * exp(-d * 5.) + flash) * amount;
+      c = mix(c, min(dot(c, vec3(.4)), .2) * vec3(1.5, .05, .04) + vec3(.04, .002, .002) * (.4 + p.y) * (1. - near), red);
+      return mix(c, vec3(.52, .56, .57) * (1. - .28 * far) * (1. - .35 * lane) * (1. - .55 * near), day);
     }
     void main(){
-      vec2 p = vUv * vec2(.86 / 1.2, 1.); float h = water(p, t);
-      vec2 n = slope(h, p); float wet = smoothstep(0., .006, h);
-      n = clamp(n, -2.2, 2.2);
-      vec3 mist = night(vUv, .09) * .82 + vec3(.012, .016, .021) * (1. + day * 8. + flash * 5.);  // the pane is breathed on
-      vec3 lens = night(vUv - n * vec2(.13, .17), .02) * 1.12;                               // a drop shows the night upside down
-      vec3 c = mix(mist, lens, wet);
-      float edge = clamp(length(n) * .55, 0., 1.);
-      c *= 1. - wet * edge * .42;
-      vec3 nn = normalize(vec3(-n, 1.)); c += wet * pow(max(0., dot(nn, normalize(vec3(-.45, .5, .72)))), 38.) * (vec3(.34, .25, .15) + flash * .8) * (1. + day);
-      gl_FragColor = vec4(c * 1.7, 1.);
+      ${open ? "gl_FragColor = vec4((night(vUv, .4) * .95 + vec3(.006, .008, .011)) * 1.6, 1.); return;" : ""}
+      vec2 p = vUv * vec2(.86 / 1.2, 1.), e = vec2(max(length(fwidth(p)) * .6, .0004), 0.); float h = water(p, t);
+      vec2 n = clamp((vec2(water(p + e.xy, t), water(p + e.yx, t)) - h) / e.x, -1.6, 1.6); float wet = smoothstep(0., .0009, h);
+      // a skin of water goes down the whole pane and makes the night swim
+      vec2 swim = (vec2(vn(vec2(p.x * 9., p.y * 3.2 + t * .55)), vn(vec2(p.x * 13. + 7., p.y * 4. + t * .8))) - .5) * .011 * amount;
+      vec3 pane = night(vUv + swim, .7) * .95 + vec3(.006, .008, .011) * (1. + day * 8. + flash * 5.);
+      vec3 lens = night(vUv - n * vec2(.10, .16) + swim, 1.2) * 1.15;                         // a drop shows the night upside down
+      vec3 c = mix(pane, lens, wet * .85);
+      c *= 1. - wet * clamp(length(n) * .4, 0., 1.) * .28;
+      vec3 nn = normalize(vec3(-n, 1.)); c += wet * pow(max(0., dot(nn, normalize(vec3(-.45, .5, .72)))), 46.) * (vec3(.10, .075, .05) + flash * .7) * (1. + day);
+      gl_FragColor = vec4(c * 1.6, 1.);
     }` });
   return m;
 }

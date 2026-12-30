@@ -13,13 +13,20 @@ import * as C from "./choices.js";
 import * as F from "./field.js";
 import * as St from "./stage.js";
 import * as P from "./cards.js";
-import * as Screens from "./screens.js";
+import * as Bot from "./bot.js";
+import { doorReady } from "./box.js";
+import * as Goods from "./goods.js";
+import "./window.js";
+import * as Three from "./three.js";
 import * as House from "./house.js";
 import * as Story from "./story.js";
+import * as Title from "./title.js";
 import * as Unease from "./unease.js";
 import * as Blood from "./blood.js";
-import * as Dust from "./dust.js";
+import * as Shatter from "./shatter.js";
 import { dress } from "./skin.js";
+import * as Keep from "./keep.js";
+import * as Night from "./night.js";
 
 const { THREE, G, wait, mesh } = W;
 const query = new URLSearchParams(location.search);
@@ -30,7 +37,7 @@ addEventListener("unhandledrejection", (e) => errors.push(String(e.reason?.stack
 
 let meta = R.freshMeta(), run = null, parlour = null, ready = false, busy = "title", rollNow = null, menu = false;
 const ctx = { run: () => run, meta: () => meta, commit: () => S.commit(meta, run) };
-const KIND = { fight: "A fight", elite: "Trouble", event: "A door", camp: "Camp", saw: "The blade", mouth: "The mouth", pedlar: "The coat", chair: "A chair", book: "A lectern" };
+const KIND = { fight: "A fight", elite: "Trouble", event: "A door", tree: "The tree", altar: "The altar", camp: "Camp", saw: "The blade", mouth: "The mouth", pedlar: "The coat", chair: "A chair", book: "A lectern" };
 
 const settings = setupSettings();
 const tooSmall = !query.has("capture") && (innerWidth < 900 || matchMedia("(pointer: coarse)").matches);
@@ -56,6 +63,9 @@ async function start() {
       W.loadModels((k) => { bar.textContent = `${D.UI.loading} · ${Math.round(k * 100)}%`; }),
       M.load(undefined),
       document.fonts.load('18px "IM Fell"'),
+      Goods.need(["doorout", "bell", "drape", "guillotine"]),
+      doorReady(),
+      W.texturesReady(["metal", "box_lid", "box_side", "box_names", "wood_cabinet_worn_long"]),
     ]);
   } catch (e) {
     errors.push(String(e.stack || e));
@@ -63,6 +73,7 @@ async function start() {
     document.getElementById("lab-bar").hidden = false;
     throw e;
   }
+  W.doorsBy(null, Goods.frontDoor);
   parlour = W.buildParlour();
   W.scene.add(parlour.group);
   T.build(parlour, ctx);
@@ -74,7 +85,7 @@ async function start() {
   loading.remove();
   listen();
   if (query.has("dev")) devPanel();
-  if (!query.has("capture")) { title(); Blood.ready(W.scene); Dust.ready(W.scene); W.warmStage([T.T.board, T.T.side]); }
+  if (!query.has("capture")) { title(); Blood.ready(W.scene); Shatter.ready(W.scene); W.warmStage([T.T.board, T.T.side]); }
 }
 
 // ---------- leaving a flow ----------
@@ -89,6 +100,7 @@ function stop() {
   Unease.reset();
   St.reset();
   T.reset();
+  Title.close();
   rollNow = null;
   menu = false;
   W.uniforms().black.value = 0;
@@ -106,9 +118,9 @@ function title() {
   meta = saved.meta;
   run = null;
   busy = "title";
-  parlour.tall.visible = false;
-  W.camTo([-0.55, 1.16, 0.62], [-0.82, 0.92, -0.2], 0, 46);
-  A.scene({ musicbox: 0.16, rain: 0.1 });
+  T.syncBoard();
+  Title.open(parlour);
+  A.scene({ rain: 0.16, music: "title" });
   const el = U.el("div", "title title--menu");
   el.append(U.el("h1", "", D.TEXT.title));
   const list = U.el("div", "title__menu");
@@ -127,7 +139,7 @@ function title() {
   add(D.UI.settings, () => document.getElementById("settings-open").click());
   el.append(list, U.el("p", "title__note", D.TEXT.headphones), U.el("p", "title__note", D.TEXT.note));
   app.append(el);
-  el.addEventListener("pointerdown", () => { A.start(); A.scene({ musicbox: 0.16, rain: 0.1 }); }, { once: true });
+  el.addEventListener("pointerdown", () => { A.start(); }, { once: true });
   list.querySelector("button").focus({ preventScroll: true });
 }
 function begin(saved) {
@@ -145,7 +157,7 @@ function hud() {
   layer.textContent = "";
   if (!run) return;
   const left = U.el("div", "purse");
-  const buttons = U.stat("button", run.buttons, "Buttons"), knocks = U.stat("knock", run.knocks, "Knocks left");
+  const buttons = U.stat("button", Keep.lying(run), "Buttons"), knocks = U.stat("knock", run.knocks, "Knocks left");
   U.tipped(buttons, () => "Buttons"); U.tipped(knocks, () => "Knocks left: throw the die again");
   left.append(buttons, knocks);
   const right = U.el("div", "corner");
@@ -167,6 +179,13 @@ function toggleBox() {
 }
 
 // ---------- the game ----------
+/** The music for where the run stands: a fight, a square that has a piece of its own, or the way through this act. */
+const SQUARE_MUSIC = { camp: "camp", pedlar: "pedlar", saw: "blade", mouth: "blade", event: "event", tree: "event", altar: "event", chair: "event" };
+function piece() {
+  const f = run.fight, act = Math.min(3, run.act);
+  if (f) return f.kind === "boss" ? "boss" + act : f.kind === "elite" ? "elite" : "fight" + act;
+  return SQUARE_MUSIC[run.pending[0]?.type] || "board" + act;
+}
 async function play() {
   const gen = G.gen;
   const stale = () => gen !== G.gen;
@@ -177,8 +196,8 @@ async function play() {
       if (!meta.runs && !meta.seen.opening) {
         busy = "opening";
         W.uniforms().black.value = 1;
-        A.scene({ rain: 0.3 });
-        const lay = () => { run = R.newRun(seed(), meta); meta.seen.opening = true; T.syncBoard(); T.syncSide(); };
+        A.scene({ rain: 0.3, music: null });
+        const lay = () => { run = R.newRun(seed(), meta); meta.seen.opening = true; T.syncBoard(); T.syncSide(); Keep.sync(); };
         await House.opening(meta, lay);
         if (stale()) return;
         House.discard();
@@ -186,26 +205,30 @@ async function play() {
         S.commit(meta, run);
         continue;
       }
-      run = R.newRun(seed(), meta);
+      busy = "choose";
+      const picks = await Three.choose(meta);
+      if (stale()) return;
+      run = R.newRun(seed(), meta, picks);
+      meta.guests = [];
       S.commit(meta, run);
-      A.scene({ rain: 0.18 });
     }
     if (run.over) { await finish(); if (stale()) return; continue; }
     parlour.tall.visible = true;
     A.clock.on = true;
-    A.scene({ rain: 0.18, ["drone" + Math.min(3, run.act + 1)]: 0.07 });
+    A.scene({ rain: 0.16, music: piece() });
     const p = run.pending[0];
     // the set stays while anything that came of it is still open
     if (St.on() && (run.fight || !p || p.type === "fork" || p.type === "house")) { await St.close(); if (stale()) return; if (!run.fight) { await Unease.look(); if (stale()) return; } }
     if (run.fight) {
       busy = "fight";
+      Keep.sync();
       Unease.scene("fight" + run.act + ":" + run.stats.fights);
       hud();
       const events = await F.fight({ policy: G.autoPolicy || "careful", hud });
       if (stale()) return;
       S.commit(meta, run);
       hud();
-      await C.announce(events);
+      await C.announce(events, { won: true });
       if (stale()) return;
       if (!run.over) await T.toPath();
     } else {
@@ -213,6 +236,7 @@ async function play() {
       T.syncBoard();
       T.syncSide();
       hud();
+      Keep.sync();
       if (p?.type === "fork") { busy = "fork"; await fork(p); }
       else if (p?.type === "house") { busy = "house"; R.enterHouse(run); }
       else if (p) { busy = p.type; Unease.scene(p.type + run.pos + ":" + run.act); if (!St.on()) { T.handle(boardHandlers); T.frameBoard(); } await C.resolve(p, () => { S.commit(meta, run); hud(); }); }
@@ -271,6 +295,7 @@ async function turn() {
       U.unpin("roll");
     }
     roll = R.rollBoard(run);
+    if (roll.fixed && !run.pos) U.line(D.FINAL.one);
     S.commit(meta, run);
   }
   U.tip(null);
@@ -361,11 +386,12 @@ async function finish() {
   U.layers.hud.textContent = "";
   A.clock.on = false;
   const done = run;
-  const got = R.endRun(meta, done);
-  if (done.over.won) meta.between = { ending: done.over.ending, got: got.total, heirlooms: got.heirlooms };
+  const changed = R.endRun(meta, done), shut = done.over.won && !done.over.ending;
+  if (done.over.ending) meta.between = { ending: done.over.ending, changed };
+  else if (shut) meta.between = { shut: true, changed };
   else {
     const line = ["fed", "sold", "left", "head"].includes(meta.greet) && D.GREET[meta.greet] ? D.GREET[meta.greet] : D.DEATHS[(meta.deaths - 1) % D.DEATHS.length];
-    meta.between = { line, got: got.total, heirlooms: got.heirlooms };
+    meta.between = { line, changed };
   }
   run = null;
   S.commit(meta, null);
@@ -378,19 +404,26 @@ async function between() {
   A.clock.on = false;
   W.uniforms().black.value = 1;
   U.layers.hud.textContent = "";
-  for (const h of b.heirlooms || []) { await C.heirloom({ ...D.HEIRLOOMS[h.id], id: h.id }, h.level); if (gen !== G.gen) return; }
-  if (b.heirlooms) { delete b.heirlooms; S.commit(meta, null); }
   if (b.ending) {
     await Story.ending(b.ending);
     if (gen !== G.gen) return;
-    delete meta.between;
+    // the house has changed all the same: it is waiting for the next time you go on
+    delete b.ending;
+    b.line = D.NIGHT.again;
     S.commit(meta, null);
-    if (G.auto) return;
-    title();
-    return "title";
+    if (!G.auto) { title(); return "title"; }
   }
-  await House.wake(meta, b.line || "", b.got, () => S.commit(meta, null));
+  if (b.shut) {
+    await Story.shut?.(() => gen === G.gen);
+    if (gen !== G.gen) return;
+    delete b.shut;
+    b.line = D.NIGHT.shut[3];
+    S.commit(meta, null);
+  }
+  if (G.auto) Bot.search(meta);
+  else await House.wake(meta, b.line || "", () => S.commit(meta, null));
   if (gen !== G.gen) return;
+  if (b.ending) { House.discard(); T.reset(); W.uniforms().black.value = 1; return; } // out by the side door
   delete meta.between;
   S.commit(meta, null);
   House.discard();
@@ -462,11 +495,11 @@ function setupSettings() {
   });
   dialog.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); dialog.close(); } });
   fullScreen(document.getElementById("set-full"));
-  const saved = { volume: 0.8, sensitivity: 1, flicker: false, thinView: false, ...S.flag.get("settings") };
-  const vol = document.getElementById("set-volume"), sens = document.getElementById("set-sens");
+  const saved = { volume: 0.8, music: 0.8, sensitivity: 1, flicker: false, thinView: false, ...S.flag.get("settings") };
+  const vol = document.getElementById("set-volume"), mus = document.getElementById("set-music"), sens = document.getElementById("set-sens");
   const flick = document.getElementById("set-flicker"), view = document.getElementById("set-view");
-  vol.value = saved.volume; sens.value = saved.sensitivity; flick.checked = saved.flicker; view.checked = saved.thinView;
-  for (const i of [vol, sens, flick, view]) i.addEventListener("input", () => { applySettings(); S.flag.set("settings", { volume: +vol.value, sensitivity: +sens.value, flicker: flick.checked, thinView: view.checked }); });
+  vol.value = saved.volume; mus.value = saved.music; sens.value = saved.sensitivity; flick.checked = saved.flicker; view.checked = saved.thinView;
+  for (const i of [vol, mus, sens, flick, view]) i.addEventListener("input", () => { applySettings(); S.flag.set("settings", { volume: +vol.value, music: +mus.value, sensitivity: +sens.value, flicker: flick.checked, thinView: view.checked }); });
   return dialog;
 }
 /** Full screen, remembered. Browsers only allow it on a click or a key, so on the next visit the first one brings it back. */
@@ -495,6 +528,7 @@ function fullScreen(box) {
 }
 function applySettings() {
   A.setVolume(+document.getElementById("set-volume").value);
+  A.setMusic(+document.getElementById("set-music").value);
   G.sensitivity = +document.getElementById("set-sens").value;
   G.reducedFlicker = document.getElementById("set-flicker").checked;
   G.thinView = document.getElementById("set-view").checked;
@@ -521,6 +555,8 @@ const dev = {
   fight: (types, kind = "fight") => change((r) => { calm(r); R.startFight(r, kind, types); }),
   /** A written encounter: board 0..3, place in its list. */
   encounter: (a, i) => change((r) => { calm(r); if (r.act !== a) R.layBoard(r, a); R.startEncounter(r, a, i); }),
+  /** The last square of the last board: it turns over. */
+  turnover: () => change((r) => { calm(r); r.pos = r.nodes.length - 1; r.pending = [{ type: "turn" }]; }),
   act: (i) => change((r) => { calm(r); R.layBoard(r, i); }),
   square: (kind) => change((r) => {
     calm(r);
@@ -539,8 +575,21 @@ const dev = {
   end: (e) => change((r) => { calm(r); r.over = { won: true, ending: e, act: r.act }; }),
   opening: () => { stop(); meta = R.freshMeta(); run = null; A.start(); play(); },
   /** A filmed scene from its shot `shot` (from 1); `hold`: its clock stands at that second. */
-  film(name, shot = 1, hold = null) { Film.setJump({ from: shot, hold }); if (name === "loss") dev.loss(1); else if (name === "ending") dev.end("A"); else dev.opening(); },
-  wake(marks = 12) { stop(); meta = { ...meta, marks, deaths: Math.max(1, meta.deaths), runs: Math.max(1, meta.runs), between: { line: D.DEATHS[0], got: 4 } }; run = null; A.start(); S.commit(meta, null); play(); },
+  strike: (k) => Unease.strike(k),
+  film(name, shot = 1, hold = null) { Film.setJump({ from: shot, hold }); if (name === "loss") dev.loss(1); else if (name === "ending") dev.end("A"); else if (/^[A-E]$/.test(name)) dev.end(name); else dev.opening(); },
+  /** The house after the n-th game. rooms: which are open; found: "" or a list, or "all"; fresh: what is new; hung: how many. */
+  wake(rooms = ["hall"], { found = [], runs = rooms.length, fresh = null, hung = 0, line = "", drift = [], tally = {}, saw = {} } = {}) {
+    stop();
+    meta = { ...R.freshMeta(), runs, deaths: runs, rooms: [...rooms], seen: { ...R.freshMeta().seen, opening: true } };
+    for (const id of found === "all" ? Object.keys(D.LOOT) : found) R.find(meta, id);
+    if (hung) meta.hung = D.NAILS.slice(0, hung);
+    meta.drift = drift; Object.assign(meta.tally, tally); Object.assign(meta.seen, saw);
+    meta.guests = [];
+    meta.between = { line, changed: fresh ? { place: fresh } : {} };
+    run = null; A.start(); S.commit(meta, null); play();
+  },
+  shut() { stop(); meta = { ...R.freshMeta(), runs: 7, rooms: ["hall", "dining"], seen: { ...R.freshMeta().seen, opening: true }, between: { shut: true, changed: { place: "workshop" } } }; meta.rooms.push("workshop"); run = null; A.start(); play(); },
+  choose(guests = ["soldier", "gambler"]) { stop(); meta = { ...R.freshMeta(), runs: 3, rooms: ["hall"], guests, seen: { ...R.freshMeta().seen, opening: true } }; run = null; A.start(); play(); },
   visit: (n) => change((r) => { calm(r); R.layBoard(r, n); r.pending = [{ type: "house", visit: n }]; }),
   die: () => change((r) => { calm(r); r.over = { won: false, act: r.act, by: ["hare"] }; }),
   /** The n-th loss, as it would come. */
@@ -580,7 +629,7 @@ function devPanel() {
     get state() { return run; },
     get meta() { return meta; },
     get busy() { return busy; },
-    errors, title, show: F.show, stage: () => St.S, ready: () => ready, walk: House.walk, use: House.goUse,
+    errors, title, show: F.show, stage: () => St.S, ready: () => ready, walk: House.walk, use: House.goUse, night: Night, nightGo: Night.devGo, face: House.face,
   };
 }
 
@@ -593,6 +642,8 @@ window.labCapture = {
     meta = R.freshMeta();
     meta.seen.hints.fight = true;
     run = freshRun(0, 7);
+    run.keepsakes.push("moth", "key", "stub", "thread", "glasses", "matchbox");
+    run.buttons = 43;
     R.startFight(run, "fight", ["hare", "owl", "boar", "sheep"]);
     R.setRow(run, run.party[0], "front");
     play();

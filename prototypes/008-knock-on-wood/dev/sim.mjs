@@ -1,4 +1,4 @@
-// Plays whole campaigns (runs in a row, marks spent, until the first win or MAX_RUNS) on worker threads and prints
+// Plays whole campaigns (runs in a row, the house searched in between, until the first win or MAX_RUNS) on worker threads and prints
 // DESIGN.md "Balance targets" and the per-act numbers. node dev/sim.mjs [campaigns] [policy,...]
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import os from "node:os";
@@ -15,7 +15,7 @@ const heirMeta = (meta, heir) => { if (heir === "all") meta.heirlooms = { ...ALL
 
 function playRun(seed, meta, policy, out, heir = "earn") {
   const run = R.newRun(seed, heirMeta(meta, heir));
-  if (heir === "none") { run.tally = null; run.heirlooms = {}; }
+  if (heir === "none") run.heirlooms = {};
   const acts = [];
   let squares = 0;
   let guard = 0, fight = null;
@@ -58,10 +58,11 @@ function work({ policy, from, to, full, heir }) {
   for (let c = from; c < to; c++) {
     const meta = R.freshMeta();
     if (full) {
-      for (const [id, u] of Object.entries(D.UPGRADES)) meta.upgrades[id] = u.costs.length;
+      for (const id in D.LOOT) R.find(meta, id);
+      meta.hung = [...D.NAILS];
       meta.runs = 8;
       for (let r = 0; r < 4; r++) {
-        const { run, skills } = playRun(c * 1000 + r + 500007, { ...meta, upgrades: { ...meta.upgrades }, puzzles: {} }, policy, out, heir);
+        const { run, skills } = playRun(c * 1000 + r + 500007, { ...meta, puzzles: {} }, policy, out, heir);
         out.runs.push([run.over.won ? 1 : 0, run.stats.bosses, skills, run.keepsakes]);
       }
       continue;
@@ -72,7 +73,7 @@ function work({ policy, from, to, full, heir }) {
       if (r === 0) { camp.boss1 = run.stats.bosses >= 1 ? 1 : 0; camp.won1 = run.over.won ? 1 : 0; camp.act1 = run.over.won ? 3 : run.over.act; }
       if (!run.over.won) out.deaths.push([run.over.act, (run.over.by || []).join("+")]);
       R.endRun(meta, run);
-      Bot.spend(meta);
+      Bot.search(meta);
       if (run.over.won) { camp.first = r + 1; break; }
     }
     out.camps.push(camp);
@@ -130,9 +131,9 @@ function report(policies, results, N) {
   row("median run of first win", (o) => median(o.camps.map((c) => c.first)), "6-9 (cruel 1-3 sooner)");
   row("campaigns that ever won", (o) => pct(o.camps.filter((c) => c.first <= MAX_RUNS).length, o.camps.length), "");
   row("run 1 ends in act 1/2/3/4", (o) => [0, 1, 2, 3].map((a) => Math.round(100 * o.camps.filter((c) => c.act1 === a).length / o.camps.length)).join("/"), "act 1 or early 2");
-  console.log(`won with everything bought`.padEnd(34) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + " ".repeat(14 * (policies.length - 3)) + pct(bare.runs.filter((r) => r[0]).length, bare.runs.length).padStart(14) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + "   45-65%");
+  console.log(`won with everything found`.padEnd(34) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + " ".repeat(14 * (policies.length - 3)) + pct(bare.runs.filter((r) => r[0]).length, bare.runs.length).padStart(14) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + "   45-65%");
   row("run 1 ends in act 1", (o) => pct(o.camps.filter((c) => c.act1 === 0).length, o.camps.length), "");
-  for (const a of [0, 1, 2]) row(`act ${a + 1} cleared: landings / fights`, (o) => { const x = o.acts.filter((y) => y[0] === a); return `${avg(x.map((y) => y[1])).toFixed(1)} / ${avg(x.map((y) => y[2])).toFixed(1)}`; }, a === 2 ? "fights 5-6 with elite and boss" : "");
+  for (const a of [0, 1, 2]) row(`act ${a + 1} cleared: landings / fights`, (o) => { const x = o.acts.filter((y) => y[0] === a); return `${avg(x.map((y) => y[1])).toFixed(1)} / ${avg(x.map((y) => y[2])).toFixed(1)}`; }, a === 2 ? "fights 7-8 with elite and boss" : "");
   row("HP lost per plain fight", (o) => (100 * avg(o.fights.filter((f) => f[1] === "fight").map((f) => f[4]))).toFixed(1) + "%", "14-24%");
   row("stuck", (o) => o.stuck, "0");
   if (full.stuck || all.some((o) => o.stuck)) console.log("stuck at", JSON.stringify([full.stuckAt, ...all.map((o) => o.stuckAt)]));
@@ -169,7 +170,7 @@ function report(policies, results, N) {
     const with_ = full.runs.filter((r) => r[i].includes(id)), wr = avg(with_.map((r) => r[0])) - avg(full.runs.map((r) => r[0]));
     return `${id} ${pct(with_.length, full.runs.length)} ${wr >= 0 ? "+" : ""}${Math.round(wr * 100)}`;
   }).join(", ");
-  console.log(`\nfull upgrades: taken%, win-rate lift (points; bosses per run ${base.toFixed(2)}). Lift is flattered by long runs.`);
+  console.log(`\neverything found: taken%, win-rate lift (points; bosses per run ${base.toFixed(2)}). Lift is flattered by long runs.`);
   console.log("skills:", lifts(2, Object.keys(D.SKILLS).filter((s) => !D.SKILLS[s].own)));
   console.log("keepsakes:", lifts(3, Object.keys(D.KEEPSAKES)));
 }

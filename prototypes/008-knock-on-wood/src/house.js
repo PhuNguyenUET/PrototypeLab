@@ -10,7 +10,7 @@ import * as Film from "./film.js";
 import * as Opening from "./opening.js";
 import * as T from "./table.js";
 import * as C from "./choices.js";
-import * as Screens from "./screens.js";
+import * as Night from "./night.js";
 
 const { THREE, G, mesh, plain, box, surface, model, canvasTex, tween, wait } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -18,7 +18,9 @@ const EYE = 1.55, H = D.HOUSE;
 const SEAT_AT = V(0, 0.8, 1.12);
 
 let P, held, halo, dom = null, outer = null, outerKey = "", cleanup = [];
-export const walk = { on: false, pos: V(0, EYE, 0), yaw: 0, pitch: 0, keys: new Set(), things: [], near: null, step: 0 };
+// space: a place of the changed house (night.js) you are in instead of the parlour and the hall:
+// { colliders, eye(x, z), warp(camera), step: a sound, glow: how bright the lantern is }
+export const walk = { on: false, pos: V(0, EYE, 0), yaw: 0, pitch: 0, keys: new Set(), things: [], near: null, step: 0, space: null, moving: 0 };
 
 export function init(parlour) {
   P = parlour;
@@ -74,15 +76,26 @@ export function key(e) {
 }
 
 // ---------- walking ----------
+const solids = () => (walk.space ? [walk.space.colliders] : [P.colliders, outer.colliders]);
+/** After the camera is where it should be: the lantern in your hand, and its light. */
+function carry(cam) {
+  if (!held.visible) return;
+  const q = cam.quaternion, swing = walk.moving ? Math.sin(G.time * 5.5) * 0.012 : 0;
+  held.position.copy(cam.position).add(V(0.23 + swing, -0.29 + Math.abs(swing) * 0.5, -0.47).applyQuaternion(q));
+  held.quaternion.copy(q);
+  const light = walk.space ? W.lights.stage : W.lights.lantern;
+  light.position.copy(cam.position).add((walk.space ? V(0.19 + swing, -0.13, -0.36) : V(0.12, -0.08, -0.3)).applyQuaternion(q));
+}
 function blocked(x, z) {
   const r = 0.2;
-  for (const list of [P.colliders, outer.colliders]) for (const c of list) {
-    if (!c.off && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return true;
+  for (const list of solids()) for (const c of list) {
+    if (c.r !== undefined ? !c.off && Math.hypot(x - c.x, z - c.z) < c.r + r : !c.off && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return true;
   }
   return false;
 }
 function update(dt) {
-  if (!walk.on) return;
+  dom.extra.hidden = !walk.on; // no way out in the middle of a scene
+  if (!walk.on) { if (dom.prompt.textContent) dom.prompt.textContent = ""; return; }
   const ui = busy();
   if (document.pointerLockElement && ui) document.exitPointerLock();
   const k = walk.keys;
@@ -92,25 +105,22 @@ function update(dt) {
     s = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0);
   }
   if (f || s) {
-    const v = (1.8 * dt) / Math.hypot(f, s);
+    const fast = k.has("shift") ? 1.75 : 1, v = ((walk.space?.pace ?? 1.8) * fast * dt) / Math.hypot(f, s);
     const sin = Math.sin(walk.yaw), cos = Math.cos(walk.yaw);
     const dx = (-sin * f + cos * s) * v, dz = (-cos * f - sin * s) * v;
     const trapped = blocked(walk.pos.x, walk.pos.z); // something on top of you: any step is allowed
     if (trapped || !blocked(walk.pos.x + dx, walk.pos.z)) walk.pos.x += dx;
     if (trapped || !blocked(walk.pos.x, walk.pos.z + dz)) walk.pos.z += dz;
-    if ((walk.step += dt) > 0.55) { walk.step = 0; A.play("step" + (1 + Math.floor(Math.random() * 4)), { gain: 0.14 }); }
+    if ((walk.step += dt * fast ** 0.8) > 0.55) { walk.step = 0; if (walk.space?.step) walk.space.step(); else A.play("step" + (1 + Math.floor(Math.random() * 4)), { gain: 0.14 }); }
   }
+  walk.moving = f || s ? 1 : 0;
+  if (walk.space?.eye) walk.pos.y += (walk.space.eye(walk.pos.x, walk.pos.z) - walk.pos.y) * Math.min(1, dt * 8);
   W.rig.manual = true;
   W.rig.pos.copy(walk.pos);
   if (!G.reducedFlicker) W.rig.pos.y += Math.sin(G.time * 1.1) * 0.004 + (f || s ? Math.sin(G.time * 11) * 0.01 : 0);
   W.rig.yaw = walk.yaw;
   W.rig.pitch = walk.pitch;
-  if (held.visible) {
-    const q = W.camera.quaternion;
-    held.position.copy(walk.pos).add(V(0.23, -0.29, -0.47).applyQuaternion(q));
-    held.quaternion.copy(q);
-    W.lights.lantern.position.copy(walk.pos).add(V(0.12, -0.08, -0.3).applyQuaternion(q));
-  }
+  W.rig.after = carry;
   const look = V(0, 0, -1).applyEuler(new THREE.Euler(walk.pitch, walk.yaw, 0, "YXZ"));
   let best = null, bestA = 0.55;
   for (const t of walk.things) {
@@ -133,7 +143,7 @@ function walled(to) {
   const { x, z } = walk.pos, dx = to.x - x, dz = to.z - z, l = Math.hypot(dx, dz);
   for (let s = 0.1; s < l - 0.25; s += 0.05) {
     const px = x + (dx * s) / l, pz = z + (dz * s) / l;
-    for (const list of [P.colliders, outer.colliders]) for (const c of list) if (c.wall && px > c.x0 && px < c.x1 && pz > c.z0 && pz < c.z1) return true;
+    for (const list of solids()) for (const c of list) if (c.wall && px > c.x0 && px < c.x1 && pz > c.z0 && pz < c.z1) return true;
   }
   return false;
 }
@@ -181,11 +191,13 @@ function stand() {
   dom.prompt.textContent = "";
   if (document.pointerLockElement) document.exitPointerLock();
   W.rig.manual = false;
+  W.rig.after = null;
 }
 /** Throw away whatever a scene built, and put the parlour and the lights back. */
 export function discard() {
   if (!P) return;
   stand();
+  Night.leave();
   walk.things = [];
   dom.extra.textContent = "";
   for (const fn of cleanup.splice(0)) fn();
@@ -363,74 +375,10 @@ async function darkRoom(meta) {
 }
 
 // ---------- after a loss ----------
-/** The pencil marks on the doorframe, and a notch cut for everything bought. */
-function frameTexture(meta) {
-  return canvasTex(256, 1024, (g) => {
-    g.fillStyle = "#8a6440"; g.fillRect(0, 0, 256, 1024);
-    g.strokeStyle = "#5c3f24"; g.lineWidth = 2;
-    for (let x = 14; x < 256; x += 26) { g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x - 9, 340, x + 11, 700, x - 3, 1024); g.stroke(); }
-    g.font = "30px 'IM Fell', Georgia, serif";
-    g.fillStyle = g.strokeStyle = "#2b2b30";
-    g.lineWidth = 3;
-    for (const [y, t] of [[800, "6"], [690, "8"], [590, "10"], [490, "12"], [400, "14"], [330, "16"]]) { g.beginPath(); g.moveTo(20, y); g.lineTo(96, y); g.stroke(); g.fillText(t, 108, y + 9); }
-    let i = 0;
-    for (const [id, level] of Object.entries(meta.upgrades)) for (let k = 0; k < level; k++, i++) {
-      const y = 70 + ((i * 137) % 900), x = 24 + ((i * 53) % 60);
-      g.strokeStyle = "#2a1606"; g.lineWidth = 9;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 130, y + ((i % 5) - 2) * 5); g.stroke();
-      g.strokeStyle = "#e3c596"; g.lineWidth = 2.5; g.stroke();
-    }
-  });
-}
-
-/** Standing inside the front door, lantern in hand. line: what you are told. Ends at your chair. */
-export async function wake(meta, line, got, commit) {
-  if (G.auto) { R.hint(meta, "marks"); return; }
-  setOuter(0);
-  W.uniforms().black.value = 1;
-  P.tall.visible = true;
-  T.T.board.visible = T.T.side.visible = false;
-  A.scene({ drone1: 0.06 });
-  const group = new THREE.Group();
-  W.scene.add(group);
-  cleanup.push(() => W.scene.remove(group));
-  scratches(group);
-  const x = outer.end + 0.14;
-  const plank = mesh(new THREE.PlaneGeometry(0.3, 1.8), new THREE.MeshStandardMaterial({ map: frameTexture(meta), roughness: 0.85, emissive: 0x20140a }), x, 1.05, 0.44, false);
-  plank.rotation.y = Math.PI / 2;
-  group.add(plank, mesh(new THREE.BoxGeometry(0.04, 1.86, 0.03), plain(0x6b4a2e), x, 1.05, 0.61));
-  // facing down the hall, the doorframe at your left hand
-  begin(outer.end + 1.15, -0.25, -Math.PI / 2);
-  onFoot(true);
-  face(V(outer.end + 2.6, 1.25, -0.3));
-  A.play("wet1", { gain: 0.3 });
-  A.play("water", { gain: 0.14, dur: 2.5 });
-  await fade(0, 2);
-  if (line) U.line(line, { hold: 6 });
-
-  let sit;
-  const seated = new Promise((r) => (sit = r));
-  const open = async () => {
-    R.hint(meta, "marks");
-    stand();
-    walk.on = false;
-    const again = await Screens.doorframe(meta, got, () => { plank.material.map = frameTexture(meta); commit(); });
-    if (again === "again") return sit();
-    walk.on = true;
-    dom.hidden = false;
-  };
-  thing({ at: V(x, 1.2, 0.44), label: H.frame, reach: 1.9, fn: open });
-  const again = U.button(D.UI.again, () => sit(), "tagbtn walk__again");
-  dom.extra.append(again);
-  let told = false;
-  every(() => {
-    if (told || !walk.on) return;
-    if (walk.pos.x < outer.end + 2.5 && R.hint(meta, "marks")) { told = true; U.hint(D.HINTS.marks); }
-  });
-  toChair(meta).then(() => sit());
-  await seated;
-  await sitDown();
-  T.T.board.visible = T.T.side.visible = true;
+/** You wake inside the front door, and the house is not as it was (night.js). Ends when you sit down. */
+export async function wake(meta, told, commit) {
+  if (G.auto) return;
+  await Night.play(meta, told, commit, { walk, begin, stand, fade, every, held, halo, dom, use, cleanup });
 }
 
 // ---------- the three visits ----------
@@ -538,8 +486,8 @@ const PUZZLES = [
     const hour = c.getObjectByName("vintage_grandfather_clock_01_HourHand"), minute = c.getObjectByName("vintage_grandfather_clock_01_MinuteHand");
     const time = { h: 11, m: 0 }, [H0, M0] = D.PUZZLES.clock.answer;
     const show = () => {
-      if (hour) hour.rotation.z = -((time.h % 12) + time.m / 60) * (Math.PI / 6) + 0.83;
-      if (minute) minute.rotation.z = -(time.m / 60) * Math.PI * 2 - 2.55;
+      if (hour) hour.rotation.z = -((time.h % 12) + time.m / 60) * (Math.PI / 6) - 0.845;
+      if (minute) minute.rotation.z = -(time.m / 60) * Math.PI * 2 - 2.39;
     };
     show();
     const things = [
@@ -646,7 +594,7 @@ export async function visit(run, commit) {
   W.uniforms().black.value = 1;
   setOuter(n);
   P.tall.visible = true;
-  A.scene({ rain: 0.14, ["drone" + (n + 1)]: 0.06 });
+  A.scene({ rain: 0.13, dull: true, music: "walk" });
   const group = new THREE.Group();
   W.scene.add(group);
   cleanup.push(() => W.scene.remove(group));

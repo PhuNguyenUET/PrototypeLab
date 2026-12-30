@@ -5,13 +5,13 @@ import { PATHS } from "./paths.js";
 import { drawIcon } from "./icons.js";
 
 const ROOT = new URL("../assets/", import.meta.url).href;
-export const ROLE_MINIS = ["guard", "wizard", "hunter", "priest", "brute", "knight", "gambler", "soldier", "doctor", "shield", "you"];
+export const ROLE_MINIS = ["guard", "wizard", "hunter", "priest", "brute", "knight", "gambler", "soldier", "doctor", "shield", "mourner", "you"];
 export const HEAD_MINIS = ["skull", "goatskull", "deerskull", "dollhead"];
 export const FOE_MINIS = ["hare", "boar", "owl", "sheep", "wolf", "effigy", "deer", "hound", "thinker", "antler", "cat", "gargoyle", "nutcracker", "doll", "carving", "daughter", "jackal", "pugs", "flagman", "lady", "saint",
-  "horned", "tiki", "clayhorse", "tang", "highlander", "owlpot", "eagle", "lioness", "howl", "urchin", "weaver", "reaper", "mouths", "midwife", "carver"];
-export const SCENERY = ["oldtree", "stump", "mushroom", "well", "chapel", "angel", "grave1", "grave2", "grave3", "grave4", "coffin", "bench", "boat", "lighthouse", "drowned"];
+  "horned", "tiki", "clayhorse", "tang", "highlander", "owlpot", "eagle", "lioness", "howl", "urchin", "weaver", "reaper", "mouths", "midwife", "carver", "host", "risen"];
+export const SCENERY = ["oldtree", "deadtree", "stump", "mushroom", "well", "chapel", "angel", "grave1", "grave2", "grave3", "grave4", "coffin", "teddy", "boat", "lighthouse", "drowned"];
 export const PEOPLE = ["hand", "neighbour", "pedlar"];
-export const PROPS = ["guillotine", "instruments", "candles", "campfire", "deadtree", "ironpliers", "olddoll"]; // for the events' sets
+export const PROPS = ["instruments", "candles", "campfire", "ironpliers", "olddoll"]; // for the events' sets
 const PARTS = ["blade", "logs", "low", "mid", "tall", "clamp", "clamp2", "scalpel", "shears", "snips", "tweezers", "tweezers2"];
 export const ALL = [...ROLE_MINIS, ...HEAD_MINIS, ...FOE_MINIS, ...SCENERY, ...PEOPLE, ...PROPS];
 // Models that look sideways, turned to face +z.
@@ -37,6 +37,8 @@ export async function load(names = ALL, onProgress) {
       e[isHead ? "head" : "body"] = geo;
       if (!isHead && o.userData.neck) Object.assign(e, { neck: new THREE.Vector3(...o.userData.neck), r: o.userData.r, h: o.userData.h });
     });
+    // whatever has its middle at 0 is set on its foot, so that nothing stands half in the table
+    if (e.body && !e.neck && !e.head && !e.parts && e.body.boundingBox.min.y < -0.012) { e.body.translate(0, -e.body.boundingBox.min.y, 0); e.body.computeBoundingBox(); e.body.computeBoundingSphere(); }
     const q = e.body?.attributes.position, d = [];
     if (q) for (let i = 0; i < q.count; i += 3) if (q.getY(i) < 0.12) d.push(Math.hypot(q.getX(i), q.getZ(i)));
     d.sort((a, b) => a - b);
@@ -157,7 +159,7 @@ const baseGeo = (k) => { const s = "geo" + k; if (!shared[s]) { shared[s] = BASE
  * A figure `h` high, standing on a base, facing +z.
  * opts: h, finish "oak" | "pale" | "ebony" | "stone" | "paint", base "round" (yours) | "disc" (elites and bosses) | null (statues), head: "own" | role | loose head | "bare", shadow
  */
-export function figure(name, { h = 0.1, finish = "oak", base = "round", head = "own", shadow = true, tint } = {}) {
+export function figure(name, { h = 0.1, finish = "oak", base = "round", head = "own", shadow = true, tint, turned } = {}) {
   const e = lib[name], root = new THREE.Group(), fig = new THREE.Group();
   const wooden = finish in WOODS;
   const mat = wooden ? material({ kind: finish, tint }) : finish === "stone" ? material({ wood: 0, tint: tint ?? 0xc9c2b4, rough: 0.8 }) : material({ wood: 0, tint: tint ?? 0xffffff, rough: 0.55 });
@@ -181,6 +183,7 @@ export function figure(name, { h = 0.1, finish = "oak", base = "round", head = "
     neck.position.copy(e.neck);
     inner.add(neck);
     root.userData.neck = neck;
+    if (turned) neck.rotation.y = Math.PI; // it was in the television
     if (head !== "own") {
       const st = new THREE.Mesh(new THREE.CircleGeometry(e.r * 1.02, 24), stumpTex());
       st.rotation.x = -Math.PI / 2 + 0.12;
@@ -298,7 +301,7 @@ export function boardMaterial(key) {
 /** A fight board is less deep than it is wide. Rows, from theirs at the back to yours: centres in parts of the side. */
 export const ARENA_Z = 0.84;
 export const ROW_Z = { foeBack: -0.305, foeFront: -0.125, front: 0.125, back: 0.305 };
-const EDGE = { wood: 0x4a3018, chapel: 0x5a4630, deep: 0x1c2224, house: 0x3a1f10 };
+const EDGE = { wood: 0x4a3018, chapel: 0x5a4630, deep: 0x1c2224, house: 0x3a1f10, last: 0x1d130b };
 /** The slab: side metres square, top at y = 0. key: an act's key, or key + "_arena". */
 export function board(key, side = 0.9, thick = 0.035) {
   const g = new THREE.Group();
@@ -316,13 +319,14 @@ export function board(key, side = 0.9, thick = 0.035) {
 }
 
 // Round bone tiles set into the trail, a picture burnt into each.
-const TILE_ICON = { fight: "fight", elite: "elite", event: "event", camp: "camp", saw: "saw", mouth: "mouth", pedlar: "button", book: "book", hand: "hand", chair: "chair", piece: "piece", start: "start" };
-const TILE_LOOK = { wood: ["#a98f62", "#6d5532", "#1d1007"], chapel: ["#b9a67f", "#7a6647", "#3d0a07"], deep: ["#6f7f78", "#3b4a48", "#070d0f"], house: ["#a8845a", "#6a4a2c", "#1a0c06"] };
+const TILE_ICON = { fight: "fight", elite: "elite", event: "event", tree: "tree", altar: "altar", camp: "camp", saw: "saw", mouth: "mouth", pedlar: "button", book: "book", hand: "hand", chair: "chair", piece: "piece", start: "start" };
+const TILE_LOOK = { wood: ["#a98f62", "#6d5532", "#1d1007"], chapel: ["#b9a67f", "#7a6647", "#3d0a07"], deep: ["#6f7f78", "#3b4a48", "#070d0f"], house: ["#a8845a", "#6a4a2c", "#1a0c06"], last: ["#b8a27a", "#5d4a32", "#120805"] };
 const tileMats = {};
 export function tileMaterial(kind, act) {
   const k = act + (TILE_ICON[kind] || "blank");
   if (!tileMats[k]) {
-    const [lo, hi, ink] = TILE_LOOK[act], c = document.createElement("canvas");
+    // the tree and the altar are cut from dark wood, with the picture in bone: they are seen from across the table
+    const own = kind === "tree" || kind === "altar", [lo, hi, ink] = own ? [kind === "altar" ? "#4a1410" : "#2b2015", "#120b07", "#e6cf9a"] : TILE_LOOK[act], c = document.createElement("canvas");
     c.width = c.height = 192;
     const x = c.getContext("2d"), r = kind === "elite" ? "#7c1d12" : null;
     const gr = x.createRadialGradient(84, 78, 10, 96, 96, 98);
@@ -334,7 +338,7 @@ export function tileMaterial(kind, act) {
     x.globalAlpha = 1;
     const name = TILE_ICON[kind];
     if (name) {
-      x.fillStyle = "rgba(255,235,190,.35)"; drawIcon(x, name, 97.5, 98, 104);
+      x.fillStyle = own ? "rgba(0,0,0,.5)" : "rgba(255,235,190,.35)"; drawIcon(x, name, 97.5, 98, 104);
       x.fillStyle = r || ink; x.globalAlpha = 0.9; drawIcon(x, name, 96, 96, 104); x.globalAlpha = 1;
     } else { x.fillStyle = ink; x.globalAlpha = 0.6; x.beginPath(); x.arc(96, 96, 9, 0, 7); x.fill(); x.globalAlpha = 1; }
     const t = new THREE.CanvasTexture(c);
@@ -361,7 +365,7 @@ export function scenery(act, names, side, seed = 1) {
   const g = new THREE.Group();
   let s = seed * 7919 + 13;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const LOOK = { oldtree: [2.7, "ebony"], stump: [0.8, "oak"], mushroom: [0.75, "paint"], well: [1.25, "paint"], chapel: [2.4, "stone"], angel: [1.7, "stone"], coffin: [0.55, "oak"], bench: [0.55, "oak"], boat: [0.55, "oak"], lighthouse: [2.9, "stone"], drowned: [1.5, "stone"] };
+  const LOOK = { deadtree: [2.7, "ebony"], oldtree: [1.5, "oak"], stump: [0.8, "oak"], mushroom: [0.75, "paint"], well: [1.25, "paint"], chapel: [2.4, "stone"], angel: [1.7, "stone"], coffin: [0.55, "oak"], bench: [0.55, "oak"], boat: [0.55, "oak"], lighthouse: [2.9, "stone"], drowned: [1.5, "stone"] };
   if (names.length) PATHS[act].spots.forEach(([x, z, r], i) => {
     if (r < 0.017) return;
     const n = i < names.length ? names[i] : names[Math.floor(rnd() * names.length)];
@@ -369,11 +373,24 @@ export function scenery(act, names, side, seed = 1) {
     const e = lib[n];
     if (!e) return;
     const [k, finish] = LOOK[n] || [1.15, "stone"], b = e.body.boundingBox.getSize(new THREE.Vector3());
-    const wide = Math.max(b.x, b.z), h = Math.min((r * 1.9 * side) / wide * (n === "oldtree" ? 1.5 : 1), k * 0.045 * (side / 0.9));
+    const wide = Math.max(b.x, b.z), h = Math.min((r * 1.9 * side) / wide * (n === "deadtree" ? 1.5 : 1), k * 0.045 * (side / 0.9));
     const f = figure(n, { h, finish, base: null });
     f.position.set(x * side, 0.001, z * side);
-    f.rotation.y = n === "oldtree" || n === "mushroom" || n === "drowned" ? rnd() * 6.3 : (rnd() - 0.5) * 0.7;
+    f.rotation.y = ["deadtree", "oldtree", "mushroom"].includes(n) || n === "drowned" ? rnd() * 6.3 : (rnd() - 0.5) * 0.7;
     g.add(f);
+    // on the wide places small things stand close about it
+    if (r < 0.034) return;
+    const few = SMALL[act], room = Math.min(r, 0.12), many = Math.round(3 + room * 55), from = rnd() * 6.3;
+    for (let j = 0; j < many; j++) {
+      const what = few[Math.floor(rnd() * few.length)], it = lib[what];
+      if (!it) continue;
+      const [kk, fin] = LOOK[what] || [0.8, "stone"], a = from + (j * 6.283) / many + rnd() * 0.5, d = room * (0.72 + 0.3 * rnd());
+      const s2 = figure(what, { h: Math.min(kk * 0.045, 0.062) * (0.4 + 0.3 * rnd()) * (act === "chapel" ? 0.7 : 1) * (side / 0.9), finish: what === "stump" ? "ebony" : fin, base: null });
+      s2.position.set((x + Math.cos(a) * d) * side, 0.001, (z + Math.sin(a) * d) * side);
+      s2.rotation.y = rnd() * 6.3;
+      g.add(s2);
+    }
   });
   return g;
 }
+const SMALL = { wood: ["mushroom", "stump", "deadtree", "oldtree"], chapel: ["grave1", "grave2", "grave3", "grave4"], deep: ["drowned"], house: ["skull", "dollhead", "stump"] };

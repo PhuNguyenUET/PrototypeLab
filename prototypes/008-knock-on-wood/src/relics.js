@@ -3,11 +3,13 @@
 import * as W from "./world.js";
 import * as U from "./ui.js";
 import { photograph } from "./cards.js";
+import * as Things from "./things.js";
+import { release as drop } from "./make.js";
 
 const { THREE } = W;
 /** Which model a relic, keepsake or heirloom is. */
 const OF = { eye: "eye", finger: "finger", tooth: "tooth", voice: "voice", milk: "milk", milktooth: "milk", firstDie: "knuckle", knuckle: "knuckle" };
-export const has = (id) => !!OF[id];
+export const has = (id) => !!OF[id] || Things.has(id);
 
 let q = 5;
 const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647);
@@ -223,6 +225,7 @@ function voice() {
 const MAKE = { eye, finger, tooth: () => tooth(false), milk: () => tooth(true), knuckle, voice };
 /** The thing itself, at its real size (about 4 cm), lying on y = 0. */
 export function model(id) {
+  if (!OF[id]) return Things.make(id);
   q = 5 + id.length * 131;
   return MAKE[OF[id]]();
 }
@@ -235,11 +238,11 @@ export function release(obj) {
 const POSE = { eye: [0.22, -0.38, 0.35], finger: [0, 1.0, 0.7], tooth: [0.1, 0.45, 0.3], milk: [0.1, 0.45, 0.4], knuckle: [0.25, 0.5, 0.75], voice: [0, 0.2, 0.3] };
 const shots = new Map();
 export function picture(id) {
-  const kind = OF[id];
+  const kind = OF[id] || id;
   if (shots.has(kind)) return shots.get(kind);
   const o = model(id), turned = new THREE.Group();
   turned.add(o);
-  const [rx, ry, up] = POSE[kind];
+  const [rx, ry, up] = POSE[kind] || [0, 0.35, 0.85];
   o.rotation.set(rx, ry, 0);
   o.userData.update?.(0.4);
   const url = photograph(turned, 256, 256, (cam) => {
@@ -249,7 +252,7 @@ export function picture(id) {
     cam.position.set(at.x, at.y + d * Math.sin(up), at.z + d * Math.cos(up));
     cam.lookAt(at);
   });
-  release(o);
+  if (OF[id]) release(o); else drop(o);
   shots.set(kind, url);
   return url;
 }

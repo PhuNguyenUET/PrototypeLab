@@ -1,6 +1,5 @@
 // Renderer, film pass, models, textures, rooms, lights, camera and timing.
 import * as THREE from "three";
-import { windowGlass } from "./rain.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export { THREE };
@@ -63,7 +62,7 @@ export let renderer, scene, camera, canvas;
 let target, postScene, postCam, postMat, host;
 export const lights = {};
 
-export const rig = { pos: new THREE.Vector3(0, 1.32, 0.9), look: new THREE.Vector3(0, 0.74, -0.04), fov: 55, sway: true, manual: false, yaw: 0, pitch: 0, mouse: new THREE.Vector2() };
+export const rig = { pos: new THREE.Vector3(0, 1.32, 0.9), look: new THREE.Vector3(0, 0.74, -0.04), fov: 55, sway: true, manual: false, yaw: 0, pitch: 0, roll: 0, breath: 0, sink: 0, mouse: new THREE.Vector2() };
 
 export function init(container) {
   host = container;
@@ -84,23 +83,66 @@ export function init(container) {
   postScene = new THREE.Scene();
   postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   postMat = new THREE.ShaderMaterial({
-    uniforms: { tDiffuse: { value: target.texture }, res: { value: new THREE.Vector2(854, 480) }, time: { value: 0 }, black: { value: 0 }, exposure: { value: 1.15 }, eye: { value: 0 }, thin: { value: 0 }, blood: { value: 0 }, wood: { value: 0 } },
+    uniforms: { tDiffuse: { value: target.texture }, res: { value: new THREE.Vector2(854, 480) }, time: { value: 0 }, black: { value: 0 }, exposure: { value: 1.15 }, eye: { value: 0 }, thin: { value: 0 }, blood: { value: 0 }, wood: { value: 0 }, mood: { value: 0 }, amt: { value: 0 }, deep: { value: 0 }, drain: { value: 0 }, tone: { value: new THREE.Vector3(1, 1, 1) }, cut: { value: null }, blink: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, black, exposure, eye, thin, blood, wood; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, black, exposure, eye, thin, blood, wood, mood, amt, deep, drain; uniform vec3 tone; uniform sampler2D cut; uniform float blink; varying vec2 vUv;
       float hash(vec2 p);
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+      bool is(float n){ return abs(mood - n) < 0.5; }
+      vec3 pic(vec2 uv, vec2 off){ return vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b); }
+      // the looks of the great enemies (mood.js): shadows, and the light going
+      vec3 seen(vec2 uv, vec2 off){
+        float rim = smoothstep(0.22, 0.75, length(uv - 0.5)) * amt, water = is(8.0) ? 1.0 : 0.0; vec3 o = vec3(0.0);
+        float under = water * amt * smoothstep(0.05, -0.05, uv.y - (0.03 + 0.24 * deep + 0.012 * sin(uv.x * 7.0 + time * 0.6))); // the Ferryman: it is rising
+        uv += water * amt * (0.0008 + 0.0045 * under + 0.0016 * rim) * vec2(sin(uv.y * 27.0 + time * 0.8), cos(uv.x * 19.0 + time * 0.6));
+        if (is(9.0)) { float a = (0.0009 + 0.0075 * rim + 0.002 * deep) * amt; for (int i = 0; i < 3; i++) { float f = float(i) * 2.0944; o += pic(uv + vec2(cos(f + time * 0.25), sin(f + time * 0.25)) * a * (0.88 + 0.12 * sin(time * (4.0 + float(i)) + f)), off) / 3.0; } } // the Choir: three who don't agree
+        else o = pic(uv, off);
+        return o * mix(vec3(1.0), vec3(0.24, 0.40, 0.38), under);
+      }
+      vec3 felt(vec3 c, vec2 uv){
+        float l = dot(c, vec3(0.299, 0.587, 0.114)), flame = smoothstep(0.16, 0.42, c.r - c.b) * smoothstep(0.35, 0.8, l), wide = res.x / res.y, dark = 0.0;
+        c = mix(c, l * tone, drain * (1.0 - 0.85 * flame));
+        vec2 d = uv - 0.5; float r = length(d);
+        if (is(2.0)) {                                   // the Sleeper: lids, and now and then they close
+          float shut = amt * (0.10 + 0.08 * deep + 0.035 * sin(time * 0.27) + 0.42 * blink), lid = 0.5 - shut - 1.05 * d.x * d.x * (0.25 + shut);
+          dark = smoothstep(lid - 0.16, lid + 0.03, abs(d.y + 0.015));
+        } else if (is(3.0)) {                             // the Gamekeeper: boughs that close behind you
+          float open = 0.42 - 0.13 * deep, side = uv.x < 0.5 ? uv.x : 1.0 - uv.x, y = uv.y + 0.006 * sin(time * 0.45 + uv.x * 6.0);
+          float b1 = texture2D(cut, vec2(0.995 - side * 1.05, 0.30 + y * 0.70)).b, b2 = texture2D(cut, vec2(0.93 - side * 1.35, 0.42 + y * 0.58 + 0.006 * sin(time * 0.6))).b;
+          float at = smoothstep(open, open - 0.17, side);
+          c *= 1.0 - 0.72 * smoothstep(open + 0.08, 0.0, side) * amt;
+          dark = max(b2 * at * 0.8, b1 * at);
+        } else if (is(5.0)) {                             // Our Lady: a mourning veil
+          vec2 q = vec2(d.x * wide, d.y) * 46.0; q += 0.9 * vec2(noise(uv * 5.0 + time * 0.04), noise(uv * 5.0 + 9.0));
+          float hang = smoothstep(0.16 - 0.10 * deep, 0.56, max(abs(d.x) * 1.05, d.y + 0.10)), net = max(smoothstep(0.90, 0.99, abs(sin(q.x + q.y))), smoothstep(0.90, 0.99, abs(sin(q.x - q.y))));
+          vec2 f = fract(q / 9.42) - 0.5; float rose = smoothstep(0.23, 0.19, length(f) * (1.0 + 0.22 * cos(atan(f.y, f.x) * 5.0)));
+          dark = hang * (0.62 + 0.36 * max(net, rose * 0.8));
+        } else if (is(10.0)) {                            // the Midwife: something warm and close
+          float b = pow(0.5 + 0.5 * sin(time * 1.1), 6.0), k = 0.53 - 0.10 * deep - 0.022 * b + 0.03 * (noise(vec2(atan(d.y, d.x) * 2.5, time * 0.2)) - 0.5);
+          float o = smoothstep(k - 0.20, k + 0.06, length(d * vec2(0.92, 1.18)));
+          c = mix(c, vec3(0.060, 0.032, 0.017) * (0.6 + 0.8 * noise(uv * vec2(9.0, 26.0) + time * 0.03)) * (1.0 - 0.8 * smoothstep(k, k + 0.3, r)), o * amt * 0.94);
+        } else if (is(6.0)) {                             // the Saint: one cold light from above, and nothing past it
+          float s = 0.5 + 0.5 * sin(time * 0.35), h = length((uv - vec2(0.5, 0.80)) * vec2(wide * 0.62, 1.0));
+          c = mix(c, 1.0 - (1.0 - c) * (1.0 - vec3(0.42, 0.42, 0.36) * exp(-h * h * 8.0)), amt * (0.30 + 0.10 * s + 0.25 * deep));
+          dark = smoothstep(0.34 - 0.08 * deep, 0.95, h) * 0.80;
+        } else if (is(8.0)) {
+          dark = smoothstep(0.30, 0.80, r) * 0.55;
+        }
+        return mix(c, vec3(0.006, 0.005, 0.006), clamp(dark * amt, 0.0, 1.0));
+      }
       void main(){
         vec2 p = floor(vUv * res);
         vec2 off = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * 0.006;
-        vec3 c = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b) * exposure;
+        vec3 c = seen(vUv, off) * exposure;
         c = clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14), 0.0, 1.0);
         c = pow(c, vec3(1.0/2.2));
         float l = dot(c, vec3(0.299,0.587,0.114));
         c = mix(c, l * vec3(1.12, 0.98, 0.78), 0.18);
         vec2 d = (vUv - 0.5) * vec2(1.05, 0.95);
         c *= 1.0 - smoothstep(0.36, 0.80, length(d)) * 0.72;
+        if (mood > 0.5) c = felt(c, vUv);
         // low Pulse: a dark red rim that beats
         float beat = pow(0.5 + 0.5 * sin(time * 5.2), 4.0);
         c = mix(c, vec3(0.34, 0.02, 0.015) * (0.8 + 0.5 * beat), clamp(smoothstep(0.24, 0.68, length(d)) * blood * (0.85 + 0.3 * beat), 0.0, 1.0));
@@ -175,17 +217,19 @@ function resize() {
 /** The lens follows rig.fov, wider on narrow windows so that the whole table stays in view. */
 function lens() {
   const k = Math.max(1, 1.55 / camera.aspect);
-  camera.fov = (2 * Math.atan(Math.tan((rig.fov * Math.PI) / 360) * k) * 180) / Math.PI;
+  camera.fov = (2 * Math.atan(Math.tan(((rig.fov + rig.breath) * Math.PI) / 360) * k) * 180) / Math.PI;
   camera.updateProjectionMatrix();
 }
 
 const tmpLook = new THREE.Vector3();
 function updateCamera() {
   const t = G.time;
-  if (rig.fov !== rig.lens) { rig.lens = rig.fov; lens(); }
+  if (rig.fov + rig.breath !== rig.lens) { rig.lens = rig.fov + rig.breath; lens(); }
   camera.position.copy(rig.pos);
   if (rig.manual) {
     camera.rotation.set(rig.pitch, rig.yaw, 0, "YXZ");
+    rig.warp?.(camera); // a place that is not flat: where you are and which way is up
+    rig.after?.(camera);
     return;
   }
   tmpLook.copy(rig.look);
@@ -195,7 +239,9 @@ function updateCamera() {
     tmpLook.x += rig.mouse.x * 0.05;
     tmpLook.y += rig.mouse.y * 0.03;
   }
+  camera.position.y -= rig.sink;
   camera.lookAt(tmpLook);
+  if (rig.roll) camera.rotateZ(rig.roll);
 }
 
 /** A full-screen picture drawn instead of the room (the opening's nights). Give it a material, or null. */
@@ -331,6 +377,8 @@ function loadTexture(url) {
   const t = texLoader.load(url, undefined, undefined, again);
   return t;
 }
+/** Resolves when these pictures (with their _diff, _nor and _arm) are there. */
+export const texturesReady = (names) => Promise.all(names.flatMap((n) => [tex(n + "_diff", true), tex(n + "_nor"), tex(n + "_arm")]).map((t) => new Promise((done) => { let left = 200; const look = () => (t.image?.width || --left < 0 ? done() : setTimeout(look, 40)); look(); })));
 const texCache = new Map();
 export function tex(name, srgb = false) {
   if (!texCache.has(name)) {
@@ -387,13 +435,14 @@ export function box(w, h, d, mat, x = 0, y = 0, z = 0, tile = 1.6) {
 }
 
 // ---------- models ----------
-export const MODELS = ["round_wooden_table_01", "dining_chair_02", "WoodenChair_01", "Lantern_01", "GothicCabinet_01", "vintage_grandfather_clock_01", "Shelf_01", "fancy_picture_frame_01", "hanging_picture_frame_01", "GothicCommode_01", "handsaw_wood", "Television_01", "ClassicNightstand_01", "Rockingchair_01", "cassette_player", "GothicBed_01", "old_bed_frame", "ornate_mirror_01", "standing_picture_frame_01", "wooden_bookshelf_worn", "korean_public_payphone_01", "rusted_spade_01", "carved_wooden_plate", "brass_goblets", "ornate_medieval_dagger", "small_oil_can_01"];
+export const MODELS = ["round_wooden_table_01", "dining_chair_02", "WoodenChair_01", "Lantern_01", "GothicCabinet_01", "vintage_grandfather_clock_01", "Shelf_01", "fancy_picture_frame_01", "hanging_picture_frame_01", "GothicCommode_01", "handsaw_wood", "Television_01", "ClassicNightstand_01", "Rockingchair_01", "cassette_player", "GothicBed_01", "old_bed_frame", "ornate_mirror_01", "standing_picture_frame_01", "wooden_bookshelf_worn", "korean_public_payphone_01", "rusted_spade_01", "carved_wooden_plate", "brass_goblets", "ornate_medieval_dagger", "small_oil_can_01", "fancy_picture_frame_02", "round_spectacles", "vintage_pocket_watch", "magnifying_glass_01"];
 const gltf = {};
 
-export async function loadModels(onProgress) {
+/** ids: only these, if they aren't there yet (a room of the house asks for its own). */
+export async function loadModels(onProgress, ids = MODELS) {
   const loader = new GLTFLoader();
   let done = 0;
-  const queue = [...MODELS];
+  const queue = ids.filter((id) => !gltf[id]);
   const one = async (id) => {
     const url = asset(`models/${id}/${id}.gltf`);
     const g = await loader.loadAsync(url);
@@ -402,10 +451,11 @@ export async function loadModels(onProgress) {
       o.receiveShadow = true;
       if (o.material.transmission) o.material.transmission = 0;
       // the glass over a clock face loses its alpha in conversion and hides the hands
-      if (/clock/.test(id) && /glass/i.test(o.material.name)) o.material = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending });
+      if (/clock/.test(id) && /glass/i.test(o.material.name)) o.material = new THREE.MeshPhysicalMaterial({ color: 0x000000, transparent: true, opacity: 0.08, depthWrite: false, roughness: 0.08, metalness: 0 });
+      o.geometry.userData.keep = o.material.userData.keep = true; // copies share them
     });
     gltf[id] = g.scene;
-    onProgress?.(++done / MODELS.length);
+    onProgress?.(++done / ids.length);
   };
   // A few at a time: small local servers refuse a flood of requests.
   await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()); }));
@@ -468,6 +518,40 @@ export const FRIEND_SEATS = {
   wren: { pos: [-0.63, 0, -0.73], turn: Math.atan2(0.63, 0.73) },
 };
 
+const feeler = new THREE.Raycaster();
+/** How high o is at x, z (o must already stand where it belongs, or be turned the way it will). */
+export function heightAt(o, x, z) {
+  o.updateMatrixWorld(true);
+  feeler.camera = camera; feeler.far = 9; feeler.set(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0));
+  return feeler.intersectObject(o, true)[0]?.point.y ?? 0;
+}
+/**
+ * Moves a thing along dir (in its parent's space; default: down) until it touches what is there, or back out if it is stuck in it.
+ * among: what it may touch (default: everything else its parent holds). Nothing near: it stays.
+ */
+export function rest(o, dir = [0, -1, 0], { far = 0.3, among = null, sink = 0.0012 } = {}) {
+  let top = o;
+  while (top.parent) top = top.parent;
+  top.updateMatrixWorld(true);
+  const d = new THREE.Vector3(...dir).applyQuaternion(o.parent.getWorldQuaternion(new THREE.Quaternion())).normalize(), v = new THREE.Vector3(), all = [];
+  o.traverse((m) => { if (!m.isMesh || !m.visible) return; const p = m.geometry.attributes.position, step = Math.max(1, Math.floor(p.count / 5000)); for (let i = 0; i < p.count; i += step) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); all.push([v.dot(d), v.x, v.y, v.z]); } });
+  if (!all.length) return o;
+  all.sort((a, b) => b[0] - a[0]);
+  const edge = all.filter((q) => q[0] > all[0][0] - 0.012), next = all.filter((q) => q[0] <= all[0][0] - 0.012 && q[0] > all[0][0] - 0.07), some = (l, n) => l.filter((_, i) => i % Math.max(1, Math.floor(l.length / n)) === 0).slice(0, n);
+  const hit = [], what = among || o.parent.children.filter((c) => c !== o && c.visible), back = 0.08;
+  let move = Infinity;
+  feeler.camera = camera; feeler.far = far + back + 0.02;
+  for (const [, x, y, z] of [...some(edge, 14), ...some(next, 10)]) {
+    feeler.set(v.set(x, y, z).addScaledVector(d, -back), d);
+    hit.length = 0;
+    feeler.intersectObjects(what, true, hit);
+    const h = hit.find((k) => k.object.isMesh && !k.object.isInstancedMesh && k.object.visible);
+    if (h) move = Math.min(move, h.distance - back);
+  }
+  if (move < far) o.position.addScaledVector(v.set(...dir).normalize(), move + sink);
+  return o;
+}
+
 function builder(group, colliders) {
   const add = (o) => { group.add(o); return o; };
   const solid = (x0, x1, z0, z1) => { const c = { x0, x1, z0, z1 }; colliders.push(c); return c; };
@@ -506,14 +590,18 @@ function builder(group, colliders) {
     return obj;
   }
   /** A plank door hinged at one side of an opening. */
-  function door(axis, at, center, w, h, swing = 1) {
+  function door(axis, at, center, w, h, swing = 1, lever = false) {
     const pivot = new THREE.Group();
-    const leaf = box(w - 0.04, h - 0.02, 0.055, surface("dark_wooden_planks", 0x9a8068), 0, 0, 0, 1.2);
-    leaf.position.set((w - 0.04) / 2, (h - 0.02) / 2, 0);
-    leaf.castShadow = true;
-    const knob = mesh(new THREE.SphereGeometry(0.035, 12, 8), plain(0x8a6a30, { metalness: 0.8, roughness: 0.35 }), w - 0.14, 1.0, 0.055);
-    const knob2 = knob.clone(); knob2.position.z = -0.055;
-    pivot.add(leaf, knob, knob2);
+    if (lever && doorFront) {
+      const f = doorFront(h + 0.3), c = { x0: at - 0.05, x1: at + 0.05, z0: center - w / 2, z1: center + w / 2 }, d = { pivot, collider: c, angle: 0, open: false, handle: f.handle, leaf: f.right };
+      pivot.position.set(at + 0.05, 0, center);
+      pivot.add(f.group);
+      add(pivot);
+      colliders.push(c);
+      d.set = (angle) => { d.angle = angle; f.set(Math.min(1, angle / 1.5)); d.open = angle > 1; c.off = d.open; };
+      return d;
+    }
+    if (doorLeaf) pivot.add(doorLeaf(w - 0.04, h - 0.02));
     const base = axis === "x" ? 0 : -Math.PI / 2;
     if (axis === "x") pivot.position.set(center - w / 2, 0, at);
     else pivot.position.set(at, 0, center - w / 2);
@@ -528,48 +616,14 @@ function builder(group, colliders) {
   return { add, solid, wall, floor, put, door };
 }
 
-/** The window: water on cold glass, a lane behind it, now and then lightning. state: rain 0..1, beat, day, red */
-function makeWindow() {
-  const g = new THREE.Group();
-  const state = { rain: 1, beat: 0, day: 0, red: 0, flash: 0 };
-  const glass = windowGlass(), u = glass.uniforms;
-  onFrame((dt) => {
-    const falls = state.rain && (!state.beat || Math.sin(G.time * 4.2) > 0.2) ? 1 : 0;
-    u.t.value += dt * falls;
-    u.wind.value += dt * falls;
-    u.amount.value += (state.rain - u.amount.value) * Math.min(1, dt * 1.5);
-    u.day.value = state.day ? 1 : 0;
-    u.red.value += (state.red - u.red.value) * Math.min(1, dt * 0.8);
-    u.flash.value = state.flash;
-  });
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.2), glass);
-  g.add(pane);
-  const frame = surface("dark_wooden_planks", 0x6a5444);
-  for (const [w, h, px, py] of [[1.02, 0.08, 0, 0.64], [1.08, 0.09, 0, -0.64], [0.08, 1.3, -0.47, 0], [0.08, 1.3, 0.47, 0], [0.04, 1.2, 0, 0], [0.86, 0.04, 0, 0]]) g.add(box(w, h, 0.07, frame, px, py, 0.02));
-  g.state = state;
-  return g;
-}
+/** box.js makes the doors (it needs this file first). */
+let doorLeaf = null, doorFront = null;
+export const doorsBy = (leaf, front) => { doorLeaf = leaf ?? doorLeaf; doorFront = front ?? doorFront; };
 
-function portraitTexture(stage) {
-  return canvasTex(256, 192, (x) => {
-    const bg = x.createRadialGradient(128, 80, 10, 128, 96, 170);
-    bg.addColorStop(0, "#6b5637"); bg.addColorStop(1, "#1d150d");
-    x.fillStyle = bg; x.fillRect(0, 0, 256, 192);
-    if (stage >= 3) return;
-    const s = stage === 0 ? 1 : 1.55, cx = 128, cy = stage === 0 ? 82 : 86;
-    x.save(); x.translate(cx, cy); x.scale(s, s);
-    x.fillStyle = "#15100c";
-    x.beginPath(); x.moveTo(-58, 120); x.quadraticCurveTo(-42, 24, 0, 22); x.quadraticCurveTo(42, 24, 58, 120); x.fill();
-    x.fillStyle = "#2b1d12"; x.beginPath(); x.ellipse(0, -10, 31, 36, 0, 0, 7); x.fill();
-    if (stage < 2) {
-      x.fillStyle = "#c7a981"; x.beginPath(); x.ellipse(0, -4, 21, 28, 0, 0, 7); x.fill();
-      x.strokeStyle = "#3a2616"; x.lineWidth = 2;
-      for (const dx of [-8, 8]) { x.beginPath(); x.arc(dx, -8, 4, 0.2, Math.PI - 0.2); x.stroke(); }
-      x.beginPath(); x.moveTo(-6, 12); x.lineTo(6, 12); x.stroke();
-    }
-    x.restore();
-  });
-}
+/** The window: water on cold glass, a lane behind it, now and then lightning. state: rain 0..1, beat, day, red */
+let sash = null; // window.js needs this module, so it hands itself in
+export const useWindow = (make) => { sash = make; };
+export const makeWindow = (o) => sash(o);
 
 /** The room with the table. Built once. */
 export function buildParlour() {
@@ -588,7 +642,7 @@ export function buildParlour() {
   const table = model("round_wooden_table_01", { max: 1.4 });
   // Worn varnish: without this the lamp shows as a bright blob in the middle of the table.
   table.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.roughnessMap = null; o.material.metalnessMap = null; o.material.metalness = 0; o.material.roughness = 0.82; o.material.color.set(0x8f7f74); } });
-  const sy = 0.76 / table.userData.size.y;
+  const sy = 0.768 / table.userData.size.y;
   table.scale.y = sy;
   P.table = b.put(table, 0, 0, 0, 0, false);
   b.solid(-0.62, 0.62, -0.62, 0.62);
@@ -608,29 +662,27 @@ export function buildParlour() {
   P.hourHand = P.clock.getObjectByName("vintage_grandfather_clock_01_HourHand");
   P.minuteHand = P.clock.getObjectByName("vintage_grandfather_clock_01_MinuteHand");
 
-  const portrait = model("fancy_picture_frame_01", { h: 0.52 });
-  const canvasNode = portrait.getObjectByName("fancy_picture_frame_01_canvas");
-  const portraitMats = [0, 1, 2, 3].map((i) => new THREE.MeshStandardMaterial({ map: portraitTexture(i), roughness: 0.8, emissive: 0xffffff, emissiveMap: portraitTexture(i), emissiveIntensity: 0.05 }));
-  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.4), portraitMats[0]);
-  if (canvasNode) canvasNode.visible = false;
-  pic.position.set(0, 0.26, 0.022);
-  portrait.add(pic);
-  P.portrait = b.put(portrait, 0.55, 1.36, -2.72, 0, false);
-  P.setPortrait = (i) => { pic.material = portraitMats[i]; };
+  const portrait = model("fancy_picture_frame_02", { h: 0.52 });
+  const canvasNode = portrait.getObjectByName("fancy_picture_frame_02_canvas");
+  const painted = loadTexture(asset("textures/portrait.webp"));
+  painted.colorSpace = THREE.SRGBColorSpace;
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.396, 0.504), new THREE.MeshStandardMaterial({ map: painted, roughness: 1, envMapIntensity: 0, emissive: 0xffffff, emissiveMap: painted, emissiveIntensity: 0.035 }));
+  pic.position.set(0, -0.004, 0.0098);
+  canvasNode.parent.add(pic);
+  canvasNode.visible = false;
+  // gilding gone brown
+  const frame = portrait.getObjectByName("fancy_picture_frame_02");
+  frame.material = frame.material.clone();
+  frame.material.color.set(0x8f7448);
+  P.portrait = b.put(portrait, 0.585, 1.46, -2.72, 0, false);
 
   P.picture = b.put(model("hanging_picture_frame_01", { h: 0.7 }), -2.5, 1.25, -1.75, Math.PI / 2, false);
   P.picture2 = b.put(model("ornate_mirror_01", { h: 0.7 }), 2.5, 1.2, 0.95, -Math.PI / 2, false);
-  P.window = b.put(makeWindow(), 2.53, 1.55, -0.35, -Math.PI / 2, false);
+  rest(P.picture, [-1, 0, 0]); rest(P.picture2, [1, 0, 0]);
+  P.window = b.put(makeWindow(), 2.548, 1.55, -0.35, -Math.PI / 2, false);
   P.stand = b.put(model("ClassicNightstand_01", { h: 0.66 }), 2.28, 0, -1.65, -Math.PI / 2);
   P.tv = b.put(model("Television_01", { h: 0.42 }), 2.24, 0.66, -1.65, -1.2, false);
-  const scr = canvasTex(128, 96, (x) => {
-    x.fillStyle = "#1a2420"; x.fillRect(0, 0, 128, 96);
-    x.fillStyle = "#6f8a80";
-    x.beginPath(); x.ellipse(64, 66, 30, 15, 0, 0, 7); x.fill();
-    for (const [cx, cy] of [[20, 52], [108, 52], [40, 32]]) { x.beginPath(); x.arc(cx, cy, 8, 0, 7); x.fill(); x.fillRect(cx - 9, cy + 8, 18, 20); }
-    x.fillStyle = "#93ab9f"; x.beginPath(); x.arc(66, 92, 17, 0, 7); x.fill();
-  });
-  P.tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.362, 0.285), new THREE.MeshBasicMaterial({ map: scr }));
+  P.tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.362, 0.285), new THREE.MeshBasicMaterial({ color: 0x050706 }) /* its picture: telly.js */);
   P.tvScreen.position.set(-0.03, 0.24, 0.247);
   P.tvScreen.visible = false;
   P.tv.add(P.tvScreen);
@@ -678,15 +730,15 @@ export function buildOuter(visit, longer = 0) {
   b.floor(end, -2.65, -1.3, 0.7);
   b.wall("x", -1.3, end, -2.65, plaster, [{ at: -4.8, w: 1.0, h: 2.15 }]);
   b.wall("x", 0.7, end, -2.65, plaster, [{ at: -5.8, w: 1.0, h: 2.15 }]);
-  b.wall("z", end, -1.3, 0.7, plaster);
-  const front = b.door("z", end + 0.08, -0.3, 1.1, 2.3, 1);
+  b.wall("z", end, -1.3, 0.7, plaster, [{ at: -0.3, w: 1.0, h: 1.9 }]);
+  const front = b.door("z", end + 0.08, -0.3, 1.1, 2.3, 1, true);
   R.front = front;
   for (const z of [-1.23, 0.63]) for (const [x0, x1] of [[end, z < 0 ? -5.3 : -6.3], [z < 0 ? -4.3 : -5.3, -2.65]]) b.add(box(x1 - x0, 0.95, 0.04, dark, (x0 + x1) / 2, 0.475, z, 1.4));
 
   R.commode = b.put(model("GothicCommode_01", { h: 0.92 }), -3.5, 0, 0.36, Math.PI);
-  R.hallPicture = b.put(model("hanging_picture_frame_01", { h: 0.62 }), -6.9, 1.3, -1.22, 0, false);
+  R.hallPicture = rest(b.put(model("hanging_picture_frame_01", { h: 0.62 }), -6.9, 1.3, -1.22, 0, false), [0, 0, -1]);
   if (visit === 2) {
-    for (let x = -7.9; x > end + 1.2; x -= 1.6) b.put(model("hanging_picture_frame_01", { h: 0.62 }), x, 1.3, x % 3.2 < -1.6 ? -1.22 : 0.62, x % 3.2 < -1.6 ? 0 : Math.PI, false);
+    for (let x = -7.9; x > end + 1.2; x -= 1.6) rest(b.put(model("hanging_picture_frame_01", { h: 0.62 }), x, 1.3, x % 3.2 < -1.6 ? -1.22 : 0.62, x % 3.2 < -1.6 ? 0 : Math.PI, false), [0, 0, x % 3.2 < -1.6 ? -1 : 1]);
     R.phone = b.put(model("korean_public_payphone_01", { h: 0.72 }), end + 0.22, 0.9, 0.42, Math.PI / 2, false);
     R.phoneShelf = b.add(box(0.4, 0.9, 0.34, dark, end + 0.25, 0.45, 0.42));
     b.solid(end, end + 0.5, 0.2, 0.7);
@@ -729,6 +781,7 @@ export function buildOuter(visit, longer = 0) {
   R.cassette = b.add(model("cassette_player", { max: 0.26 }));
   R.cassette.position.set(-7.0, 0.86, 2.55);
   R.cassette.rotation.y = 1.3;
+  rest(R.cassette);
   return R;
 }
 

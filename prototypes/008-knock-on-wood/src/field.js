@@ -2,13 +2,17 @@
 // The rules hand back events; this plays them one after another. Figures never move on their own.
 import * as W from "./world.js";
 import * as Blood from "./blood.js";
-import * as Dust from "./dust.js";
+import { shatter } from "./shatter.js";
 import * as M from "./minis.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
 import * as T from "./table.js";
+import * as Keep from "./keep.js";
+import { flame } from "./stage.js";
+import { candle as waxCandle } from "./things.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
+import * as Mood from "./mood.js";
 import * as Bot from "./bot.js";
 import { shake } from "./stage.js";
 
@@ -33,7 +37,7 @@ function makeUnit(side, key, info) {
     const p = run().pieces[key];
     name = D.ROLES[key].name;
     h = 0.148;
-    fig = M.figure(key, { h, finish: "oak", head: p.head });
+    fig = M.figure(key, { h, finish: "oak", head: p.head, turned: p.turned });
   } else {
     def = info.type === "piece" ? { ...D.ROLES[info.pid], h: 1, text: "You know this one.", raised: true } : D.ENEMIES[info.type];
     name = def.name;
@@ -96,15 +100,15 @@ function syncRule() {
   const left = f.hold ? Math.max(0, f.hold - f.turn + 1) : 0;
   if (f.hold && F.candleLeft !== left) {
     F.candleLeft = left;
+    F.candle?.userData.fire.userData.stop();
     F.candle?.removeFromParent();
-    F.candle = new THREE.Group();
+    const fire = flame(0, 0, 0, 0.036, 0.6, true);
+    F.candle = waxCandle(0.0195, fire, { dish: false });
+    F.candle.userData.fire = fire;
     const h = 0.022 * left + 0.008;
-    F.candle.add(mesh(new THREE.CylinderGeometry(0.019, 0.022, h, 16), W.plain(0xd8cbaa, { roughness: 0.7 }), 0, h / 2, 0));
-    for (let i = 1; i < left; i++) { const t = mesh(new THREE.TorusGeometry(0.0205, 0.0015, 5, 24), W.plain(0x5a1710), 0, 0.022 * i + 0.008, 0, false); t.rotation.x = Math.PI / 2; F.candle.add(t); }
-    const flame = mesh(new THREE.SphereGeometry(0.006, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffc070 }), 0, h + 0.012, 0, false);
-    flame.scale.y = 2;
-    F.candle.add(flame);
-    F.candle.position.set(-0.5, T.TOP, 0.12);
+    F.candle.userData.set(h);
+    for (let i = 1; i < left; i++) { const t = mesh(new THREE.TorusGeometry(0.0205, 0.0015, 14, 72), W.plain(0x5a1710), 0, 0.022 * i + 0.008, 0, false); t.rotation.x = Math.PI / 2; F.candle.add(t); }
+    F.candle.position.set(0.53, T.TOP, -0.13);
     F.group.add(F.candle);
   }
   // the rows that a plan names are lit: get out of it
@@ -131,32 +135,49 @@ function ruleIcon(f) {
   F.ruleEl = b;
   U.layers.screen.append(b);
 }
-/** The turn's die: thrown by itself beside the bell, its number standing by it until the bell. */
-function turnDie() {
-  const r = run(), f = F, gen = G.gen, fight = r.fight;
-  if (!fight) return;
-  U.unpin("die");
-  const still = fight.shown === fight.turn, extra = Object.values(fight.extra);
-  fight.shown = fight.turn;
+/** What the turn's die says, on a tag that stands by it. big: it has only just been read. */
+function dieTag(big) {
+  const fight = run().fight, box = U.el("div", "dietag" + (big ? " dietag--told" : ""));
+  box.append(U.el("span", "paper dietag__value", "+" + fight.die));
+  for (const x of Object.values(fight.extra)) box.append(U.el("span", "paper dietag__bonus", `+${x.value}`));
+  U.pin("die", T.turnDieAt, box, { fixed: true });
+}
+/** The bell has been rung and the die goes by itself: one throw, and its number counts for every order. */
+async function cast() {
+  const r = run(), f = F, gen = G.gen, gone = () => gen !== G.gen || F !== f || !r.fight;
+  if (r.fight.die !== null) { if (!f.told) { await T.keepDie(r.fight.die, Object.values(r.fight.extra), true); dieTag(); f.told = true; } return; }
+  if (!r.fight.queue.length) return;
+  if (!G.auto) { await beat(0.35); if (gone()) return; } // the bell is still ringing
   T.T.pace = 1;
-  T.turnDie(fight.die, extra, { still }).then(() => {
-    if (gen !== G.gen || F !== f || r.fight !== fight || fight.ringing || fight.over) return;
-    const box = U.el("div", "dietag"), v = U.el("span", "paper dietag__value", "+" + fight.die);
-    box.append(v);
-    for (const x of extra) box.append(U.el("span", "paper dietag__bonus", `+${x.value}`));
-    U.pin("die", T.turnDieAt, box, { fixed: true });
-  });
+  R.throwTurn(r);
   T.T.ctx.commit();
+  await T.throwDie(r.fight.die, { extra: Object.values(r.fight.extra) });
+  if (gone()) return;
+  f.told = true;
+  dieTag(true);
+  // every order takes the number up
+  sync();
+  refresh();
+  U.root.classList.add("ui--told");
+  wait(0.5).then(() => U.root.classList.remove("ui--told"));
+  for (const u of living("you")) if (R.orderOf(r, u.key)) u.fig.userData.glow(0xffa850, 0.3);
+  await beat(0.75);
+  if (gone()) return;
+  await T.keepDie(r.fight.die, Object.values(r.fight.extra));
 }
 
 // ---------- sums ----------
 /** "5 + 3", with a Breath held or an Inhaler as ×2 and Sharp after it. */
-const sumText = (a) => (a.die === null ? "" : `${a.base} + ${a.die}${a.extra ? " + " + a.extra : ""}${a.mult > 1 ? " ×" + a.mult : ""}${a.sharp ? " +" + a.sharp : ""}`);
-/** The number of an order, large, and what it is made of under it. */
+const sumText = (a) => (!a.needs ? "" : !a.known ? `${a.base} + ` : `${a.base} + ${a.die}${a.extra ? " + " + a.extra : ""}${a.mult > 1 ? " ×" + a.mult : ""}${a.sharp ? " +" + a.sharp : ""}`);
+const sumSay = (a) => (!a.needs ? "" : a.known ? `, ${a.value}, that is ${sumText(a)}` : `, ${a.min} to ${a.max}, that is ${a.base} and the die`);
+/** The number of an order, large, and what it is made of under it. Until the throw: from the least to the most. */
 function sumNode(a, cls) {
   const box = U.el("span", cls);
-  if (a.die === null) return box;
-  box.append(U.el("b", "", a.value), U.el("small", "", sumText(a)));
+  if (!a.needs) return box;
+  box.append(U.el("b", "", a.known ? a.value : `${a.min}–${a.max}`));
+  const sum = U.el("small", "", sumText(a));
+  if (!a.known) sum.append(U.ico("die"), `${a.extraDie ? ` + d${a.extraDie}` : ""}${a.mult > 1 ? " ×" + a.mult : ""}${a.sharp ? " +" + a.sharp : ""}`);
+  box.append(sum);
   return box;
 }
 function nails(n) {
@@ -215,11 +236,12 @@ function intentNode(u) {
   for (const i of u.intent?.icons || []) {
     const chip = U.el("span", "chip chip--" + (CHIP[i.icon] || "other"));
     if (i.icon === "sword-front" || i.icon === "sword-back") {
-      chip.append(U.ico("sword-row"), U.el("small", "chip__row", i.icon === "sword-front" ? "front" : "back"));
+      chip.append(U.ico("sword"), U.ico(i.icon === "sword-front" ? "row-front" : "row-back", "chip__row"));
     } else chip.append(U.ico(i.icon));
     if (i.n !== undefined) chip.append(U.el("b", "", i.n));
     if (i.x) chip.append(U.el("small", "", "×" + i.x));
     if (i.tag === "fuse") chip.classList.add("chip--fuse");
+    if (i.tag === "back") { chip.append(U.ico("row-back", "chip__row")); }
     box.append(chip);
   }
   // a rule of its own shows as an icon; the Angel's eye brightens while something is aimed at it
@@ -239,7 +261,7 @@ function barNode(u, preview) {
     if (o && run().fight.pieces[u.key]) {
       const a = R.actionsFor(run(), u.key).find((x) => x.id === o.id), b = U.button("", () => takeBack(u), "order");
       b.append(U.el("b", "order__n", o.i + 1), U.ico(a.icon), sumNode(a, "order__sum"), dropsNode(a) || "");
-      b.setAttribute("aria-label", `${D.UI.order} ${o.i + 1}: ${a.name}${a.die === null ? "" : `, ${a.value}, that is ${sumText(a)}`}. ${D.UI.takeBack}`);
+      b.setAttribute("aria-label", `${D.UI.order} ${o.i + 1}: ${a.name}${sumSay(a)}. ${D.UI.takeBack}`);
       if (run().fight.ringing) b.disabled = true; else U.tipped(b, () => [U.el("strong", "", a.name), D.UI.takeBack]);
       box.append(b);
     }
@@ -252,8 +274,6 @@ function barNode(u, preview) {
   bar.append(fill, U.el("span", "", `${u.hp}/${u.max}`));
   bar.setAttribute("aria-label", `${u.name}: ${u.hp} of ${u.max} HP`);
   row.append(bar);
-  const covered = u.row === "back" && living(u.side).some((v) => v.row === "front");
-  if (covered) { const half = U.el("span", "half"); half.append(U.ico("shield"), U.ico("shield")); row.append(half); }
   box.append(row);
   // the two base numbers: what is added to the turn's die
   if (u.side === "you" && !u.captive && run().fight?.pieces[u.key]) {
@@ -266,6 +286,11 @@ function barNode(u, preview) {
     box.append(base);
   }
   const marks = U.el("div", "unit__marks");
+  // what it does of its own where it stands: lit in the right row, dark in the other
+  if (u.side === "you" && !u.captive && run().fight?.pieces[u.key]) {
+    const post = D.ROLES[u.key]?.post;
+    if (post) marks.append(U.tipped(U.ico(post.icon, "pip pip--post" + (R.posted(run(), u.key) ? "" : " pip--resting")), () => post.text));
+  }
   // nothing behind a coffin can be touched
   if (u.side === "foe" && u.row === "back" && living("foe").some((v) => v.row === "front" && v.def?.trait === "bulwark")) marks.append(U.ico("shield-wall", "pip"));
   for (const [k, n] of Object.entries(u.st)) {
@@ -312,13 +337,13 @@ const describeUnit = (u) => {
   if (u.side === "you") {
     const d = R.describe(run(), u.key);
     out.push(U.el("p", "tip__flavour", d.about));
-    out.push(`Attack ${d.atk}, Guard ${d.guard}, each plus the die.${d.far ? " Reaches the back row." : ""}`);
+    out.push(U.rule(`{sword}${d.atk}${d.far ? " {far}" : ""}   {shield}${d.guard}   + {die}`, "tip__line"));
+    if (d.post) out.push(d.post.text);
     if (u.captive) out.push("It is held on their side.");
   } else {
     out.push(U.el("p", "tip__flavour", u.def.text), u.intent?.text || "");
   }
-  for (const [k, n] of Object.entries(u.st)) if (D.STATUS[k]) out.push(`${D.STATUS[k].name} ${["held", "hidden", "focus"].includes(k) ? "" : n}: ${D.STATUS[k].text}`);
-  if (u.row === "back" && living(u.side).some((v) => v.row === "front")) out.push(u.side === "you" ? "Covered: hits on it are halved." : "Covered: only far blows reach it.");
+  for (const [k, n] of Object.entries(u.st)) if (D.STATUS[k]) out.push(U.rule(`{${D.STATUS[k].icon}}${["held", "hidden", "focus"].includes(k) ? "" : n} ${D.STATUS[k].text}`));
   return out;
 };
 
@@ -349,6 +374,21 @@ function rowPlanes() {
     F.lit[row] = m;
   }
 }
+/** What a row does for whoever stands in it: a small sign at its end tells. */
+const ROW_TIP = {
+  you: { front: () => [D.UI.rowFront, `{sword}+${D.ROW.front}`, "Near blows land here first"], back: () => [D.UI.rowBack, `{shield}{heal}+${D.ROW.back}`, "{far} only, both ways, while {row-front} is held"] },
+  foe: { front: () => [D.UI.rowFront, "Near blows land here first"], back: () => [D.UI.rowBack, "{far} only, while {row-front} is held"] },
+};
+function rowSigns() {
+  for (const side of ["you", "foe"]) for (const row of ["front", "back"]) {
+    const at = new THREE.Vector3(side === "you" ? -0.335 : -0.3, Y + 0.004, rowZ(side, row)), b = U.el("span", "rowsign rowsign--" + side);
+    b.append(U.ico("row-" + row));
+    b.tabIndex = 0;
+    b.setAttribute("aria-label", D.UI["row" + (row === "front" ? "Front" : "Back")]);
+    U.tipped(b, () => { const [name, ...lines] = ROW_TIP[side][row](); return [U.el("strong", "", name), ...lines]; });
+    U.pin(`row:${side}:${row}`, () => at, b);
+  }
+}
 function lightRows(on, at) {
   for (const [row, m] of Object.entries(F.rows)) m.material.opacity = on ? (at === row ? 0.14 : 0.05) : 0;
 }
@@ -367,7 +407,7 @@ function actionArc(u) {
     const b = U.button("", () => (F.aim?.id === a.id ? unaim() : choose(a)), "orb" + (a.ready ? "" : " orb--off") + (F.aim?.id === a.id ? " orb--on" : F.aim ? " orb--aside" : "") + (set?.id === a.id ? " orb--set" : ""));
     b.append(U.ico(a.icon), a.left ? nails(a.left) : sumNode(a, "orb__sum"), dropsNode(a) || "", U.el("kbd", "", i + 1));
     if (a.left) b.classList.add("orb--resting");
-    b.setAttribute("aria-label", `${a.name}. ${a.text}${a.die === null ? "" : ` That is ${sumText(a)}.`}${a.uses === undefined ? "" : ` ${a.uses} uses left.`} ${a.why}`);
+    b.setAttribute("aria-label", U.words(`${a.name}. ${a.text}${a.uses === undefined ? "" : ` ${a.uses} uses left.`} ${a.why}`));
     b.setAttribute("aria-disabled", String(!a.ready));
     U.tipped(b, () => [U.el("strong", "", a.name), a.text, a.cd ? U.el("p", "tip__flavour", `Rests ${a.cd - 1} ${a.cd === 2 ? "turn" : "turns"} after use.${a.uses === undefined ? "" : ` ${a.uses} of ${D.HEAL_USES} uses left.`}`) : null, a.why]);
     b.addEventListener("pointerdown", () => { if (a.ready && a.target !== "none") { F.pull = a; choose(a); } });
@@ -472,7 +512,7 @@ function previewFor(key) {
   const a = F.aim, me = F.lifted, t = unit(key);
   if (!a || !t) return null;
   if (t.side !== "foe") return { [key]: a.text };
-  if (a.die === null) return { [key]: a.name };
+  if (!a.needs) return { [key]: a.name };
   const skill = a.id === "attack" ? null : R.skillDef(a.id, R.skillsOf(run().pieces[me.key]).find((s) => s.id === a.id).up);
   const ops = skill ? skill.ops.filter((o) => o.dmg) : [{}];
   if (!ops.length) return { [key]: a.name };
@@ -480,11 +520,15 @@ function previewFor(key) {
   const out = {};
   for (const e of hit) {
     const op = ops[0];
-    let n = (a.value - a.sharp) * (op.times || 1) + (op.missing ? Math.ceil((e.max - e.hp) * op.missing) : 0) + (op.ownGuard ? me.guard : 0) + a.sharp;
-    if (me.st.dull) n *= D.DULL;
-    if (e.st.cracked) n *= D.CRACK;
-    if (D.ENEMIES[e.type]?.trait === "shy" && !run().fight.foes.find((x) => x.key === e.key)?.flags.shy) n *= 0.5;
-    out[e.key] = `−${Math.max(0, Math.ceil(n - 1e-9) - e.guard)}${op.hits ? ` ×${op.hits}` : ""}`;
+    const after = (v) => {
+      let n = (v - a.sharp) * (op.times || 1) + (op.missing ? Math.ceil((e.max - e.hp) * op.missing) : 0) + (op.ownGuard ? me.guard : 0) + a.sharp;
+      if (me.st.dull) n *= D.DULL;
+      if (e.st.cracked) n *= D.CRACK;
+      if (D.ENEMIES[e.type]?.trait === "shy" && !run().fight.foes.find((x) => x.key === e.key)?.flags.shy) n *= 0.5;
+      return Math.max(0, Math.ceil(n - 1e-9) - e.guard);
+    };
+    const least = after(a.min), most = after(a.max);
+    out[e.key] = `−${least === most ? least : `${least}…${most}`}${op.hits ? ` ×${op.hits}` : ""}`;
   }
   return out;
 }
@@ -683,10 +727,10 @@ async function die(u) {
   A.play("break1", { gain: mine || big ? 0.4 : 0.22, rate: mine ? 1 : 0.7, pos: u.g.position.toArray() });
   shake(mine || big ? 1.1 : 0.4, 0.5);
   if (!mine) {
-    // theirs go to dust: nothing splits, nothing bleeds
+    // theirs break: a statue is only as thick as its shell
     u.fig.userData.glow(0x000000);
-    A.play("noise_01", { gain: 0.18, rate: 0.5, dur: big ? 2.4 : 0.8, pos: u.g.position.toArray() });
-    await Dust.crumble(u.fig, F.group, { stone: stuff(u) === "stone", floor: Y, big, speed: F.fast ? 0.5 : 1 });
+    if (big) shake(1.6, 0.9);
+    await shatter(u.fig, F.group, { stone: stuff(u) === "stone", floor: Y, big, speed: F.fast ? 0.5 : 1 });
     u.g.visible = false;
     return;
   }
@@ -772,9 +816,8 @@ async function play(events) {
         break;
       }
       case "act": await home(); if (u) { u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); } break;
-      case "skip": if (u) { U.floater(over(u), e.why === "watched" ? [U.ico("eye"), "Still"] : [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
-      case "throw": turnDie(); break;
-      case "buttons": if (e.n) U.floater(new THREE.Vector3(0.45, Y + 0.08, 0.1), [U.ico("button"), (e.n > 0 ? "+" : "−") + Math.abs(e.n)], "heal"); break;
+      case "skip": if (u) { U.floater(over(u), e.why === "watched" ? [U.ico("eye"), "Still"] : e.why === "behind" ? [U.ico("shift"), "Too far"] : [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
+      case "buttons": if (e.n) await Keep.buttons({ look: true }); break;
       case "freed": if (u) { setCaptive(u, false); await layout(0.6); refresh(); } break;
       case "flee": if (u && !u.dead) { await home(); await flee(u); } break;
       case "wake": if (u) { U.floater(over(u), "It wakes", "curse"); rock(u, 0.5); await beat(0.35); } break;
@@ -817,19 +860,6 @@ async function flee(u) {
   await move(0.6, (k) => { u.g.position.z = z - 0.22 * k; u.g.position.y = y - 0.06 * k * k; u.fig.userData.tint.setScalar(0.8 * (1 - k)); });
   u.g.removeFromParent();
 }
-/** A plain fight pays in Buttons: they roll across the table to you. */
-async function rollButtons() {
-  if (G.auto) return;
-  const list = Array.from({ length: 7 }, (_, i) => {
-    const b = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 16), W.plain([0x8a6a3a, 0x5a2a1a, 0xb0a080][i % 3], { roughness: 0.35 }), (i - 3) * 0.035, Y + 0.012, -0.18, false);
-    b.rotation.z = Math.PI / 2;
-    F.group.add(b);
-    return b;
-  });
-  A.play("keys", { gain: 0.25, dur: 0.5 });
-  await move(0.8, (k) => list.forEach((b, i) => { b.position.z = -0.18 + (0.55 + 0.02 * i) * k; b.position.x = (i - 3) * (0.035 + 0.02 * k); b.rotation.x = k * (9 + i); }), (k) => k);
-}
-
 // ---------- the flow ----------
 /** Orders are given and taken back until the bell is rung. Resolves with the bell. */
 function planning() {
@@ -837,7 +867,7 @@ function planning() {
   F.fast = false;
   return new Promise((resolve) => { F.ready = (o) => { if (gen === G.gen) resolve(o); }; });
 }
-/** The bell has been rung: your pieces act in the order you chose, all with the turn's die, then theirs. */
+/** The bell has been rung: you throw, your pieces act in the order you chose, all with that die, then theirs. */
 async function ring() {
   const r = run(), f = F, gen = G.gen, commit = T.T.ctx.commit, gone = () => gen !== G.gen || F !== f || !r.fight;
   U.unpin("die");
@@ -845,12 +875,15 @@ async function ring() {
     A.play("bell1", { gain: 0.5, pos: [0.53, 0.85, 0.09] });
     const bell = T.T.bell;
     tween(1.1, (k) => { bell.rotation.z = Math.sin(k * Math.PI * 7) * (1 - k) ** 2 * 0.3; bell.position.y = f.bellY ??= bell.position.y; });
-    R.ringBell(r);
+    const first = R.ringBell(r);
     commit();
     clearThreads();
     refresh();
-    await beat(0.55);
+    await beat(0.45);
+    if (gone()) return;
+    if (first.length) { await play(first); if (gone()) return; }
   }
+  await cast();
   for (;;) {
     if (gone()) return;
     if (!r.fight.over && (r.roll?.kind === "fight" || R.nextOrder(r))) {
@@ -881,6 +914,9 @@ async function ring() {
   commit();
   await play(events);
   if (gone()) return;
+  U.unpin("die");
+  f.told = false;
+  for (const k in T.T.extra || {}) T.T.extra[k].visible = false;
   sync();
   F.fast = false;
   await layout(0.3);
@@ -895,6 +931,7 @@ export async function fight({ policy, hud }) {
     F = { run: r, fight: r.fight, gen: G.gen, units: new Map(), group: new THREE.Group(), markers: [], threads: [], fast: false, hud };
     T.T.field.add(F.group);
     rowPlanes();
+    rowSigns();
     sync();
     layout(0);
     if (!G.auto) {
@@ -903,12 +940,15 @@ export async function fight({ policy, hud }) {
       A.clack([0, Y, 0], 0.6);
     }
     if (r.fight.title && r.fight.turn === 1 && !r.fight.shown) U.line(r.fight.title, { cls: "verse", hold: 3 });
-    turnDie();
+    r.fight.shown = 1;
+    Mood.start(r.fight.foes.map((e) => e.type), () => { const l = F?.run === r && r.fight?.foes.filter((e) => Mood.MOODS[e.type] && D.ENEMIES[e.type]); return l?.length ? 1 - Math.max(...l.map((e) => e.hp / e.max)) : 1; });
+    T.dieHome("fight");
   }
   T.handle(handlers);
   refresh();
   const unframe = W.onFrame(frame);
   if (R.hint(T.meta(), "fight")) U.hint(D.HINTS.fight);
+  else if (r.fight.turn === 1 && r.fight.foes.some((e) => e.row === "back") && R.hint(T.meta(), "rows")) U.hint(D.HINTS.rows);
   const f = F;
   while (F === f && r.fight && !r.fight.over) {
     // the autoplayer can guard for ever: give such a fight up
@@ -924,10 +964,12 @@ export async function fight({ policy, hud }) {
     hud();
   }
   unframe();
+  Mood.end();
   U.thread(null);
   F.ruleEl?.remove();
   W.lights.level = 1;
   U.unpin("arc");
+  for (const k of ["you:front", "you:back", "foe:front", "foe:back"]) U.unpin("row:" + k);
   U.unpin("die");
   U.unpinAll("i:");
   U.tip(null);
@@ -936,14 +978,15 @@ export async function fight({ policy, hud }) {
   T.T.bell.userData.brass.emissive.setRGB(0, 0, 0);
   if (!r.fight) return [];
   const won = r.fight.over === "won";
-  if (won) { await beat(0.4); if (r.fight.kind === "fight") await rollButtons(); else await beat(0.3); }
+  if (won) await beat(0.6);
   else await wait(1.2);
   U.unpinAll("b:");
   Blood.release(F.group);
+  F.candle?.userData.fire.userData.stop();
   F = null;
   return R.finishFight(r);
 }
-export function forget() { F = null; }
+export function forget() { F = null; Mood.end(0); }
 
 /** The thread, the preview's markers and the bell's glint. */
 function frame() {

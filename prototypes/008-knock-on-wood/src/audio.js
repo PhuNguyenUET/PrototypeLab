@@ -3,7 +3,6 @@ import { asset, camera, G, onFrame, THREE } from "./world.js";
 
 let ctx = null, master = null;
 const buffers = new Map();
-const beds = new Map();
 let volume = 0.8;
 
 const EXT = { dice1: "flac", dice2: "flac", dice3: "flac", dice4: "flac", breath: "flac", ghostly: "flac", hinge: "wav", tick1: "wav", tick2: "wav", tick3: "wav", tick4: "wav", heart: "flac", crow: "wav", chalk: "mp3", wind: "mp3" };
@@ -18,6 +17,14 @@ export function start() {
   master.gain.value = volume;
   master.connect(ctx.destination);
   for (const n of ["dice1", "dice2", "dice3", "dice4", "knock1", "knock2", "woodhit1", "woodhit2", "woodhit3", "woodhit4", "wooden_01", "wooden_02", "creak", "tick1", "tick2", "bell1", "switch"]) load(n);
+  // the browser may put the sound to sleep (another tab, headphones pulled out): it is woken with the next click or on coming back
+  for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => { if (ctx.state !== "running") ctx.resume(); }, true);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && ctx.state !== "running") ctx.resume(); });
+  // what was asked for before there was any sound
+  const t = tune;
+  tune = null;
+  pour();
+  music(t);
 }
 
 export function setVolume(v) {
@@ -138,36 +145,82 @@ export function fire(on) {
   hearth = { s, g };
 }
 
-/** A looping bed, streamed. gain 0 fades it out and pauses it. */
-export function bed(name, gain, pos) {
+// ---------- what goes on underneath ----------
+// Whole files are fetched before they are played: a page server that can't answer half a request (many can't) would otherwise
+// leave a long stream silent when it has to start over.
+const held = new Map();
+const blob = (name) => { if (!held.has(name)) held.set(name, fetch(url(name)).then((r) => r.blob()).then((b) => URL.createObjectURL(b)).catch(() => { held.delete(name); return null; })); return held.get(name); };
+const glide = (g, to, secs) => { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + secs); };
+
+/** The rain. It never ends while the game runs, only gets nearer, farther or duller. The file has a tenth of a second to spare at each end. */
+const rain = { want: 0, low: 20000, node: null };
+function pour() {
   if (!ctx) return;
-  let b = beds.get(name);
-  if (!b) {
-    if (!gain) return;
-    const el = new Audio();
-    el.loop = true;
-    el.crossOrigin = "anonymous";
-    el.src = url(name);
-    const g = ctx.createGain();
-    g.gain.value = 0;
-    const src = ctx.createMediaElementSource(el);
-    if (pos) { const p = panner(pos); src.connect(g).connect(p).connect(master); }
-    else src.connect(g).connect(master);
-    b = { el, g };
-    beds.set(name, b);
-  }
-  clearTimeout(b.stop);
-  const t = ctx.currentTime;
-  b.g.gain.cancelScheduledValues(t);
-  b.g.gain.setValueAtTime(b.g.gain.value, t);
-  b.g.gain.linearRampToValueAtTime(gain, t + 2);
-  if (gain) b.el.play().catch(() => {});
-  else b.stop = setTimeout(() => b.el.pause(), 2200);
+  if (rain.node) { glide(rain.g, rain.want, 1.6); rain.f.frequency.setTargetAtTime(rain.low, ctx.currentTime, 0.5); return; }
+  if (rain.wait || !rain.want) return;
+  rain.wait = load("rain").then((b) => {
+    rain.wait = null;
+    if (!b) { buffers.delete("rain"); return; }
+    const s = ctx.createBufferSource();
+    rain.g = ctx.createGain(); rain.g.gain.value = 0;
+    rain.f = ctx.createBiquadFilter(); rain.f.type = "lowpass"; rain.f.frequency.value = rain.low; rain.f.Q.value = 0.3;
+    s.buffer = b; s.loop = true; s.loopStart = 0.1; s.loopEnd = b.duration - 0.1;
+    s.connect(rain.f).connect(rain.g).connect(master);
+    s.start(0, 0.1);
+    rain.node = s;
+    pour();
+  });
 }
 
-export function scene(beds_) {
-  for (const n of ["rain", "musicbox", "drone1", "drone2", "drone3"]) bed(n, beds_[n] || 0);
+/**
+ * Music: one piece at a time, whole, with a breath of silence before it starts again. Pieces: assets/CREDITS.md.
+ * Which piece belongs to what: PIECES. gain: how far forward it stands.
+ */
+const PIECES = {
+  title: ["m_title", 0.68], opening: ["m_opening", 0.41],
+  board0: ["m_wood", 0.34], board1: ["m_parish", 0.41], board2: ["m_deep", 0.41], board3: ["m_house", 0.37],
+  fight0: ["m_fight1", 0.46], fight1: ["m_fight2", 0.46], fight2: ["m_fight3", 0.46], fight3: ["m_fight4", 0.46],
+  elite: ["m_elite", 0.54], boss0: ["m_gamekeeper", 0.61], boss1: ["m_saint", 0.61], boss2: ["m_choir", 0.68], boss3: ["m_carver", 0.61],
+  camp: ["m_camp", 0.44], pedlar: ["m_pedlar", 0.34], event: ["m_event", 0.8], blade: ["m_blade", 1.5],
+  walk: ["m_walk", 0.34], loss: ["m_loss", 0.44], end: ["m_end", 0.51],
+};
+let song = null, tune = null, musicVolume = 0.8;
+export function setMusic(v) { musicVolume = v; if (ctx && song) glide(song.g, PIECES[tune][1] * v, 0.2); }
+/** Changes the piece; the old one goes under while the new one comes up. null: nothing is played. */
+export function music(name, { out = 1.8, up = 2.4 } = {}) {
+  if (name === tune) return;
+  tune = name;
+  if (!ctx) return;
+  const old = song;
+  song = null;
+  if (old) { old.off = true; clearTimeout(old.again); glide(old.g, 0, out); setTimeout(() => { old.el.pause(); old.src.disconnect(); old.g.disconnect(); }, out * 1000 + 100); }
+  if (!name || G.auto) return;
+  const [file, gain] = PIECES[name];
+  blob(file).then((u) => {
+    if (!u || tune !== name || song) return;
+    const el = new Audio(u), g = ctx.createGain(), src = ctx.createMediaElementSource(el), me = { el, g, src };
+    g.gain.value = 0;
+    src.connect(g).connect(master);
+    // a piece that comes back goes on where it was left
+    el.currentTime = left.get(file) || 0;
+    el.addEventListener("timeupdate", () => left.set(file, el.currentTime > el.duration - 12 ? 0 : el.currentTime));
+    el.addEventListener("ended", () => { left.set(file, 0); if (!me.off) me.again = setTimeout(() => { if (!me.off) el.play().catch(() => {}); }, 3500); });
+    song = me;
+    el.play().catch(() => {});
+    glide(g, gain * musicVolume, up);
+  });
 }
+const left = new Map();
+
+/** What is heard here: {rain 0..1 (default: a little), dull (it is heard through walls), music (a name of PIECES, or null; left out: as it was)}. */
+export function scene({ rain: r = 0.12, dull = false, music: m } = {}, opts) {
+  rain.want = r;
+  rain.low = dull ? 700 : 9000;
+  pour();
+  if (m !== undefined) music(m, opts);
+}
+/** For checks: what is really sounding. */
+export const now = () => ({ rain: rain.node ? rain.g.gain.value : 0, tune, playing: !!song && !song.el.paused, at: song?.el.currentTime, gain: song?.g.gain.value });
 
 // The clock ticks on its own.
 export const clock = { on: false, slow: false, pos: [-2, 1.4, -2.5] };

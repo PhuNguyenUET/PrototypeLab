@@ -87,7 +87,7 @@ export function sharpen(run, pid, id, events) {
 
 export function newPiece(run, id) {
   const hp = D.ROLES[id].hp + 2 * up(run, "hp") + run.perks.hp + (has(run, "frame") ? 4 : 0) + (relic(run, "name") ? D.RELIC_N.name : 0);
-  return { id, hp, max: hp, head: "own", ownHead: true, learnt: [], ownUp: false, atk: 0, guard: 0, roll: 0, nailed: false,
+  return { id, hp, max: hp, head: "own", ownHead: true, learnt: [], ownUp: false, atk: 0, guard: 0, roll: 0, turned: false,
     status: "party", row: D.ROLES[id].far ? "back" : "front" };
 }
 export const rolePool = (run) => run.found.filter((id) => !run.pieces[id]);
@@ -145,6 +145,22 @@ export function addKnocks(run, n, events) {
   run.knocks = Math.max(0, run.knocks + n);
   events?.push({ t: "knocks", n, total: run.knocks });
 }
+/** Relics on the table, and how many it holds. */
+export const carried = (run) => run.keepsakes.length + run.relics.length;
+export const relicRoom = (run) => D.RELIC_MAX + up(run, "slots");
+/** Those that can be left behind. What was cut from you can't. */
+export const leavable = (run) => [...run.keepsakes, ...run.relics.filter((id) => !D.RELICS[id].self)];
+/** One relic stays behind, and what it did is undone. */
+export function dropRelic(run, id, events) {
+  if (!leavable(run).includes(id)) return false;
+  run.keepsakes = run.keepsakes.filter((x) => x !== id);
+  run.relics = run.relics.filter((x) => x !== id);
+  if (id === "frame") for (const p of Object.values(run.pieces)) { p.max = Math.max(1, p.max - 4); p.hp = Math.min(p.hp, p.max); }
+  if (id === "straw") addKnocks(run, -2);
+  if (id === "key" && run.house) run.house.uses = Math.max(0, run.house.uses - 1);
+  events?.push({ t: "dropped", id });
+  return true;
+}
 export const boardKnocks = (run) => (relic(run, "finger") ? 0 : D.KNOCKS + up(run, "knock") + run.perks.knocks + (has(run, "straw") ? 2 : 0));
 
 export function takeKeepsake(run, id, events) {
@@ -173,26 +189,13 @@ export function looseHead(run, events) {
   return id;
 }
 
-// ---------- heirlooms ----------
+// ---------- heirlooms, and what is counted for the house ----------
 export const heir = (run, id) => run.heirlooms[id] || 0;
-export const freshTally = () => ({ elites: 0, runs: 0, boss1: 0, boss2: 0, boss3: 0, wins: 0 });
+export const freshTally = () => ({ elites: 0, runs: 0, boss1: 0, boss2: 0, boss3: 0, wins: 0, given: 0, trio: 0 });
 /** [{id, level}] owned, for meta or a run. */
 export const heirlooms = (of) => Object.keys(D.HEIRLOOMS).filter((id) => of.heirlooms?.[id]).map((id) => ({ id, level: of.heirlooms[id] }));
-/** Gives whatever the counters have earned. owned is changed; returns [{id, level}] of what is new. */
-export function earn(tally, owned) {
-  const got = [];
-  for (const m of D.MILESTONES) if ((owned[m.id] || 0) < m.level && Object.entries(m.any).some(([k, n]) => tally[k] >= n)) {
-    owned[m.id] = m.level;
-    got.push({ id: m.id, level: m.level });
-  }
-  return got;
-}
-/** Adds to a counter of this run. tally null: a run that earns nothing (the balance runs). */
-export function mark(run, counter, events) {
-  if (!run.tally) return;
-  run.tally[counter]++;
-  for (const g of earn(run.tally, run.heirlooms)) events?.push({ t: "heirloom", ...g });
-}
+/** Counts something for the house (D.PLACES). tally null: a run that counts for nothing. */
+export function mark(run, counter) { if (run.tally) run.tally[counter] = (run.tally[counter] || 0) + 1; }
 
 // ---------- what changes the room ----------
 export const freshOmens = () => ({ blood: 0, red: false, soil: false, doll: false, tv: false });
@@ -213,6 +216,7 @@ export function losePiece(run, pid, how, events) {
   run.party = run.party.filter((x) => x !== pid);
   run.shelf = run.shelf.filter((x) => x !== pid);
   deed(run, pid, how);
+  if (how === "fed" || how === "sold") mark(run, "given");
   const k = how === "died" ? "lost" : how === "fed" ? "fed" : "sold";
   addSanity(run, D.SANITY[isStarter(pid) ? k + "Starter" : k]);
   if (how === "died") {

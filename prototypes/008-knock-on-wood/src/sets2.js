@@ -1,4 +1,4 @@
-// More sets for the table: the mouth, the grave, the tree, the laid table, the scales, the television, the coat, the chair.
+// More sets for the table: the mouth, the grave, the tree, the laid table, the television, the coat, the chair.
 import * as W from "./world.js";
 import * as M from "./minis.js";
 import * as A from "./audio.js";
@@ -8,12 +8,21 @@ import * as St from "./stage.js";
 import * as D from "./data.js";
 import * as Kit from "./sets.js";
 import * as People from "./people.js";
+import { sitting } from "./girl.js";
+import * as Relics from "./relics.js";
+import * as Goods from "./goods.js";
+import * as Telly from "./telly.js";
+import * as U from "./ui.js";
+import { buttonShape, BUTTONS } from "./things.js";
+import { gloss, sweep } from "./make.js";
 
 const { THREE, G, mesh, plain, tween, wait } = W;
-const { V, rnd, light, dark, stutter, shake, burst, blood, drip, candle, man, carry, goHome, tremble } = St;
+const { V, rnd, keepUp, light, dark, stutter, shake, burst, blood, drip, candle, man, carry, goHome, tremble } = St;
 const run = () => T.run(), S = () => St.S;
 const add = (...a) => Kit.add(...a), fig = (...a) => Kit.fig(...a), put = (...a) => Kit.place(...a);
 const flat = (geo, mat) => { const m = mesh(geo, mat); m.rotation.x = -Math.PI / 2; return m; };
+/** A long tooth, h high, curved a little inwards, ridged where it was cut. */
+const fang = (r, h, n) => sweep([[0, -h / 2, 0], [0.0006, -h * 0.2, 0.0005], [0.0004 + 0.0014 * Math.sin(n * 3), h * 0.18, 0.002], [0.0012 * Math.sin(n * 5), h / 2, 0.0066]], (t, a) => r * (1 - t ** 1.5) ** 0.8 * (1 + 0.05 * Math.sin(a * 5 + n) + 0.025 * Math.sin(a * 13 + t * 6)) + 0.0003, { seg: 44, sides: 32 });
 
 export const MORE = {
   // ------------------------------------------------ the mouth in the table
@@ -39,7 +48,7 @@ export const MORE = {
       const tooth = plain(0xcdb98c, { roughness: 0.32 }), teeth = [];
       for (const side of [-1, 1]) for (let i = 0; i < 13; i++) {
         if ((side < 0 && i === 8) || (side > 0 && i === 3)) continue;
-        const h = 0.046 + 0.014 * Math.sin(i * 2.7 + side) - 0.0032 * Math.abs(i - 6), t = mesh(new THREE.ConeGeometry(0.0105 + 0.002 * Math.sin(i * 5), h, 9), tooth);
+        const h = 0.046 + 0.014 * Math.sin(i * 2.7 + side) - 0.0032 * Math.abs(i - 6), t = mesh(fang(0.0105 + 0.002 * Math.sin(i * 5), h, i), tooth);
         t.geometry.translate(0, h / 2, 0);
         g.add(t);
         teeth.push({ t, side, a: Math.PI * (0.06 + 0.0735 * i) });
@@ -196,6 +205,7 @@ export const MORE = {
     },
   },
 
+
   // ------------------------------------------------ the dead tree
   tree: {
     cam: { pos: [0, 1.34, 1.2], look: [0, 0.98, -0.02], fov: 39 }, lamp: 0.16, glow: 1.4, color: 0xffb070, at: [-0.3, 0.42, 0.26], flick: 0.7,
@@ -206,33 +216,34 @@ export const MORE = {
       s.lantern = candle("mid", 0.07, -0.3, 0.12); s.g.add(s.lantern);
       add(M.figure("owl", { h: 0.1, finish: "ebony", base: null }), 0.36, -0.12, -0.6);
       for (const [x, z, r] of [[0.2, 0.09, 1], [-0.17, 0.06, 2.4], [-0.36, -0.05, 0.2]]) { const b = Kit.linen().clone(); b.color.set(0x5a4c3a); const c = mesh(new THREE.TorusGeometry(0.012, 0.0014, 5, 18), b, x, 0.003, z, false); c.rotation.x = Math.PI / 2; c.rotation.z = r; s.g.add(c); } // old cut threads
+      // each thread is tied to the nearest branch
+      const pts = []; s.tree.updateWorldMatrix(true, true);
+      s.tree.traverse((o) => { const p = o.isMesh && o.geometry.attributes.position; if (p) for (let i = 0; i < p.count; i += 2) { const v = s.g.worldToLocal(V(0, 0, 0).fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); if (v.y > 0.4 && v.z > -0.16) pts.push(v); } });
+      s.hang = this.HANG.map(([x, y, z]) => { const far = (v) => (v.x - x) ** 2 + (v.z - z) ** 2 * 0.5 + (v.y - y) ** 2 * 0.3, v = pts.reduce((a, b) => (far(b) < far(a) ? b : a), pts[0]); return [v.x, v.y, v.z]; });
       s.b = d.bundles.map((b, i) => this.bundle(b, i));
     },
     HANG: [[-0.19, 0.46, -0.02], [0.03, 0.52, 0.05], [0.21, 0.44, 0.0]],
     bundle(b, i) {
-      const s = S(), [x, y, z] = this.HANG[i], g = new THREE.Group(), len = [0.17, 0.24, 0.15][i], w = new THREE.Group();
+      const s = S(), [x, y, z] = S().hang[i], g = new THREE.Group(), len = [0.17, 0.222, 0.15][i], w = new THREE.Group();
       g.position.set(x, y, z);
       const cord = plain(0x6a0f0a, { roughness: 0.9 }), wrap = new THREE.MeshStandardMaterial({ color: 0xa8967a, roughness: 0.98, map: W.canvasTex(128, 128, (c) => { c.fillStyle = "#fff"; c.fillRect(0, 0, 128, 128); for (let j = 0; j < 128; j += 3) { c.fillStyle = `rgba(50,35,20,${0.08 + Math.random() * 0.12})`; c.fillRect(0, j, 128, 1); c.fillRect(j, 0, 1, 128); } const q = c.createRadialGradient(70, 88, 4, 70, 88, 40); q.addColorStop(0, "rgba(82,14,8,.6)"); q.addColorStop(1, "rgba(82,14,8,0)"); if (i !== 1) { c.fillStyle = q; c.fillRect(0, 0, 128, 128); } }) });
-      g.add(mesh(new THREE.CylinderGeometry(0.0011, 0.0011, len, 5), cord, 0, -len / 2, 0, false));
+      const line = mesh(new THREE.CylinderGeometry(0.0011, 0.0011, len, 8), cord, 0, -len / 2, 0, false); g.add(line);
       w.position.y = -len;
       const lump = (r, sx, sy, sz, y2 = 0) => { const q = new THREE.SphereGeometry(r, 26, 18), p = q.attributes.position, v = V(0, 0, 0); for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j); const n = 1 + 0.09 * Math.sin(v.x * 140 + v.y * 60 + i) * Math.sin(v.z * 120) + 0.05 * Math.sin(v.y * 330); p.setXYZ(j, v.x * n * sx, v.y * n * sy, v.z * n * sz); } q.computeVertexNormals(); const m = mesh(q, wrap, 0, y2, 0); w.add(m); return m; };
       const band = (y2, r) => { const t = mesh(new THREE.TorusGeometry(r, 0.0016, 6, 28), cord, 0, y2, 0, false); t.rotation.x = Math.PI / 2 + 0.1; w.add(t); };
-      if (b.shape === "round") { lump(0.042, 1, 0.95, 1, -0.045); band(-0.045, 0.0435); }
-      else if (b.shape === "small") { lump(0.026, 1.1, 0.85, 1, -0.028); band(-0.028, 0.029); }
-      else if (b.shape === "long") { lump(0.034, 0.62, 1.9, 0.62, -0.068); band(-0.045, 0.02); band(-0.092, 0.02); }
+      if (!b) { lump(0.042, 1, 0.95, 1, -0.045); band(-0.045, 0.0435); }
       else { lump(0.022, 1, 1.1, 1, -0.024); lump(0.038, 0.85, 1.45, 0.7, -0.088); band(-0.047, 0.016); band(-0.09, 0.031); } // a head, shoulders, and arms that are held in
       g.add(w);
       s.g.add(g);
-      if (b.cut) w.visible = false;
       const q = 0.7 + i * 0.23;
-      const o = { g, w, len, i, glow: (hex, k) => wrap.emissive.set(hex).multiplyScalar(k * 0.16), swing: 0.05 };
+      const o = { g, w, len, i, line, glow: (hex, k) => wrap.emissive.set(hex).multiplyScalar(k * 0.16), swing: 0.05 };
       s.offs.push(W.onFrame(() => { g.rotation.z = Math.sin(G.time * q + i * 2) * o.swing; g.rotation.x = Math.cos(G.time * q * 0.8 + i) * o.swing * 0.7; w.rotation.y = Math.sin(G.time * 0.3 + i) * 1.1; }));
       return o;
     },
-    place(a) { const i = a.i, [x, y, z] = this.HANG[i]; return { at: [x, y - [0.17, 0.24, 0.15][i] + 0.02, z + 0.01], y: y - [0.17, 0.24, 0.15][i] - 0.12, h: 0.14, r: 0.055, glow: S().b[i].glow }; },
+    place(a) { const i = a.i, [x, y, z] = S().hang[i]; return { at: [x, y - [0.17, 0.222, 0.15][i] + 0.02, z + 0.01], y: y - [0.17, 0.222, 0.15][i] - 0.12, h: 0.14, r: 0.055, glow: S().b[i].glow }; },
     async cut(act, ev) {
-      const s = S(), b = s.b[act.i], got = ev.find((e) => e.t === "bundle").got, first = ev.filter((e) => e.t === "hit").length < 2;
-      const [x, , z] = this.HANG[act.i], sh = M.prop("instruments", { h: 0.13, only: "shears", finish: "iron" });
+      const s = S(), b = s.b[act.i], got = ev.find((e) => e.t === "bundle"), who = got.id;
+      const [x, , z] = S().hang[act.i], sh = M.prop("instruments", { h: 0.13, only: "shears", finish: "iron" });
       const top = s.g.worldToLocal(b.w.getWorldPosition(V(0, 0, 0)));
       s.g.add(sh); sh.rotation.set(-0.3, 0, 0.9);
       await tween(0.7, (k) => { sh.position.set(x + 0.2 * (1 - k) + 0.05, top.y + 0.02, z + 0.12 * (1 - k)); });
@@ -242,17 +253,17 @@ export const MORE = {
       const h0 = b.w.position.y, bottom = new THREE.Box3().setFromObject(b.w), low = bottom.max.y - bottom.min.y;
       tween(0.8, (k) => { sh.position.y += 0.01 * k; sh.position.x += 0.02 * k; }).then(() => sh.removeFromParent());
       await tween(0.36, (k) => { b.w.position.y = h0 - (h0 - low - 0.01) * k * k; b.w.rotation.z = 0.4 * k; }, (k) => k);
-      A.play(got === "bite" ? "wet1" : "woodhit6", { gain: 0.5, rate: 0.6 }); shake(0.9, 0.3);
-      if (!first) { A.play("creak", { gain: 0.5, rate: 0.5 }); shake(1.8, 0.8); for (const q of s.men.values()) { tremble(q.g, 1.3, 0.8); burst(q.g.position.clone().setY(0.08), { n: 5, color: 0x4a0d0b, spread: 0.05 }); } }
+      A.play("woodhit6", { gain: 0.5, rate: 0.6 }); shake(0.9, 0.3);
+      // the tree takes the others back up
+      for (const o of s.b) if (o !== b) { tween(2.8, (k) => { const n = 1 - 0.8 * k; o.line.scale.y = n; o.line.position.y = -o.len * n / 2; o.w.position.y = -o.len * n; o.swing = 0.05 + 0.06 * Math.sin(k * Math.PI); }); A.play("creak", { gain: 0.18, rate: 0.7 }); }
       await wait(0.5);
-      const it = got === "piece" ? null : got === "bite" ? M.figure("mouths", { h: 0.07, finish: "paint", base: null }) : Kit.gift(got === "carve" ? "carve" : got);
+      const it = who ? M.figure(who, { h: 0.115 }) : Kit.gift("buttons");
       const at = b.w.position.clone();
       await tween(0.5, (k) => { b.w.scale.set(1 + 0.3 * k, 1 - 0.85 * k, 1 + 0.3 * k); b.w.position.y = at.y * (1 - 0.8 * k); });
       if (it) { add(it, at.x, at.z + 0.02, 0.3, 0.012); await tween(0.5, (k) => { it.scale.setScalar(0.2 + 0.8 * k); it.position.y = 0.012 + 0.03 * Math.sin(k * Math.PI); }); }
-      if (got === "bite") { A.play("squeak1", { gain: 0.4, rate: 0.6 }); await stutter(3); const v = ev.find((e) => e.t === "hit"); const m = v && man(ev.filter((e) => e.t === "hit").pop().who); if (m) { await carry(it, m.g.position.clone().add(V(0, 0.03, -0.035)), { dur: 0.35, high: 0.05, quiet: true }); A.play("wet2", { gain: 0.6 }); shake(1.5, 0.4); tremble(m.g, 2, 0.7); blood(m.g.position.x, m.g.position.z + 0.03, 0.022); await wait(0.4); } }
       await wait(0.7);
       if (it) { await tween(0.35, (k) => it.scale.setScalar(1 - k)); it.removeFromParent(); }
-      if (got === "bite") b.w.removeFromParent();
+      b.w.removeFromParent();
     },
   },
 
@@ -263,7 +274,7 @@ export const MORE = {
       const s = S(), top = new THREE.Group();
       top.add(Kit.cloth(0.52, 0.3, 0x857a66, 2));
       // the hem hangs down on this side
-      const hem = Kit.cloth(0.52, 0.07, 0x776c58); hem.rotation.x = Math.PI / 2; hem.position.set(0, -0.033, 0.15); top.add(hem);
+      const hem = Kit.cloth(0.52, 0.048, 0x776c58); hem.rotation.x = Math.PI / 2; hem.position.set(0, -0.0285, 0.15); top.add(hem);
       top.add(mesh(new THREE.BoxGeometry(0.5, 0.05, 0.28), plain(0x20140b), 0, -0.026, 0));
       add(top, 0, -0.04, 0, 0.055);
       const dolls = [["doll", 0.16, -0.33, -0.05, 1.45], ["olddoll", 0.15, -0.15, -0.245, 0.35], ["daughter", 0.185, 0.02, -0.255, 0], ["nutcracker", 0.175, 0.19, -0.24, -0.35], ["dollhead", 0.09, 0.33, -0.05, -1.45]];
@@ -274,12 +285,10 @@ export const MORE = {
       s.lid.userData.glow = (hex, k) => s.lid.material.emissive.set(hex).multiplyScalar(k * 0.14);
       for (const x of [-0.09, 0.09]) { const c = candle(x < 0 ? "tall" : "mid", 0.085, x, -0.07); c.position.y = 0.0595; s.g.add(c); }
       s.stool = add(M.figure("stump", { h: 0.035, finish: "oak", base: null }), 0, 0.15);
-      A.bed("musicbox", 0.06);
     },
-    end() { A.bed("musicbox", 0); },
     place: { sit: { at: [0, 0.055, 0.15], r: 0.05, h: 0.05, below: true }, all: { at: [-0.2, 0.09, -0.02], r: 0.07, h: 0.04 }, lid: { at: [0, 0.145, -0.045], r: 0.06, h: 0.09, get glow() { return S().lid.userData.glow; } } },
     async look(x, z) { const l = S().dolls.map((d) => [d.f, d.f.rotation.y, Math.atan2(x - d.f.position.x, z - d.f.position.z)]); A.play("creak", { gain: 0.14, rate: 1.4 }); await tween(1.1, (k) => { for (const [f, a, b] of l) f.rotation.y = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k; }); },
-    async eat(n) { for (let i = 0; i < n; i++) { const d = S().dolls[i % 5].f, x = d.rotation.x; A.play(i % 3 ? "dishes" : "wet" + (1 + (i % 2)), { gain: 0.24, rate: 0.9 + 0.1 * (i % 3), dur: 0.5 }); tween(0.4, (k) => { d.rotation.x = x + 0.2 * Math.sin(k * Math.PI); }); await wait(0.26); } },
+    async eat(n) { for (let i = 0; i < n; i++) { const d = S().dolls[i % 5].f, x = d.rotation.x, y = (d.userData.stands ??= d.position.y); A.play(i % 3 ? "dishes" : "wet" + (1 + (i % 2)), { gain: 0.24, rate: 0.9 + 0.1 * (i % 3), dur: 0.5 }); tween(0.4, (k) => { d.rotation.x = x + 0.2 * Math.sin(k * Math.PI); d.position.y = y; keepUp(d, y); }); await wait(0.26); } },
     async sit({ pid }) {
       const s = S();
       await put(pid, 0, 0.15, { y: 0.036, turn: Math.PI });
@@ -312,106 +321,44 @@ export const MORE = {
       await tween(0.35, (k) => { s.lid.position.y = 0.068 + 0.012 * k; s.lid.rotation.z = 0.05 * k; });
       A.play("dishes", { gain: 0.3, rate: 0.7, dur: 0.5 });
       await wait(0.9);
-      const it = add(bad ? M.figure("mouths", { h: 0.06, finish: "paint", base: null }) : Kit.gift("keepsake"), 0, -0.045, 0, 0.069);
+      const it = add(bad ? M.figure("mouths", { h: 0.06, finish: "paint", base: null }) : Kit.gift("oil") || Kit.gift("keepsake"), 0, -0.045, 0, 0.069);
       await tween(bad ? 0.18 : 0.7, (k) => { s.lid.position.y = 0.08 + 0.1 * k; s.lid.position.x = 0.1 * k; s.lid.rotation.z = -0.5 * k; });
       if (bad) {
         const m = man(ev.find((e) => e.t === "hit").who);
         A.play("squeak1", { gain: 0.5, rate: 0.6 }); shake(1.4, 0.4); stutter(3);
         if (m) { await carry(it, m.g.position.clone().add(V(0, 0.03, -0.035)), { dur: 0.35, high: 0.06, quiet: true }); A.play("wet2", { gain: 0.6 }); tremble(m.g, 2, 0.7); blood(m.g.position.x, m.g.position.z + 0.035, 0.024); await wait(0.5); }
-        await carry(it, V(0.5, -0.1, -0.2), { dur: 0.5, quiet: true });
+        await carry(it, V(0.64, 0, -0.22), { dur: 0.55, high: 0.03, quiet: true }); await carry(it, V(0.86, -0.4, -0.28), { dur: 0.3, high: 0.02, quiet: true }); // over the edge of the table
       } else { await tween(1.1, (k) => { it.position.y = 0.069 + 0.06 * k; it.rotation.y = 1.4 * k; }); await wait(0.5); }
       it.removeFromParent();
     },
     async leave() { await this.look(0, 1.2); await wait(0.6); },
   },
 
-  // ------------------------------------------------ the scales
-  scales: {
-    cam: { pos: [0, 1.38, 1.14], look: [0, 0.92, 0.0], fov: 36 }, lamp: 0.4, glow: 1, color: 0xffc080, at: [0.3, 0.5, 0.2], flick: 0.4,
-    build() {
-      const s = S(), brass = new THREE.MeshStandardMaterial({ color: 0x9a7638, metalness: 0.88, roughness: 0.34 }), dark2 = plain(0x2a1a0e, { roughness: 0.5 });
-      add(mesh(new THREE.BoxGeometry(0.34, 0.022, 0.13), dark2), 0, -0.07, 0, 0.011);
-      const post = Kit.turned([[0.034, 0], [0.034, 0.006], [0.012, 0.018], [0.008, 0.05], [0.011, 0.1], [0.0065, 0.16], [0.0065, 0.27], [0.011, 0.285], [0.005, 0.3], [0.008, 0.312], [0, 0.322]], brass); add(post, 0, -0.07, 0, 0.022);
-      const beam = new THREE.Group(), arm = new THREE.Shape(); arm.moveTo(-0.19, -0.002); arm.quadraticCurveTo(-0.08, 0.024, 0, 0.013); arm.quadraticCurveTo(0.08, 0.024, 0.19, -0.002); arm.lineTo(0.19, 0.004); arm.quadraticCurveTo(0.08, 0.034, 0, 0.026); arm.quadraticCurveTo(-0.08, 0.034, -0.19, 0.004);
-      const a = mesh(new THREE.ExtrudeGeometry(arm, { depth: 0.006, bevelEnabled: true, bevelSize: 0.0012, bevelThickness: 0.0012, bevelSegments: 2, curveSegments: 20 }), brass, 0, -0.012, -0.003);
-      const needle = mesh(new THREE.ConeGeometry(0.0025, 0.09, 6), brass, 0, -0.05, 0.006); needle.rotation.z = Math.PI;
-      beam.add(a, needle); add(beam, 0, -0.07, 0, 0.3);
-      s.beam = beam;
-      s.pans = [-1, 1].map((side) => {
-        const p = new THREE.Group(), dish = Kit.turned([[0, 0], [0.035, 0.002], [0.056, 0.012], [0.057, 0.0125], [0.036, 0.0035], [0, 0.0015]], new THREE.MeshStandardMaterial({ color: 0x9a7638, metalness: 0.88, roughness: 0.34, side: THREE.DoubleSide })); dish.position.y = -0.165; p.add(dish);
-        for (let i = 0; i < 3; i++) { const t = (i / 3) * 6.283 + 0.5, e = V(Math.cos(t) * 0.055, -0.153, Math.sin(t) * 0.055), c = mesh(new THREE.CylinderGeometry(0.0009, 0.0009, e.length(), 5), brass, e.x / 2, e.y / 2, e.z / 2, false); c.quaternion.setFromUnitVectors(V(0, 1, 0), e.clone().normalize()); p.add(c); }
-        p.userData = { side, dish }; s.g.add(p); return p;
-      });
-      s.tilt = 0.13; s.want = 0.13; s.vel = 0;
-      // one pan is already a little low; nothing can be seen in it
-      s.offs.push(W.onFrame((dt) => { const d = Math.min(dt, 0.05); s.vel += ((s.want - s.tilt) * 26 - s.vel * 2.6) * d; s.tilt += s.vel * d; beam.rotation.z = s.tilt; for (const p of s.pans) { p.position.set(Math.cos(s.tilt) * 0.186 * p.userData.side, 0.3 + Math.sin(s.tilt) * 0.186 * p.userData.side - 0.008, -0.07); p.rotation.z = -s.vel * 0.12; } }));
-      add(M.figure("saint", { h: 0.2, finish: "stone", base: null }), -0.36, -0.22, 0.6); add(M.figure("skull", { h: 0.055, finish: "paint", base: null }), 0.37, -0.16, -0.7);
-      s.weights = [0.012, 0.016, 0.02].map((r, i) => add(Kit.turned([[0, 0], [r, 0], [r, r * 1.5], [r * 0.4, r * 1.75], [r * 0.4, r * 2.1], [r * 0.6, r * 2.4], [0, r * 2.6]], plain(0x6a5228, { metalness: 0.8, roughness: 0.4 }), 20), 0.27 + i * 0.05, 0.08 + 0.01 * i));
-      this.heads();
-    },
-    heads() { const s = S(); for (const h of s.loose || []) h.removeFromParent(); s.loose = run().heads.slice(0, 6).map((id, i) => add(M.looseHead(id, { h: 0.055, finish: D.HEADS[id] ? "paint" : "oak" }), -0.27 - 0.085 * (i % 2), 0.12 - 0.095 * Math.floor(i / 2), 0.4)); },
-    update() { this.heads(); },
-    place(a) { if (a.do === "blood") return { at: [-0.186, 0.215, -0.07], r: 0.07, h: 0.2 }; if (a.do === "buttons") return { at: [0.3, 0.06, 0.09], r: 0.07, h: 0.05 }; const i = a.i ?? 0; return { at: [-0.27 - 0.085 * (i % 2), 0.065, 0.12 - 0.095 * Math.floor(i / 2)], r: 0.036, h: 0.06, name: a.head ? undefined : a.label, glow: S().loose[i]?.userData.glow }; },
-    async weigh(g, low = 0.2) {
-      const s = S(), pan = s.pans[0], w = pan.getWorldPosition(V(0, 0, 0)); s.g.worldToLocal(w);
-      await carry(g, w.add(V(0, -0.163, 0)), { high: 0.1, quiet: true });
-      pan.attach(g);
-      A.play("metal1", { gain: 0.35, rate: 0.7 }); A.play("squeak2", { gain: 0.2, rate: 0.7, delay: 0.2 });
-      s.want = low; await wait(1.5);
-    },
-    async blood({ pid }) {
-      const s = S(), g = man(pid).g;
-      await this.weigh(g, 0.24);
-      St.view(2, { pos: [-0.12, 1.2, 0.72], look: [-0.12, 0.92, -0.06], fov: 38 });
-      A.play("noise_01", { gain: 0.3, rate: 1.2, dur: 0.6 }); tremble(g, 1.6, 0.9);
-      for (let i = 0; i < 3; i++) { burst(V(-0.18, 0.2, -0.04), { n: 8, color: i ? 0x5a0b08 : 0xb98a52, size: 0.004, spread: 0.05, up: 0.02 }); A.play("wet" + (1 + i), { gain: 0.3 }); s.want -= 0.08; await wait(0.5); }
-      drip(V(-0.165, 0.12, -0.02), 7, 0.24); blood(-0.17, -0.03, 0.04, { dur: 2.5 });
-      s.want = 0; await wait(1.6);
-      s.g.attach(g); St.view(1); await goHome(pid);
-      g.scale.setScalar(1); s.want = 0.09;
-    },
-    async head(act) {
-      const s = S(), g = s.loose[act.i ?? 0]; if (!g) return;
-      s.loose = s.loose.filter((x) => x !== g);
-      await this.weigh(g, 0.3);
-      await dark(1.1, () => { g.visible = false; A.play("wet2", { gain: 0.4, rate: 0.6 }); A.play("breath", { gain: 0.2, rate: 0.7, dur: 2 }); blood(-0.18, -0.05, 0.03, { dur: 0 }); s.want = -0.05; });
-      g.removeFromParent(); this.heads(); await wait(0.5); s.want = 0.1;
-    },
-    async buttons() { const s = S(), g = Kit.gift("buttons"); add(g, -0.1, 0.24); A.play("keys", { gain: 0.3, dur: 0.6 }); await this.weigh(g, 0.05); s.want = 0; await wait(0.9); await tween(0.4, (k) => g.scale.setScalar(1 - k)); g.removeFromParent(); s.want = 0.12; },
-  },
 
   // ------------------------------------------------ the television
   tv: {
     away: true, noLine: true, cam: { pos: [1.3, 1.2, -0.82], look: [2.2, 0.9, -1.63], fov: 36 }, lamp: 0.12, glow: 0.9, color: 0x9ec4d8, at: [1.86, 0.28, -1.38], flick: 0,
     build(d) {
-      const s = S(), P = T.T.parlour, rt = new THREE.WebGLRenderTarget(320, 240, { type: THREE.HalfFloatType });
-      const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: rt.texture }, t: { value: 0 }, bad: { value: 1 }, on: { value: 0 } },
-        vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-        fragmentShader: `varying vec2 vUv; uniform sampler2D map; uniform float t, bad, on; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
-          void main(){ vec2 u = vUv; float ln = floor(u.y * 120.); u.x += (h(vec2(ln, floor(t * 24.))) - .5) * (.008 + .10 * bad * step(.72, h(vec2(floor(u.y * 9.), floor(t * 7.))))); u.y = fract(u.y + bad * .12 * sin(t * 1.7));
-            vec3 c = texture2D(map, u).rgb * 3.4; c = c / (1. + c); float l = dot(c, vec3(.35, .5, .15)); l = pow(l, .72); float n = h(floor(vUv * vec2(160., 120.)) + floor(t * 25.) * 3.1);
-            l = mix(l, n, .13 + .45 * bad); l *= .82 + .18 * sin(vUv.y * 754.); l += .05 * smoothstep(.06, .0, abs(fract(vUv.y + t * .11) - .5));
-            vec2 q = vUv * 2. - 1.; float v = smoothstep(1.25, .35, length(q * vec2(.8, .85))); float gate = smoothstep(on * 1.02, on * 1.02 - .04, abs(q.y));
-            gl_FragColor = vec4(vec3(.72, .95, .92) * l * v * 1.25 * gate + gate * (1. - on) * .8, 1.); }` });
+      const s = S(), P = T.T.parlour, rt = Telly.target(), mat = Telly.tube(rt);
       s.rt = rt; s.mat = mat; s.old = P.tvScreen.material; s.was = P.tvScreen.visible;
       P.tvScreen.material = mat; P.tvScreen.visible = true;
-      s.cam = new THREE.PerspectiveCamera(58, 4 / 3, 0.1, 20);
-      s.cam.position.set(0.18, 1.78, 2.25); s.cam.lookAt(0, 0.82, -0.2);
+      s.cam = Telly.eye();
       // you, from behind; and somebody else. Neither is in the room
       s.you = null;
       People.load(["wren"]).then(() => People.person("wren", "sit")).then((p) => { if (S() !== s) return p.dispose(); s.you = p; p.root.position.set(0, 0, 1.0); p.root.rotation.y = Math.PI; p.root.visible = false; W.scene.add(p.root); });
       s.it = M.figure("pedlar", { h: 1.86, finish: "paint", base: null, tint: 0xb8b0a6, shadow: false }); s.it.userData.glow(0xa8b0b0, 0.34); s.it.visible = false;
       W.scene.add(s.it);
-      s.offs.push(() => { P.tvScreen.material = s.old; P.tvScreen.visible = s.was; s.you?.dispose(); s.it.removeFromParent(); rt.dispose(); mat.dispose(); });
+      s.offs.push(() => { P.tvScreen.material = s.old; P.tvScreen.visible = s.was; s.you?.dispose(); s.it.removeFromParent(); s.mate?.removeFromParent(); rt.dispose(); mat.dispose(); });
       let next = 0;
       s.offs.push(W.onFrame((dt) => {
         mat.uniforms.t.value += dt;
         if ((next -= dt) > 0) return;
         next = 0.09;
-        const L = W.lights, l0 = L.spot.intensity, f0 = L.fill.intensity, vis = [T.T.board.visible, S().g.visible];
-        L.spot.intensity = 5; L.fill.intensity = 2; T.T.board.visible = true; S().g.visible = false; if (s.you) s.you.root.visible = true; s.it.visible = true; P.tvScreen.visible = false;
-        const r = W.renderer; r.setRenderTarget(rt); r.render(W.scene, s.cam); r.setRenderTarget(null);
-        L.spot.intensity = l0; L.fill.intensity = f0; [T.T.board.visible, S().g.visible] = vis; if (s.you) s.you.root.visible = false; s.it.visible = false; P.tvScreen.visible = true;
+        const show = [T.T.board], hide = [S().g, P.tvScreen];
+        if (s.you) (s.mate ? hide : show).push(s.you.root);
+        (s.gone ? hide : show).push(s.it);
+        if (s.mate) show.push(s.mate);
+        Telly.take(rt, s.cam, { show, hide });
       }));
       this.near(Math.min(2, d.step || 0));
       A.play("switch", { gain: 0.5, rate: 0.7, pos: [2.2, 0.9, -1.6] });
@@ -419,58 +366,112 @@ export const MORE = {
       wait(0.5).then(() => tween(0.7, (k) => { mat.uniforms.on.value = k; mat.uniforms.bad.value = 1 - k; }));
     },
     near(n) { const s = S(); s.near = n; const [x, z, r] = [[0.62, -1.5, 0], [-0.98, -0.3, 0.6], [-0.42, 1.18, 2.4]][n]; s.it.position.set(x, 0, z); s.it.rotation.y = r; },
-    update(d) { this.near(Math.min(2, d.step || 0)); },
-    place: { watch: { at: [2.12, 0.375, -1.55], r: 0.2, h: 0.36, y: -0.1 }, off: { at: [2.02, -0.03, -1.36], r: 0.06, h: 0.08, y: -0.08, below: true } },
+    update(d) { this.near(Math.min(2, d.step || 0)); const t = D.EVENTS.tv.watch.near[d.step]; if (t) U.line(t, { cls: "verse", hold: 4 }); },
+    place: { watch: { at: [2.12, 0.375, -1.55], r: 0.2, h: 0.36, y: -0.1 }, leave: { at: [2.02, -0.03, -1.36], r: 0.06, h: 0.08, y: -0.08, below: true } },
     async watch(act, ev, info) {
-      const s = S(), u = s.mat.uniforms, caught = ev.some((e) => e.t === "hit");
+      const s = S(), u = s.mat.uniforms, taken = ev.find((e) => e.t === "taken"), caught = taken || ev.some((e) => e.t === "gripped");
       St.view(2.2, { pos: [1.58, 1.06, -1.06], look: [2.2, 0.9, -1.63], fov: 33 });
       A.play("ghostly", { gain: 0.1, rate: 0.5, dur: 4 });
       await wait(1.5);
       await tween(0.4, (k) => { u.bad.value = k; }); A.play("noise_02", { gain: 0.25, rate: 1.5, dur: 0.5, pos: [2.2, 0.9, -1.6] });
       this.near(Math.min(2, info.step + 1));
-      if (info.step >= 2 || caught) { s.it.position.set(-0.06, 0, 1.38); s.it.rotation.y = Math.PI; }
+      if (caught) return this.arrive(taken?.who);
+      if (info.step >= 2) { s.it.position.set(-0.06, 0, 1.38); s.it.rotation.y = Math.PI; }
       await tween(0.5, (k) => { u.bad.value = 1 - k; });
       await wait(1.4);
-      if (caught) {
-        A.play("breath", { gain: 0.5, rate: 0.8, dur: 2.4, pos: [1.3, 1.2, -0.5] });
-        await wait(1.1);
-        W.uniforms().black.value = 1; A.play("thunder", { gain: 0.5, rate: 0.7, dur: 2 }); u.on.value = 0;
-        await wait(1.6);
-        St.view(0, { pos: [0, 1.5, 1.05], look: [0, 0.84, 0.06], fov: 42 });
-        s.set = { ...s.set, noLine: false }; St.lineUp();
-        for (const m of s.men.values()) { blood(m.g.position.x, m.g.position.z + 0.03, 0.02, { dur: 0 }); }
-        light({ lamp: 0.6 }, 0.1);
-        await tween(1.5, (k) => { W.uniforms().black.value = 1 - k; });
-        await wait(0.8);
-      }
     },
-    async off() { const u = S().mat.uniforms; A.play("switch", { gain: 0.5, pos: [2.2, 0.9, -1.6] }); await tween(0.3, (k) => { u.on.value = 1 - k; }); await light({ glow: 0.15 }, 0.3); await wait(1.2); },
+    /** It has come all the way. who: the piece it takes in with it; without one it takes your hand. */
+    async arrive(who) {
+      const s = S(), u = s.mat.uniforms, TXT = D.EVENTS.tv.watch[who ? "arrive" : "grip"], black = W.uniforms().black, tvAt = [2.2, 0.9, -1.6], say = (i, hold = 3) => U.line(TXT[i].replace("{name}", (D.ROLES[who]?.name || "").replace(/^The /, "the ")), { cls: "verse", hold });
+      // the screen shows the chair and you in it, and the hall door open, and nobody
+      s.gone = true;
+      await tween(0.6, (k) => { u.bad.value = 1 - k; });
+      say(0, 3.4);
+      A.play("heart", { gain: 0.4, dur: 8 });
+      light({ lamp: 0.03 }, 3);
+      await wait(3.4);
+      // so it is here
+      A.play("breath", { gain: 0.65, rate: 0.62, dur: 3.2, pos: [1.35, 1.1, -0.7] });
+      await wait(1.2); say(1, 3);
+      A.play("creak", { gain: 0.3, rate: 0.5, pos: [1.1, 0.2, -0.4] });
+      const rig = W.rig.look.clone();
+      await wait(2.2);
+      if (who) {
+        say(2, 2.4);
+        // your head begins to turn by itself
+        await tween(2.6, (k) => { W.rig.look.lerpVectors(rig, V(1.2, 1.1, -2.6), 0.34 * k * k); });
+      } else await tween(1.6, (k) => { W.rig.look.y = rig.y - 0.1 * k; });
+      black.value = 1; u.on.value = 0; A.play("wet2", { gain: 0.35, rate: 0.5 }); A.play("thunder", { gain: 0.6, rate: 0.62, dur: 3 });
+      await wait(1.7);
+      // the table again, and one place in the row that is only wet
+      St.view(0, { pos: [0, 1.42, 1.02], look: [0, 0.82, 0.12], fov: 40 });
+      s.set = { ...s.set, noLine: false }; St.lineUp();
+      const row = [...s.men.values()];
+      let hand;
+      if (who) { const x = row.length ? Math.max(...row.map((m) => m.g.position.x)) + 0.12 : 0; for (let i = 0; i < 3; i++) blood(x + rnd(-0.012, 0.012), 0.33 - 0.06 * i, 0.017 - 0.004 * i, { dur: 0, dark: true }); }
+      else { hand = Kit.fig("hand", 0.2, 0.2, 0.36, 0, { finish: "paint", tint: 0xb9b2a4 }); hand.rotation.set(-1.35, 0.5, 0); hand.position.y = 0.05; }
+      light({ lamp: 0.5, glow: 0.2 }, 0.1);
+      await tween(1.8, (k) => { black.value = 1 - k; });
+      if (!who) {
+        say(2, 3.4);
+        for (let i = 0; i < 3; i++) { A.play("knock1", { gain: 0.25, rate: 0.5, low: 500 }); await tween(0.5, (k) => { hand.rotation.x = -1.35 - 0.09 * Math.sin(k * Math.PI); }); await wait(0.35); }
+        await tween(2, (k) => { hand.position.z = 0.36 + 0.4 * k; hand.position.y = 0.05 - 0.05 * k; });
+        hand.removeFromParent();
+        await wait(0.6);
+        return;
+      }
+      for (const m of row) St.tremble(m.g, 0.7, 1);
+      await wait(1.6);
+      say(3, 3);
+      await wait(1.8);
+      // and there it is
+      const h = run().pieces[who]?.head;
+      s.mate = M.figure(who, { h: 0.34, finish: "oak", head: h }); s.mate.position.set(0, T.TOP, 0.24); s.mate.visible = false; W.scene.add(s.mate);
+      s.cam.fov = 40; s.cam.updateProjectionMatrix(); s.cam.position.set(0.02, T.TOP + 0.27, 0.78); s.cam.lookAt(0, T.TOP + 0.2, 0.2);
+      W.camTo([1.3, 1.14, -0.8], [2.2, 0.9, -1.63], 1.7, 34);
+      light({ lamp: 0.05, glow: 0.9 }, 1.2);
+      A.play("switch", { gain: 0.5, rate: 0.7, pos: tvAt }); A.play("noise_01", { gain: 0.16, rate: 1.4, dur: 1.4, pos: tvAt });
+      await tween(1, (k) => { u.on.value = k; u.bad.value = 1 - 0.85 * k; });
+      const n = s.mate.userData.neck;
+      for (let i = 0; i < 3; i++) { A.play("knock2", { gain: 0.5, rate: 0.8, low: 900, pos: tvAt }); const z = s.mate.position.z; await tween(0.16, (k) => { s.mate.position.z = z + 0.03 * Math.sin(k * Math.PI); }); await wait(0.42); }
+      await wait(0.7);
+      A.play("squeak1", { gain: 0.3, rate: 0.4, pos: tvAt });
+      if (n) await tween(2.4, (k) => { n.rotation.y = Math.PI * k; }); else await tween(2.4, (k) => { s.mate.rotation.y = Math.PI * k; });
+      await wait(0.5);
+      await tween(0.5, (k) => { u.bad.value = 0.15 + 0.85 * k; });
+      A.play("switch", { gain: 0.5, pos: tvAt });
+      await tween(0.25, (k) => { u.on.value = 1 - k; });
+      await light({ glow: 0.05 }, 0.3);
+      await wait(0.9);
+    },
+    async leave() { const u = S().mat.uniforms; A.play("switch", { gain: 0.5, pos: [2.2, 0.9, -1.6] }); await tween(0.3, (k) => { u.on.value = 1 - k; }); await light({ glow: 0.15 }, 0.3); await wait(1.2); },
   },
 
   // ------------------------------------------------ the coat
   pedlar: {
-    cam: { pos: [0, 1.5, 1.04], look: [0, 0.86, 0.0], fov: 38 }, lamp: 0.4, glow: 1.25, color: 0xffa858, at: [-0.36, 0.36, 0.14], flick: 0.7,
+    goods: ["knocker"],
+    cam: { pos: [0, 1.46, 1.16], look: [0, 0.93, -0.08], fov: 42 }, lamp: 0.4, glow: 1.35, color: 0xffa858, at: [-0.36, 0.36, 0.14], flick: 0.7,
     build(d) {
       const s = S();
-      s.coat = fig("pedlar", 0.5, 0, -0.34, 0, { finish: "paint" }); s.coat.position.y = -0.2;
+      s.coat = fig("pedlar", 1.4, 0, -0.86, 0, { finish: "paint", base: null }); s.coat.position.y = -T.TOP; // it stands on the floor, on the other side
       add(Kit.cloth(0.86, 0.38, 0x4a1c16), 0, 0.02);
       s.lamp = candle("tall", 0.12, -0.43, -0.14); s.g.add(s.lamp);
-      for (let i = 0; i < 26; i++) { const b = mesh(new THREE.CylinderGeometry(rnd(0.005, 0.009), 0.007, 0.0025, 14), plain([0x8a6a3a, 0x5a2a1a, 0xb0a080, 0x2a2a30, 0x6a7a80][i % 5], { roughness: 0.35 }), rnd(-0.42, 0.42), 0.003, rnd(-0.24, -0.16)); s.g.add(b); }
-      this.goods(d);
+      for (let i = 0; i < 26; i++) { const b = mesh(buttonShape(), gloss(BUTTONS[i % BUTTONS.length]), rnd(-0.42, 0.42), 0.0005, rnd(-0.24, -0.16)); s.g.add(b); }
+      this.ware(d);
     },
-    update(d) { this.goods(d); },
+    update(d) { this.ware(d); },
     /** Everything it has, in a row on the cloth. ids: skill0.. keepsake0.. head oil knock */
-    goods(p) {
+    ware(p) {
       const s = S();
       for (const o of Object.values(s.goods || {})) o.g.removeFromParent();
       s.goods = {};
       if (p.shut) return;
       const list = [];
-      p.skills.forEach((id, i) => id && list.push(["skill" + i, () => Kit.gift("skill")]));
-      p.keepsakes.forEach((id, i) => id && list.push(["keepsake" + i, () => { const g = Kit.gift("keepsake"); g.scale.setScalar(0.9); return g; }]));
+      p.skills.forEach((id, i) => id && list.push(["skill" + i, () => Kit.gift("skill", 0, id)]));
+      p.keepsakes.forEach((id, i) => id && list.push(["keepsake" + i, () => Kit.gift("keepsake", 0, id)]));
       if (p.head) list.push(["head", () => M.looseHead(p.head, { h: 0.055, finish: "paint" })]);
       if (p.oil) list.push(["oil", () => W.model("small_oil_can_01", { h: 0.07 })]);
-      if (p.knock) list.push(["knock", () => { const f = new THREE.Group(), k = mesh(new THREE.SphereGeometry(0.017, 20, 14), Kit.wood(), 0, 0.017, -0.03), h = mesh(new THREE.CylinderGeometry(0.005, 0.0065, 0.075, 10), Kit.wood(), 0, 0.012, 0.018); h.rotation.x = Math.PI / 2; f.add(k, h); return f; }]);
+      if (p.knock) list.push(["knock", () => { const f = new THREE.Group(), k = Goods.good("knocker", { max: 0.085 }), s = k.userData.size; k.rotation.x = -Math.PI / 2; k.position.set(0, s.z / 2, s.y / 2); f.add(k); return f; }]);
       const n = list.length, up = Math.ceil(n / 2);
       list.forEach(([id, make], i) => { const row = i < up ? 0 : 1, m = row ? n - up : up, j = row ? i - up : i, x = (j - (m - 1) / 2) * 0.17 + (row ? 0.03 : 0), z = row ? 0.115 : -0.085; s.goods[id] = { g: add(make(), x, z, 0.35 - j * 0.12, 0.005), x, z }; });
     },
@@ -485,16 +486,17 @@ export const MORE = {
       const s = S(), n = d.options.length;
       add(Kit.cloth(0.2 + n * 0.17, 0.32, 0x8f836c, 2), 0, -0.02);
       s.g.add(candle("low", 0.1, -0.36, -0.12), candle("mid", 0.1, 0.38, -0.1));
-      s.lying = d.options.map((id, i) => { const g = M.figure(id, { h: 0.135, finish: "oak" }), x = (i - (n - 1) / 2) * 0.18; g.position.set(x, 0.026, 0.05); g.rotation.set(Math.PI / 2, 0, (i - (n - 1) / 2) * 0.16); s.g.add(g); return g; });
+      s.lying = d.options.map((id, i) => { const g = M.figure(id, { h: 0.135, finish: "oak" }), x = (i - (n - 1) / 2) * 0.18; g.position.set(x, 0, 0.05); g.rotation.set(Math.PI / 2, 0, (i - (n - 1) / 2) * 0.16); s.g.add(g); keepUp(g, 0.0045); return g; });
       add(M.figure("skull", { h: 0.05, finish: "paint", base: null }), 0.4, 0.05, -0.8);
     },
     async turn(i) {
       const g = S().lying[i], a = g.position.clone(), q0 = g.quaternion.clone(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.2, 0));
       St.view(1.4, { pos: [0, 1.24, 0.6], look: [0, 0.85, 0.02], fov: 37 });
-      await tween(1.3, (k) => { g.position.lerpVectors(a, V(-0.13, 0.004, 0.04), k); g.position.y += 0.11 * Math.sin(k * Math.PI); g.quaternion.copy(q0).slerp(q1, k); });
+      for (const [j, o] of S().lying.entries()) if (j !== i) { const x = o.position.x; tween(1.1, (k) => { o.position.x = x + (0.17 - x) * k; }); } // room for it to stand
+      await tween(1.3, (k) => { g.position.lerpVectors(a, V(-0.13, 0.004, 0.04), k); g.position.y += 0.11 * Math.sin(k * Math.PI); g.quaternion.copy(q0).slerp(q1, k); keepUp(g, 0.004); });
       A.clack(undefined, 0.5);
     },
-    async lay(i) { const g = S().lying[i], q0 = g.quaternion.clone(), a = g.position.clone(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)); await tween(0.8, (k) => { g.position.lerpVectors(a, V(0, 0.026, 0.05), k); g.position.y += 0.06 * Math.sin(k * Math.PI); g.quaternion.copy(q0).slerp(q1, k); }); },
+    async lay(i) { const g = S().lying[i], q0 = g.quaternion.clone(), a = g.position.clone(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)); await tween(0.8, (k) => { g.position.lerpVectors(a, V(0, 0, 0.05), k); g.position.y += 0.06 * Math.sin(k * Math.PI); g.quaternion.copy(q0).slerp(q1, k); keepUp(g, 0.0045); }); },
   },
 
   // ------------------------------------------------ the lectern: a book left open
@@ -513,7 +515,7 @@ export const MORE = {
       }) });
       const leaf = (side, seed, y) => {
         const geo = new THREE.PlaneGeometry(0.135, 0.17, 16, 1).rotateX(-Math.PI / 2).translate(0.0675, 0, 0), p = geo.attributes.position;
-        for (let i = 0; i < p.count; i++) p.setY(i, y + 0.016 * Math.sin(Math.min(1, p.getX(i) / 0.135) * Math.PI) ** 0.7);
+        for (let i = 0; i < p.count; i++) p.setY(i, y + 0.016 * Math.sin(Math.max(0, Math.min(1, p.getX(i) / 0.135)) * Math.PI) ** 0.7);
         geo.computeVertexNormals();
         const m = mesh(geo, page(seed), 0, 0, 0, false);
         m.receiveShadow = true;
@@ -529,7 +531,7 @@ export const MORE = {
       s.g.add(stand, mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), Kit.wood(), 0, 0.025, -0.11));
       s.g.add(candle("tall", 0.13, -0.3, -0.04), candle("low", 0.09, 0.31, -0.1));
       // the three pages laid out in front, to be chosen
-      s.pages = d.options.map((id, i) => { const g = Kit.gift("skill"); s.g.add(g); g.position.set((i - (d.options.length - 1) / 2) * 0.17, 0.004, 0.1); return g; });
+      s.pages = d.options.map((id, i) => { const g = Kit.gift("skill", 0, id); s.g.add(g); g.position.set((i - (d.options.length - 1) / 2) * 0.17, 0.004, 0.1); return g; });
       s.pages.forEach((g) => { g.userData.glow = () => {}; });
     },
     /** A leaf goes over. */
@@ -555,10 +557,11 @@ export const MORE = {
       const s = S(), P = T.T.parlour;
       s.tall = P.tall.position.clone();
       P.tall.visible = true; P.tall.position.z = -1.06;
-      s.it = M.figure("neighbour", { h: 0.8, finish: "paint", base: null, tint: 0x5a4c44 }); s.it.position.set(0, T.TOP - 0.16, -0.66); s.it.rotation.y = 1.36; W.scene.add(s.it);
-      s.offs.push(() => { P.tall.position.copy(s.tall); s.it.removeFromParent(); });
+      s.it = new THREE.Group(); s.it.position.set(0, 0, -1.06); W.scene.add(s.it);
+      sitting(0).then((p) => { if (S() !== s) return p.dispose(); s.girl = p; s.it.add(p.root); p.p.look = () => W.camera.position; p.there(0); tween(3.5, (k) => p.there(k)); }).catch(() => {});
+      s.offs.push(() => { P.tall.position.copy(s.tall); s.girl?.dispose(); s.it.removeFromParent(); });
       add(flat(new THREE.CircleGeometry(0.36, 64), plain(0x16211a, { roughness: 1 })), 0, -0.02, 0, 0.0012).rotation.x = -Math.PI / 2;
-      const rim = mesh(new THREE.TorusGeometry(0.36, 0.006, 8, 80), Kit.wood(), 0, 0.003, -0.02); rim.rotation.x = Math.PI / 2; s.g.add(rim);
+      const rim = mesh(new THREE.TorusGeometry(0.36, 0.006, 8, 80), Kit.wood(), 0, 0.003, -0.02); rim.rotation.x = Math.PI / 2; rim.position.y = 0.0065; s.g.add(rim);
       s.g.add(candle("mid", 0.09, -0.4, -0.1), candle("low", 0.09, 0.41, -0.12));
       s.stakes = [Kit.gift("buttons"), Kit.gift("keepsake"), M.figure("effigy", { h: 0.1, finish: "ebony", base: "round" })];
       add(s.stakes[0], -0.22, 0.06); add(s.stakes[1], 0, 0.1); add(s.stakes[2], 0.22, 0.06);
@@ -570,17 +573,17 @@ export const MORE = {
     /** It throws first, from its side; then you. */
     async dice(theirs, mine) {
       const s = S(), die = T.T.die, z0 = s.it.position.z;
-      tween(0.8, (k) => { s.it.position.z = z0 + 0.1 * k; s.it.rotation.x = 0.1 * k; });
+      tween(0.8, (k) => { s.it.position.z = z0 + 0.05 * k; s.it.rotation.x = 0.05 * k; });
       await tween(0.5, (k) => { die.position.lerpVectors(V(-0.06, T.TOP + 0.03, -0.2), V(0.05, 1.02, -0.5), k); });
       A.play("dice2", { gain: 0.4, rate: 0.9 });
       await tween(0.6, (k) => { die.rotation.set(k * 9, k * 13, k * 7); }, (k) => k);
       await T.flight(die, theirs, [0, -0.04], { from: V(0.05, 1.02, -0.5) });
-      tween(0.7, (k) => { s.it.position.z = z0 + 0.1 * (1 - k); s.it.rotation.x = 0.1 * (1 - k); });
+      tween(0.7, (k) => { s.it.position.z = z0 + 0.05 * (1 - k); s.it.rotation.x = 0.05 * (1 - k); });
       await wait(1.1);
       await T.throwDie(mine, { aim: [0, -0.04] });
       await wait(0.7);
       const won = mine > theirs;
-      if (!won) { await tween(0.9, (k) => { s.it.position.z = z0 + 0.13 * k; }); await stutter(3); A.play("breath", { gain: 0.3, rate: 0.7, dur: 2, pos: [0, 1.4, -0.9] }); }
+      if (!won) { await tween(0.9, (k) => { s.it.position.z = z0 + 0.07 * k; }); await stutter(3); A.play("breath", { gain: 0.3, rate: 0.7, dur: 2, pos: [0, 1.4, -0.9] }); }
       else A.play("woodhit1", { gain: 0.3 });
       await wait(0.4);
       if (!won) s.it.position.z = z0;

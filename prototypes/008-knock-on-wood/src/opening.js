@@ -8,6 +8,9 @@ import * as People from "./people.js";
 import * as Film from "./film.js";
 import { lightning } from "./screens.js";
 import * as T from "./table.js";
+import { chest, nail, BOX } from "./box.js";
+import { flame } from "./stage.js";
+import { candle } from "./things.js";
 
 const { THREE, mesh, plain, canvasTex } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -15,78 +18,6 @@ const { span } = Film;
 let q = 11;
 const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647);
 
-/** The names inside the lid: many hands, and the last lines empty. */
-function names() {
-  return canvasTex(1024, 768, (x) => {
-    x.fillStyle = "#9a7446"; x.fillRect(0, 0, 1024, 768);
-    for (let i = 0; i < 160; i++) { x.strokeStyle = `rgba(60,36,14,${0.08 + rnd() * 0.16})`; x.lineWidth = 1 + rnd() * 3; const y = rnd() * 768; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(340, y + rnd() * 30 - 15, 680, y + rnd() * 30 - 15, 1024, y + rnd() * 20 - 10); x.stroke(); }
-    const list = "Ada Tom Ruth Peter Elsie Frank Joan Arthur May George Ivy Harold Nora Alfie June Walter Edith Ron Vera Sid Doreen Ken Olive Len Beryl Stan Hilda Roy Enid Cyril Pearl Eric Mabel Norman Sylvia Clive Janet Derek Carol Brian Susan Keith Linda Gary Tracey Lee Donna Craig Kelly Sean Jodie Ryan Megan Kyle Chloe Liam Shannon Jordan Paige Reece".split(" ");
-    const fonts = ["'IM Fell', Georgia, serif", "cursive", "'Courier New', monospace", "'IM Fell', serif", "fantasy"];
-    list.forEach((name, i) => {
-      const col = i % 6, row = Math.floor(i / 6);
-      x.save();
-      x.translate(40 + col * 163 + rnd() * 24, 48 + row * 56 + rnd() * 14);
-      x.rotate((rnd() - 0.5) * 0.16);
-      x.font = `${rnd() < 0.3 ? "italic " : ""}${28 + rnd() * 16}px ${fonts[Math.floor(rnd() * fonts.length)]}`;
-      x.fillStyle = "#e8cf9c88"; x.fillText(name, 1.5, 2);
-      x.fillStyle = `rgba(30,14,4,${0.6 + rnd() * 0.4})`; x.fillText(name, 0, 0);
-      if (rnd() < 0.12) { x.strokeStyle = "#2a1204cc"; x.lineWidth = 3; x.beginPath(); x.moveTo(-4, -10); x.lineTo(name.length * 18, -12); x.stroke(); }
-      x.restore();
-    });
-    // the ruled places still free
-    x.strokeStyle = "#5a3a1855"; x.lineWidth = 2;
-    for (let y = 634; y < 768; y += 48) { x.beginPath(); x.moveTo(40, y); x.lineTo(984, y); x.stroke(); }
-  });
-}
-/** The box as it was found: a low chest, a lid on a back hinge, nail heads all the way round. */
-function makeBox() {
-  const g = new THREE.Group(), wood = plain(0x4a2a14, { roughness: 0.62 }), grain = canvasTex(512, 256, (x) => {
-    x.fillStyle = "#6a4222"; x.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 90; i++) { x.strokeStyle = `rgba(30,14,4,${0.15 + rnd() * 0.3})`; x.lineWidth = 1 + rnd() * 3; const y = rnd() * 256; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(170, y - 9, 340, y + 11, 512, y + 2); x.stroke(); }
-    const dust = x.createRadialGradient(256, 128, 20, 256, 128, 280);
-    dust.addColorStop(0, "#b6ab9a22"); dust.addColorStop(1, "#b6ab9a66");
-    x.fillStyle = dust; x.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 1800; i++) { x.fillStyle = `rgba(190,178,160,${rnd() * 0.35})`; x.fillRect(rnd() * 512, rnd() * 256, 1.5, 1.5); }
-  });
-  const top = new THREE.MeshStandardMaterial({ map: grain, roughness: 0.85 });
-  const W2 = 0.36, D2 = 0.27, H = 0.07;
-  g.add(mesh(new THREE.BoxGeometry(W2, 0.012, D2), wood, 0, 0.006, 0));
-  for (const [w, d, x, z] of [[W2, 0.018, 0, D2 / 2 - 0.009], [W2, 0.018, 0, -D2 / 2 + 0.009], [0.018, D2 - 0.036, W2 / 2 - 0.009, 0], [0.018, D2 - 0.036, -W2 / 2 + 0.009, 0]]) g.add(mesh(new THREE.BoxGeometry(w, H, d), wood, x, H / 2 + 0.008, z));
-  const lid = new THREE.Group();
-  lid.position.set(0, H + 0.01, -D2 / 2);
-  lid.add(mesh(new THREE.BoxGeometry(W2 + 0.008, 0.02, D2 + 0.008), [wood, wood, top, wood, wood, wood], 0, 0.01, D2 / 2));
-  const inside = mesh(new THREE.PlaneGeometry(W2 - 0.012, D2 - 0.012), new THREE.MeshStandardMaterial({ map: names(), roughness: 0.8, emissive: 0x140c04 }), 0, -0.0006, D2 / 2, false);
-  inside.rotation.x = Math.PI / 2;
-  lid.add(inside);
-  const iron = plain(0x77706a, { metalness: 0.75, roughness: 0.45 });
-  const heads = [];
-  for (let i = 0; i < 7; i++) heads.push([-0.165 + i * 0.055, 0.012], [-0.165 + i * 0.055, D2 - 0.012]);
-  for (let i = 1; i < 5; i++) heads.push([-0.166, i * 0.054], [0.166, i * 0.054]);
-  const nails = heads.map(([x, z]) => { const n = mesh(new THREE.CylinderGeometry(0.0052, 0.0058, 0.004, 7), iron, x, 0.022, z); n.rotation.y = rnd() * 3; lid.add(n); return n; });
-  g.add(lid);
-  return Object.assign(g, { lid, nails });
-}
-/** A square-shanked nail, bent as it comes. */
-function nailMesh() {
-  const g = new THREE.Group(), iron = plain(0x6d655c, { metalness: 0.8, roughness: 0.42 });
-  const upper = mesh(new THREE.CylinderGeometry(0.0022, 0.002, 0.022, 6), iron, 0, -0.011, 0), lower = mesh(new THREE.CylinderGeometry(0.002, 0.0006, 0.02, 6), iron, 0.0032, -0.031, 0);
-  lower.rotation.z = 0.33;
-  g.add(mesh(new THREE.CylinderGeometry(0.0058, 0.0052, 0.004, 7), iron, 0, 0, 0), upper, lower);
-  return g;
-}
-/** A claw hammer, the claw at the origin and the handle going out of the picture. */
-function hammer() {
-  const g = new THREE.Group(), iron = plain(0x57524d, { metalness: 0.85, roughness: 0.38 }), wood = plain(0x3e2410, { roughness: 0.72 });
-  for (const s of [-1, 1]) {
-    const prong = mesh(new THREE.TorusGeometry(0.034, 0.0042, 8, 20, 1.25), iron, 0.001, 0.033, s * 0.0068);
-    prong.rotation.z = -Math.PI / 2 - 0.05;
-    g.add(prong);
-  }
-  g.add(mesh(new THREE.BoxGeometry(0.052, 0.022, 0.022), iron, 0.056, 0.036, 0));
-  const handle = mesh(new THREE.CylinderGeometry(0.0085, 0.0105, 0.34, 10), wood, 0.052, 0.21, 0);
-  g.add(handle);
-  return g;
-}
 /** The shadow of a hand, for laying over the lid. */
 function handShadow() {
   const tex = canvasTex(256, 256, (x) => {
@@ -109,20 +40,6 @@ function drops(at) {
   }
   return g;
 }
-/** A lever handle on a plate, as on the inside of a front door. */
-function lever() {
-  const g = new THREE.Group(), brass = plain(0x9a7a3a, { metalness: 0.6, roughness: 0.3, emissive: 0x141006 });
-  g.add(mesh(new THREE.BoxGeometry(0.05, 0.19, 0.008), brass, 0, -0.035, 0));
-  const arm = new THREE.Group();
-  const bar = mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.13, 12), brass, 0.062, 0, 0.034);
-  bar.rotation.z = Math.PI / 2;
-  const neck = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.036, 12), brass, 0, 0, 0.018);
-  neck.rotation.x = Math.PI / 2;
-  arm.add(bar, neck, mesh(new THREE.SphereGeometry(0.014, 10, 8), brass, 0.126, 0, 0.034));
-  g.add(arm, mesh(new THREE.CircleGeometry(0.008, 12), plain(0x070503), 0, -0.095, 0.0045, false));
-  return Object.assign(g, { arm });
-}
-
 /** ctx: { P, outer, chairs(back), lampOn(on) }. Resolves when the film is over or skipped. */
 export async function play(ctx) {
   const { P, outer, chairs } = ctx, gen = W.G.gen;
@@ -157,19 +74,30 @@ export async function play(ctx) {
   };
   const middle = V(0, 0.82, 0.02);
 
-  const box = makeBox();
+  const box = new THREE.Group(), kist = chest();
+  box.lid = kist.lid;
+  box.add(kist);
   box.position.set(0, TOP, -0.02);
+  // the nails that shut it, lying where they were dropped
+  for (const [x, z, ry, k] of [[-0.215, 0.155, 0.5, 1], [-0.165, 0.185, 2.3, 0.6], [0.05, 0.2, -0.7, 1.15], [0.225, 0.09, 1.6, 0.8], [-0.235, 0.05, 3.6, 0.9]]) {
+    const n = nail(k);
+    n.position.set(x, 0.0052, z);
+    n.rotation.set(0, ry, Math.PI / 2 + 0.06, "YXZ");
+    box.add(n);
+  }
   const slab = M.board("wood", 0.9);
-  const nail = nailMesh(), claw = hammer(), shade = handShadow(), lamp = T.T.lamp[0];
+  const shade = handShadow(), lamp = T.T.lamp[0];
   lamp.updateMatrixWorld(true);
   const lampBox = new THREE.Box3().setFromObject(lamp), foot = lampBox.getCenter(new THREE.Vector3()).setY(lampBox.min.y);
   const wet = drops(foot);
-  const spark = mesh(new THREE.SphereGeometry(0.0055, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), 0, 0, 0, false);
-  const front = outer.front, handle = lever();
-  handle.position.set(1.1 - 0.17, 1.18, -0.034);
-  handle.rotation.y = Math.PI;
-  front.pivot.add(handle);
-  set.add(box, slab, nail, claw, shade, wet, spark);
+  const front = outer.front;
+  const { handle } = front;
+  // the candle that lights the lantern, and the glass that is lifted for it
+  const fire = flame(0, 0, 0, 0.042, 0.5, true), taper = candle(0.0085, fire, { dish: false }), glassUp = [];
+  taper.userData.set(0.34);
+  lamp.traverse((o) => { if (o.isMesh && /glass/i.test(o.name)) glassUp.push([o, (o.userData.y0 ??= o.position.y)]); });
+  const lift = (k) => { for (const [o, y] of glassUp) o.position.y = y + (0.03 * k) / lamp.scale.y / (o.parent === lamp ? 1 : o.parent.scale.y); };
+  set.add(box, slab, shade, wet, taper);
 
   const sky = (k) => { P.window.state.flash = k; W.lights.cold.intensity = 3 + k * 20; };
   const thunder = (gain = 0.3) => () => lightning(sky, gain);
@@ -192,12 +120,11 @@ export async function play(ctx) {
     P.tall.visible = true;
     P.door.set(0);
     front.set(0);
-    handle.arm.rotation.z = 0;
+    handle.rotation.x = 0;
+    lift(0);
     chairs(0);
-    for (const o of [box, slab, nail, claw, shade, wet, spark, die]) o.visible = false;
+    for (const o of [box, slab, shade, wet, taper, die]) o.visible = false;
     box.lid.rotation.x = 0;
-    box.lid.position.set(0, 0.08, -0.135);
-    for (const n of box.nails) n.visible = true;
     slab.position.set(0, T.BOARD_Y, 0);
     die.position.set(-0.55, TOP + half, 0.14);
     die.rotation.set(0, 0.5, 0);
@@ -210,53 +137,42 @@ export async function play(ctx) {
   const [l1, l2, l3, l5, l6, l8, l9, l11, l13, l15, l16] = D.OPENING;
 
   /** The box open, its lid stood back so that the inside faces you. */
-  const opened = (k = 1) => { box.visible = true; box.lid.rotation.x = -1.93 * k; for (const n of box.nails) n.visible = false; };
-  const lidPoint = (x, up) => V(x, TOP + 0.08 + Math.sin(1.93) * up, -0.155 + Math.cos(1.93) * up);
-  const inWall = (x, z) => V(x, TOP + 0.102, z);
+  const opened = (k = 1) => { box.visible = true; box.lid.rotation.x = -1.93 * k; };
+  const lidPoint = (x, up) => V(x, TOP + BOX.h + 0.003 + Math.sin(1.93) * up, -0.155 + Math.cos(1.93) * up);
 
   const shots = [
-    { id: "match", dur: 5.5, line: { ...l1, at: 2 }, shake: 0.5,
-      enter() { nobody(); wet.visible = true; W.lights.level = 0; W.lights.hemi.intensity = 0.02; W.lights.cold.intensity = 0.25; },
-      cam: () => ({ pos: foot.clone().add(V(0.13, 0.15, 0.36)), to: foot.clone().add(V(0.11, 0.14, 0.32)), look: foot.clone().add(V(0, 0.1, 0)), fov: 40 }),
-      cues: [[0.01, sound("rain", { gain: 0.001 })], [0.7, sound("noise_01", { gain: 0.18, rate: 2.6, dur: 0.3 })], [1.9, sound("switch", { gain: 0.2 })]],
+    // a candle comes in from the side, leans its flame under the lifted glass, and the wick takes it
+    { id: "match", dur: 8, line: { ...l1, at: 4.6 }, shake: 0.5,
+      enter() {
+        nobody(); wet.visible = true; W.lights.level = 0; W.lights.hemi.intensity = 0.02; W.lights.cold.intensity = 0.25;
+        taper.visible = true;
+      },
+      cam: () => ({ pos: foot.clone().add(V(0.05, 0.17, 0.46)), to: foot.clone().add(V(0.02, 0.15, 0.36)), look: foot.clone().add(V(0.045, 0.1, 0)), lookTo: foot.clone().add(V(0.005, 0.105, 0)), fov: 38 }),
+      cues: [[1.7, sound("squeak2", { gain: 0.12, rate: 0.7 })], [3.5, sound("breath", { gain: 0.1, rate: 2, dur: 0.3 })], [5.3, sound("tick3", { gain: 0.16, rate: 0.7 })]],
       frame(t) {
-        const match = span(t, 0.75, 0.95) * (1 - span(t, 2.0, 2.5)), wick = span(t, 1.8, 3.6), flick = 0.85 + Math.sin(t * 31) * 0.09 + Math.sin(t * 17.3) * 0.06;
-        const at = foot.clone().add(V(0.085 - 0.085 * span(t, 1.3, 1.9), 0.09, 0.07 - 0.07 * span(t, 1.3, 1.9)));
-        spark.visible = match > 0.05;
-        spark.position.copy(at);
-        spark.scale.set(match, match * 2.2 * flick, match);
-        lantern(at.add(V(0.02, 0.02, 0.05)), match * 0.55 * flick);
-        W.lights.level = wick * 0.75 * (0.93 + 0.07 * flick);
+        const near = span(t, 0.3, 1.9), dip = span(t, 2.1, 3.1) * (1 - span(t, 4.3, 5.2)), away = span(t, 5.0, 6.6), wick = span(t, 3.3, 5.0), flick = 0.9 + Math.sin(t * 13) * 0.05 + Math.sin(t * 7.3) * 0.05;
+        lift(span(t, 1.5, 2.2) * (1 - span(t, 5.1, 5.5)));
+        // where the candle burns, and how far it leans
+        const tip = V(0.24 - 0.165 * near - 0.056 * dip + 0.2 * away, 0.142 - 0.055 * dip + 0.03 * away, 0.075 - 0.02 * near - 0.041 * dip + 0.04 * away).add(foot), lean = 0.3 + 0.72 * dip, dir = V(-Math.sin(lean), Math.cos(lean), -0.08 - 0.42 * dip).normalize();
+        const low = tip.clone().addScaledVector(dir, -0.342);
+        taper.position.copy(low);
+        taper.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+        // the flame stands up, whatever the candle does
+        fire.quaternion.copy(taper.quaternion).invert().multiply(W.camera.quaternion);
+        lantern(tip.clone().add(V(0.03, 0.035, 0.05)), 0.3 * flick);
+        W.lights.level = wick * 0.75 * flick;
       } },
     { id: "window", dur: 5, line: l2,
       enter() { nobody(); W.lights.level = 0.12; W.lights.hemi.intensity = 0.14; W.lights.cold.intensity = 3; },
       cam: () => ({ pos: V(1.2, 1.52, -0.12), to: V(1.26, 1.52, -0.2), look: V(2.53, 1.55, -0.35), fov: 46 }),
       cues: [[1.7, thunder(0.35)]] },
-    { id: "box", dur: 5, line: l3,
-      enter() { nobody(); box.visible = true; W.lights.level = 0.85; },
-      cam: () => ({ pos: V(-0.3, TOP + 0.17, 0.3), to: V(-0.23, TOP + 0.168, 0.31), look: V(0.0, TOP + 0.075, -0.02), lookTo: V(0.05, TOP + 0.075, -0.03), fov: 40 }) },
-    { id: "nails", dur: 7.2, shake: 0.4,
-      enter() { nobody(); box.visible = true; nail.visible = claw.visible = true; },
-      cam: () => ({ pos: V(0.15, TOP + 0.25, 0.34), look: inWall(-0.012, 0.09), fov: 32 }),
-      cues: [0.3, 2.1, 3.9, 5.5].map((t, i) => [t, sound(i < 3 ? "squeak" + (1 + (i % 2)) : "metal1", { gain: 0.22, rate: i < 3 ? 0.8 : 1.6 })]).concat([[6.1, sound("metal2", { gain: 0.16, rate: 2 })]]),
-      frame(t) {
-        // three drawn out, one a cut; the fourth slips the claw, falls and rolls
-        const starts = [0, 1.8, 3.6, 5.2], n = t < 1.8 ? 0 : t < 3.6 ? 1 : t < 5.2 ? 2 : 3, s = t - starts[n];
-        const x = -0.055 + n * 0.035, z = 0.102, out = span(s, 0.25, 1.45), lidTop = TOP + 0.101;
-        for (let i = 0; i < n; i++) box.nails[5 + i * 2].visible = false;
-        box.nails[5 + n * 2].visible = false;
-        nail.position.set(x + out * 0.012, lidTop + 0.003 + out * 0.04, z);
-        nail.rotation.set(0, 0, -out * 0.55);
-        claw.position.set(nail.position.x - 0.001, nail.position.y - 0.006, z);
-        claw.rotation.z = -0.15 - out * 0.85;
-        if (n === 3 && s > 0.55) {
-          const fall = Math.min(1, (s - 0.55) / 0.4), roll = span(s, 0.95, 1.9);
-          nail.position.set(x + 0.02 + fall * 0.03 + roll * 0.02, lidTop + 0.038 * (1 - fall * fall) + 0.006, z + fall * 0.01 + roll * 0.028);
-          nail.rotation.set(roll * 9, 0, -0.55 - fall * 1.0);
-        }
-      } },
+    // along the table past the nails, and up over the lid
+    { id: "box", dur: 8, line: { ...l3, at: 1.2 }, shake: 0.5,
+      enter() { nobody(); box.visible = true; W.lights.level = 0.95; W.lights.hemi.intensity = 0.5; },
+      cam: () => ({ pos: V(-0.31, TOP + 0.13, 0.33), to: V(-0.05, TOP + 0.43, 0.3), look: V(-0.02, TOP + 0.055, 0.02), lookTo: V(0.0, TOP + 0.08, -0.02), fov: 40 }),
+      frame(t) { const k = span(t, 0, 5); lantern(V(-0.34 + 0.12 * k, TOP + 0.24 + 0.1 * k, 0.16), 0.34); } },
     { id: "lid", dur: 5.6, line: { ...l5, at: 2.4 }, shake: 0.5,
-      enter() { nobody(); opened(0); W.lights.hemi.intensity = 0.55; },
+      enter() { nobody(); opened(0); W.lights.hemi.intensity = 0.55; A.music("opening", { up: 6 }); },
       cam: () => ({ pos: V(-0.06, TOP + 0.34, 0.25), to: V(0.07, TOP + 0.31, 0.19), look: lidPoint(-0.05, 0.14), lookTo: lidPoint(0.06, 0.12), fov: 40 }),
       cues: [[0.2, sound("hinge", { gain: 0.3, rate: 0.7 })]],
       frame(t) { opened(span(t, 0.15, 2.2)); lantern(V(0, TOP + 0.3, 0.1), 0.25 * span(t, 1, 2.2)); } },
@@ -356,23 +272,30 @@ export async function play(ctx) {
         for (const p of [tobias, ines, wren]) p.root.visible = false;
         W.lights.level = 0; W.lights.hemi.intensity = 0.12; W.lights.cold.intensity = 0;
       },
-      cam: () => { handle.updateWorldMatrix(true, true); const at = handle.getWorldPosition(new THREE.Vector3()); return { pos: at.clone().add(V(0.42, 0.1, 0.16)), to: at.clone().add(V(0.33, 0.08, 0.12)), look: at.clone().add(V(0, -0.015, -0.035)), fov: 38 }; },
+      cam: () => { handle.updateWorldMatrix(true, true); const at = handle.getWorldPosition(new THREE.Vector3()); return { pos: at.clone().add(V(0.42, 0.1, 0.2)), to: at.clone().add(V(0.33, 0.08, 0.15)), look: at.clone().add(V(0, -0.03, 0.01)), fov: 38 }; },
       cues: [[0.5, sound("lock", { gain: 0.4 })], [1.45, sound("metal2", { gain: 0.4 })], [2.3, sound("lock", { gain: 0.55 })]],
       frame(t) {
         const down = (a, len) => span(t, a, a + len * 0.45) * (1 - span(t, a + len * 0.55, a + len));
-        handle.arm.rotation.z = -0.62 * (down(0.4, 0.8) + down(1.35, 0.7) + down(2.2, 0.45) + down(2.7, 0.4) + down(3.15, 0.35));
+        handle.rotation.x = 1.15 * (down(0.4, 0.8) - down(1.35, 0.7) + down(2.2, 0.45) - down(2.7, 0.4) + down(3.15, 0.35));
+        front.set(0.035 * (down(2.3, 0.3) + down(2.8, 0.25) + down(3.25, 0.25)));
         const at = handle.getWorldPosition(new THREE.Vector3());
-        lantern(at.add(V(0.25, 0.16, 0.18)), 3.5, 0x9fb0cc);
+        lantern(at.add(V(0.25, 0.16, 0.18)), 1.9, 0x9fb0cc);
       } },
-    { id: "hand", dur: 3.6, line: { ...l15, at: 0.5 }, shake: 0.5,
-      enter() { slab.visible = true; die.visible = true; die.position.set(-0.5, TOP + half, 0.2); tobias.look = die.position.clone(); W.lights.hemi.intensity = 0.55; },
-      cam: () => ({ pos: V(-0.21, TOP + 0.27, 0.46), to: V(-0.25, TOP + 0.24, 0.43), look: V(-0.51, TOP + 0.045, 0.17), fov: 30 }),
-      cues: [[1.6, sound("woodhit1", { gain: 0.15 })]],
+    // his arm comes between it and the light
+    { id: "hand", dur: 1.5, shake: 0.5,
+      enter() { slab.visible = true; die.visible = true; die.position.set(-0.5, TOP + half, 0.2); tobias.look = die.position.clone(); tobias.curl = [0.6, 0.8, 0.5, 0.4]; tobias.gripTo = tobias.grip = 1; W.lights.hemi.intensity = 0.2; },
+      cam: () => ({ pos: V(-0.36, TOP + 0.2, 0.55), to: V(-0.375, TOP + 0.18, 0.52), look: V(-0.545, TOP + 0.05, 0.17), fov: 34 }),
+      cues: [[1.3, sound("woodhit1", { gain: 0.2, rate: 0.8 })]],
+      frame(t) { tobias.haste = 30; tobias.reach = V(-0.575, TOP + 0.25 - 0.135 * span(t, 0.1, 1.2), 0.17); } },
+    // and shakes it below the picture: only his face, and the sound
+    { id: "fist", dur: 3.4, line: { ...l15, at: 0.35 }, shake: 0.7,
+      enter() { slab.visible = true; die.visible = false; tobias.look = V(0, TOP + 0.02, 0.05); tobias.curl = [1.25, 1.55, 1.0, 0.95]; tobias.gripTo = tobias.grip = 1; ines.root.visible = false; W.lights.hemi.intensity = 0.34; },
+      cam: () => { const h = headOf(tobias); return { pos: h.clone().add(V(0.62, -0.06, 0.27)), to: h.clone().add(V(0.5, -0.06, 0.21)), look: h.clone().add(V(0.02, -0.07, 0.03)), fov: 32 }; },
+      cues: [0.5, 0.72, 0.95, 1.16, 1.4, 1.62, 1.86, 2.1].map((t, i) => [t, sound("dice" + (1 + (i % 4)), { gain: 0.24, rate: 1.4 + 0.05 * i, dur: 0.16 })]),
       frame(t) {
-        const k = span(t, 0.3, 1.5);
+        const h = headOf(tobias), s = span(t, 0.35, 0.8) * (1 - span(t, 2.2, 2.7)), w = Math.sin(t * 27);
         tobias.haste = 30;
-        tobias.reach = V(-0.53, TOP + 0.2 - 0.135 * k, 0.19 - 0.01 * k);
-        tobias.gripTo = t > 1.45 ? 1 : 0;
+        tobias.reach = V(h.x + 0.2, h.y - 0.4 + 0.016 * w * s, h.z + 0.13 + 0.012 * Math.cos(t * 23) * s);
       } },
     { id: "dont", dur: 3.8, line: { ...l16, at: 0.3 }, shake: 0.8,
       enter() { slab.visible = true; ines.root.visible = false; tobias.root.visible = false; W.lights.hemi.intensity = 0.6; wren.calm = 0.25; wren.root.rotation.y -= 0.8; },
@@ -383,7 +306,7 @@ export async function play(ctx) {
       },
       frame(t) { wren.look = t < 1 ? V(-0.95, 0.95, 0.0) : V(-1.05, 0.9, -0.15); lantern(V(0.15, 1.75, -1.15), 0.2); } },
     { id: "throw", dur: 6, shake: 0.6,
-      enter() { slab.visible = true; die.visible = true; for (const p of [tobias, ines, wren]) p.root.visible = false; },
+      enter() { slab.visible = true; die.visible = true; for (const p of [tobias, ines, wren]) p.root.visible = false; A.music(null, { out: 0.3 }); },
       cam: () => ({ pos: V(0.1, T.BOARD_Y + 0.085, 0.47), to: V(0.07, T.BOARD_Y + 0.062, 0.42), look: V(0, T.BOARD_Y + 0.04, 0.05), fov: 36 }),
       cues: [[0.55, sound("wooden_01", { gain: 0.6 })], [1.15, sound("wooden_02", { gain: 0.45 })], [1.6, sound("wooden_03", { gain: 0.3 })], [1.95, sound("dice2", { gain: 0.3, rate: 0.7 })], [3.2, sound("dice3", { gain: 0.18, rate: 0.55 })]],
       frame(t) {
@@ -398,21 +321,23 @@ export async function play(ctx) {
         W.lights.cold.intensity = 3 * (1 - sink);
         W.uniforms().black.value = span(t, 5.2, 5.9);
       } },
-    { id: "black", dur: 10.5, shake: 0,
+    { id: "black", dur: 13.5, shake: 0,
       enter() { W.uniforms().black.value = 1; },
       cam: () => ({ pos: V(0, 1.4, 1.2), look: V(0, 0.9, 0), fov: 50 }),
       cues: [0, 1, 2].map((i) => [0.5 + i * 1.6, sound(i % 2 ? "noise_02" : "noise_01", { gain: 0.3 + i * 0.18, rate: 0.55, low: 800 + i * 350, pos: [-5.5 + i * 2, 0.1, -0.3], dur: 1.4 })]),
       frame(t) {
         W.uniforms().black.value = 1;
-        const at = [5.2, 6.8, 8.4], i = at.findLastIndex((s) => t >= s), cap = document.querySelector(".film__cap");
+        const at = [5.2, 6.8, 8.4, 10.8], i = at.findLastIndex((s) => t >= s), cap = document.querySelector(".film__cap");
         if (cap && i >= 0 && cap.textContent !== D.AFTER[i]) { cap.className = "film__cap"; cap.textContent = D.AFTER[i]; }
       } },
   ];
 
-  A.scene({ rain: 0.34 });
+  A.scene({ rain: 0.34, music: null });
   const clean = () => {
     W.scene.remove(set);
-    front.pivot.remove(handle);
+    handle.rotation.x = 0;
+    fire.userData.stop();
+    lift(0);
     front.set(0);
     for (const p of [tobias, ines, wren]) p.dispose();
     die.visible = true;
@@ -428,6 +353,6 @@ export async function play(ctx) {
   await Film.play(shots, { reset });
   watch();
   W.uniforms().black.value = 1;
-  A.scene({});
+  A.scene({ rain: 0.12, dull: true, music: null });
   clean();
 }

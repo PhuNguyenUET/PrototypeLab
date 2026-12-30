@@ -3,27 +3,27 @@
 import * as W from "./world.js";
 import * as A from "./audio.js";
 import * as M from "./minis.js";
+import { flame } from "./stage.js";
+import { candle as waxCandle } from "./things.js";
 import * as T from "./table.js";
 import { blood, stutter } from "./stage.js";
 import * as Blood from "./blood.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
+import * as Telly from "./telly.js";
+import { sitting, onTheFloor, FROM, flicker, END, pace } from "./girl.js";
+import { mirrorGlass, painting } from "./clues.js";
 
 const { THREE, G, mesh, plain, tween } = W;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let P, getRun, neighbour = null, print = null, candle = null, seed = 1, key = "", moved = [], breath = 40, breathing = 0, sweep = 0;
+let P, getRun, sitter = null, print = null, candle = null, seed = 1, key = "", moved = [], breath = 40, breathing = 0, sweep = 0;
 const chance = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
 
 export function init(parlour, run) {
   P = parlour;
   getRun = run;
-  candle = new THREE.Group();
-  const stick = mesh(new THREE.CylinderGeometry(0.014, 0.016, 1, 12), plain(0xd9c9a0, { roughness: 0.5 }), 0, 0.5, 0);
-  const flame = mesh(new THREE.SphereGeometry(0.006, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffc77a }), 0, 0, 0, false);
-  flame.scale.y = 2.2;
-  candle.add(stick, flame, mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.006, 16), plain(0x8a6a30, { metalness: 0.8, roughness: 0.4 }), 0, 0.003, 0));
-  candle.userData = { stick, flame };
+  candle = waxCandle(0.0145, flame(0, 0, 0, 0.034, 0.6, true));
   candle.position.set(-0.585, T.TOP, 0.3);
   W.scene.add(candle);
   const red = new THREE.MeshBasicMaterial({ color: 0x5a0b08, transparent: true, opacity: 0.8, depthWrite: false });
@@ -39,13 +39,58 @@ export function init(parlour, run) {
     if (p && Math.hypot(p.x, p.z) < 0.66) { print.position.copy(p); print.visible = true; }
   });
   W.onFrame(update);
+  beam = new THREE.SpotLight(0xa9c0ea, 0, 6, 0.62, 0.7, 1.3); beam.position.copy(FROM); beam.target.position.set(0.95, 0, -0.75); W.scene.add(beam, beam.target);
+  // the parlour's own mirror, and a picture that has always hung there
+  const box = new THREE.Box3().setFromObject(P.picture2), high = box.max.y - box.min.y, wide = box.max.z - box.min.z;
+  glass = mirrorGlass(wide * 0.8, high * 0.82);
+  glass.position.set(P.picture2.position.x - (box.max.x - box.min.x) - 0.004, (box.max.y + box.min.y) / 2, (box.max.z + box.min.z) / 2);
+  glass.rotation.y = -Math.PI / 2;
+  P.group.add(glass);
+  const hung = painting("ophelia", 0.95), fid = painting("dog", 0.62);
+  hung.position.set(-2.53, 1.62, 0.55); hung.rotation.y = Math.PI / 2;
+  fid.position.set(P.picture.position.x - 0.03, 1.55, P.picture.position.z); fid.rotation.y = Math.PI / 2;
+  P.picture.visible = false;
+  P.group.add(hung, fid);
+}
+
+// ---------- the storm, and what it shows ----------
+let glass = null, storm = 35, flash = -1, n = 0, cold = null, shade = null, making = false, beam = null, chime = 80, held = 0;
+function calm() { if (cold !== null) { W.lights.cold.intensity = cold; cold = null; } flash = -1; if (beam) beam.intensity = 0; P.window.state.flash = 0; shade?.userData.there(0); }
+/** For checks: lightning, now. */
+export const strike = (k = 1) => { pace.k = k; storm = 0; n = 1; };
+function weather(r, dt) {
+  const on = P.group.visible && T.T.root.visible && T.T.view !== "stage" && !document.querySelector(".film");
+  glass?.userData.step(dt, on);
+  if (!on) { if (flash >= 0) calm(); return; }
+  if (r.stats.squares > 2 && !shade && !making) { making = true; onTheFloor(P).then((m) => { shade = m; P.group.add(m); }).catch(() => {}); }
+  if (flash < 0 && (storm -= dt) <= 0) {
+    storm = 38 + Math.random() * 55; flash = 0; n++; cold = W.lights.cold.intensity;
+    A.play("thunder", { gain: 0.15 + Math.random() * 0.1, delay: 0.8 + Math.random() * 1.6, low: 900, rate: 0.85 + Math.random() * 0.25 });
+  }
+  if (flash >= 0) {
+    flash += dt * pace.k;
+    const k = flicker(flash);
+    P.window.state.flash = k;
+    W.lights.cold.intensity = cold + 9 * k;
+    if (beam) beam.intensity = 60 * k;
+    shade?.userData.there(n % 2 === 0 ? Math.min(1, k * 2.2) : 0); // nobody is sitting there
+    if (flash > END) calm();
+  }
+  // the clock forgets itself: it holds its breath and catches up, or it strikes ten past four
+  if (held > 0) { if ((held -= dt) <= 0) { A.clock.on = true; for (let i = 0; i < 5; i++) A.play(i % 2 ? "tick2" : "tick1", { pos: A.clock.pos, gain: 0.3, delay: i * 0.17 }); } }
+  else if (A.clock.on && (chime -= dt) <= 0) {
+    chime = 95 + Math.random() * 120;
+    if (Math.random() < 0.55) { A.clock.on = false; held = 4 + Math.random() * 3; }
+    else for (let i = 0; i < 4; i++) A.play("bell1", { pos: A.clock.pos, gain: 0.13, rate: 0.42, low: 700, delay: i * 1.7 });
+  }
 }
 
 export function reset() {
   for (const undo of moved.splice(0)) undo();
   key = "";
   breathing = 0;
-  if (neighbour) neighbour.visible = false;
+  sitter?.dispose(); sitter = null;
+  calm();
   if (print) print.visible = false;
 }
 
@@ -73,18 +118,14 @@ export function scene(name) {
 }
 
 /** The die is in the air: very rarely the tall chair is taken until it settles. */
-export function roll(settled) {
+export async function roll(settled) {
   const r = getRun();
   if (!r || still() || G.auto) return;
-  if (settled) { if (neighbour) neighbour.visible = false; return; }
+  if (settled) { sitter?.dispose(); sitter = null; return; }
   if (r.stats.squares < 8 || r.sanity > 80 || Math.random() > 0.05) return;
-  if (!neighbour) {
-    neighbour = M.figure("neighbour", { h: 0.8, finish: "paint", base: null, tint: 0x3a332e, shadow: false });
-    neighbour.position.set(0, T.TOP - 0.06, -0.72);
-    neighbour.rotation.y = 1.36;
-    W.scene.add(neighbour);
-  }
-  neighbour.visible = true;
+  // for as long as the die is in the air
+  if (!sitter) { sitter = await sitting(); W.scene.add(sitter.root); }
+  tween(0.5, (k) => sitter?.there(0.9 * k));
 }
 
 /** You knocked. Sometimes one more answers, from under the table. */
@@ -135,11 +176,7 @@ function room(r, dt) {
       if (o.doll) { const d = M.figure("daughter", { h: 0.62, finish: "paint", base: null, tint: 0x8a7f76 }); d.position.set(0, 0.5 - T.TOP, -1.4); left.add(d); }
     }
   }
-  if (!P.tvScreen.userData.own) P.tvScreen.userData.own = P.tvScreen.material;
-  if (T.T.view !== "stage" && P.tvScreen.material === P.tvScreen.userData.own) {
-    P.tvScreen.visible = on && !!o.tv;
-    if (P.tvScreen.visible) P.tvScreen.material.color.setScalar(G.reducedFlicker ? 0.5 : 0.35 + 0.3 * Math.random());
-  }
+  if (T.T.view !== "stage") Telly.idle(P, on && !!o.tv, dt);
   if (!on || still() || T.T.view === "stage" || G.auto) return;
   // it still comes through the ceiling
   if (o.blood > 1 && (drip -= dt) <= 0) {
@@ -159,12 +196,11 @@ function update(dt) {
   u.eye.value = eye;
   u.thin.value = G.thinView ? 1 : 0;
   candle.visible = !!r && T.T.root.visible && P.group.visible && T.T.view !== "stage";
-  if (!r) { print.visible = false; return; }
+  if (!r) { print.visible = false; if (flash >= 0) calm(); return; }
+  weather(r, dt);
   // a little less wax the less of you there is; never mentioned
   const h = 0.018 + 0.075 * Math.max(0, Math.min(1, r.sanity / D.SANITY.start));
-  candle.userData.stick.scale.y = h;
-  candle.userData.stick.position.y = h / 2;
-  candle.userData.flame.position.y = h + 0.012;
+  candle.userData.set(h);
   if (!R.relic(r, "finger")) print.visible = false;
   // your shadow was given away: nothing on your side of the table throws one
   if (R.relic(r, "shadow") && (sweep -= dt) <= 0) {
