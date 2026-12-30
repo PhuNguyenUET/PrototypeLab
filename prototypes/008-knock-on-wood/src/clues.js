@@ -221,9 +221,9 @@ export function mirrorGlass(w, h, { signs = [], oval = true } = {}) {
   const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m), to = V(0, 0, 0);
   const eye = V(0, 0, 0), at = V(0, 0, 0), dir = V(0, 0, 0), turned = new THREE.Quaternion(), up = V(0, 0, 0);
   const last = V(0, 0, 0);
-  const patience = () => 25 + Math.random() * 15; // seconds: few will ever stand here that long, and nobody is told
-  let looked = 0, wait_ = patience(), seen = 0, gap = 0;
-  const gone = () => { u.it.value = u.awake.value = 0; looked = seen = gap = 0; if (she?.of === o && she.p) she.p.look = null; return 0; };
+  const patience = () => 8 + Math.random() * 4, visit = () => 4 + Math.random() * 2; // seconds until she comes, and how long she is there
+  let looked = 0, wait_ = patience(), stays = visit(), seen = 0, gap = 0;
+  const gone = () => { if (seen > 0.4) { wait_ = 1.6 * patience(); stays = visit(); } u.it.value = u.awake.value = 0; looked = seen = gap = 0; if (she?.of === o && she.p) she.p.look = null; return 0; };
   o.userData = { u, step(dt, on = true) {
     u.t.value += dt;
     o.worldToLocal(eye.copy(W.camera.position));
@@ -243,16 +243,18 @@ export function mirrorGlass(w, h, { signs = [], oval = true } = {}) {
     // she only comes for somebody who stands in front of it, looks into it and keeps still
     up.project(W.camera);
     const into = on && d < 2.5 && eye.z > 0.25 && Math.abs(eye.x) < eye.z * 0.95 && up.z < 1 && Math.abs(up.x) < 0.8 && Math.abs(up.y) < 0.85;
-    if (!into || walks) { if (seen > 0.4) wait_ = 2 * patience(); gone(); draw(); return 0; } // one step, and there never was anybody
+    if (!into || walks) { gone(); draw(); return 0; } // one step, and there never was anybody
     if (!there || (looked += dt) < wait_) { draw(); return 0; }
     if (!seen) { she.p.pose("stand", 1.2); she.p.look = at.set(0.1, -0.9, 0.2); she.p.lookK = 1; she.p.snap(); }
     seen += dt;
-    // she comes like a bad light: there, not there, there. And now and then she isn't, for a moment
-    if (G.reducedFlicker) u.it.value = Math.min(1, seen / 1.6);
+    if (seen >= stays) { gone(); draw(); return 0; }
+    // she comes like a bad light: there, not there, there. In between she keeps failing, and she goes the way she came
+    const near = Math.min(seen, stays - seen);
+    if (G.reducedFlicker) u.it.value = Math.min(1, near / 1.2);
     else {
-      if (seen > 2 && (gap -= dt) < -0.14) gap = 0.5 + Math.random() * 2.4;
-      const COMES = [[0, 0.09, 0.5], [0.22, 0.29, 0.35], [0.5, 0.66, 0.85], [0.78, 0.84, 0.5], [0.98, 99, 1]], k = COMES.find(([a, b]) => seen >= a && seen < b)?.[2] || 0;
-      u.it.value = k * (seen > 2 && gap < 0 ? 0.08 + Math.random() * 0.4 : 0.93 + 0.07 * Math.sin(seen * 23) * Math.sin(seen * 7.1));
+      if (seen > 1.4 && (gap -= dt) < -0.12) gap = 0.2 + Math.random() * 0.9;
+      const COMES = [[0, 0.09, 0.5], [0.22, 0.29, 0.35], [0.5, 0.66, 0.85], [0.78, 0.84, 0.5], [0.98, 99, 1]], k = COMES.find(([a, b]) => near >= a && near < b)?.[2] || 0;
+      u.it.value = k * (seen > 1.4 && gap < 0 ? 0.08 + Math.random() * 0.4 : 0.93 + 0.07 * Math.sin(seen * 23) * Math.sin(seen * 7.1));
     }
     const knows = seen > 1.3; // then she looks up, at you
     o.getWorldPosition(up);

@@ -412,7 +412,7 @@ die), and the line under the first shot of the table: there are three pieces on 
 the endings each say one more thing, and none says all of it.
 
 **Somebody sits in the tall chair.** Never seen, only her shadow: on the floor when lightning comes from the window, in the chair behind the menu, across from you in the dice game.
-A girl. In a mirror you see yourself only as a shadow. Stand still for a very long time (25 to 40 seconds) and there is a second one behind you, flickering; move, and it is gone. Nobody is told. The clock stops, and catches up.
+A girl. In a mirror you see yourself only as a shadow. Stand still for about ten seconds and there is a second one behind you. It flickers for 4 to 6 seconds and goes by itself, or at once if you move; the next time takes longer. Nobody is told. The clock stops, and catches up.
 
 ## Rows
 - **Near blows are struck from the front row and land on the front row.** They reach the back row only when nobody stands in front. This
