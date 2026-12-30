@@ -157,8 +157,8 @@ async function cast() {
   const r = run(), f = F, gen = G.gen, gone = () => gen !== G.gen || F !== f || !r.fight;
   if (r.fight.die !== null) { if (!f.told) { await T.keepDie(r.fight.die, Object.values(r.fight.extra), true); dieTag(); f.told = true; } return; }
   if (!r.fight.queue.length) return;
-  if (!G.auto) { await beat(0.15); if (gone()) return; } // the bell is still ringing
-  T.T.pace = 0.7;
+  if (!G.auto) { await beat(0.35); if (gone()) return; } // the bell is still ringing
+  T.T.pace = 1;
   R.throwTurn(r);
   T.T.ctx.commit();
   await T.throwDie(r.fight.die, { extra: Object.values(r.fight.extra) });
@@ -171,7 +171,7 @@ async function cast() {
   U.root.classList.add("ui--told");
   wait(0.5).then(() => U.root.classList.remove("ui--told"));
   for (const u of living("you")) if (R.orderOf(r, u.key)) u.fig.userData.glow(0xffa850, 0.3);
-  await beat(0.45);
+  await beat(0.75);
   if (gone()) return;
   await T.keepDie(r.fight.die, Object.values(r.fight.extra));
 }
@@ -772,11 +772,11 @@ async function lunge(a, b) {
   const to = from.clone().addScaledVector(dir, Math.max(0.02, Math.min(far - 0.085, far * 0.72))), pull = from.clone().addScaledVector(dir, -0.026);
   const yaw0 = a.fig.rotation.y, turn = Math.atan2(dir.x, dir.z) - yaw0, d = Math.atan2(Math.sin(turn), Math.cos(turn)), heavy = a.side === "foe" ? 1.15 : 1;
   const lean = (k) => { a.g.rotation.x = dir.z * k; a.g.rotation.z = -dir.x * k; };
-  await move(0.17 * heavy, (k) => { a.g.position.lerpVectors(from, pull, k); a.g.position.y = from.y + 0.014 * k; a.fig.rotation.y = yaw0 + d * k; lean(-0.2 * k); });
+  await move(0.24 * heavy, (k) => { a.g.position.lerpVectors(from, pull, k); a.g.position.y = from.y + 0.014 * k; a.fig.rotation.y = yaw0 + d * k; lean(-0.2 * k); });
   const up = a.g.position.y;
-  await move(0.13, (k) => { a.g.position.lerpVectors(pull, to, k); a.g.position.y = up + Math.sin(k * Math.PI) * 0.04 - (up - from.y) * k; lean(-0.2 + 0.58 * k); }, (k) => k * k);
+  await move(0.15, (k) => { a.g.position.lerpVectors(pull, to, k); a.g.position.y = up + Math.sin(k * Math.PI) * 0.04 - (up - from.y) * k; lean(-0.2 + 0.58 * k); }, (k) => k * k);
   return async () => {
-    await move(0.28 * heavy, (k) => { a.g.position.lerpVectors(to, from, k); a.g.position.y = from.y + Math.sin(k * Math.PI) * 0.032; a.fig.rotation.y = yaw0 + d * (1 - k); lean(0.38 * (1 - k) ** 2 - 0.07 * Math.sin(k * Math.PI)); });
+    await move(0.44 * heavy, (k) => { a.g.position.lerpVectors(to, from, k); a.g.position.y = from.y + Math.sin(k * Math.PI) * 0.032; a.fig.rotation.y = yaw0 + d * (1 - k); lean(0.38 * (1 - k) ** 2 - 0.07 * Math.sin(k * Math.PI)); });
     A.clack(from.toArray(), 0.16);
   };
 }
@@ -865,7 +865,7 @@ async function play(events) {
           U.floater(over(u), [U.ico(icon), "−" + e.n, ...(e.mul || []).flatMap(([i, t]) => [U.ico(i), t])], "hurt");
         }
         tag(u);
-        await beat(0.2);
+        await beat(0.3);
         break;
       }
       case "block": {
@@ -876,19 +876,19 @@ async function play(events) {
         rock(u, 0.35, by !== u ? by : null);
         U.floater(over(u), [U.ico("shield"), e.n], "guard");
         tag(u);
-        await beat(0.12);
+        await beat(0.2);
         break;
       }
       case "miss": if (u) { if (e.why === "ward") { await home(); rock(u, 0.2); A.play("knock2", { gain: 0.3, low: 700, pos: u.g.position.toArray() }); } U.floater(over(u), e.why === "ward" ? [U.ico("ward"), "Ward"] : "nothing", "guard"); await beat(0.3); } break;
       case "heal": if (u) { u.hp = e.hp; if (e.n > 0) { U.floater(over(u), [U.ico("heal"), "+" + e.n], "heal"); tag(u); await beat(0.25); } } break;
-      case "guard": if (u) { u.guard = e.guard; tag(u); if (e.n > 0) { A.clack(u.g.position.toArray(), 0.2); U.floater(over(u), [U.ico("shield"), "+" + e.n], "guard"); await beat(0.12); } } break;
+      case "guard": if (u) { u.guard = e.guard; tag(u); if (e.n > 0) { A.clack(u.g.position.toArray(), 0.2); U.floater(over(u), [U.ico("shield"), "+" + e.n], "guard"); await beat(0.2); } } break;
       case "status": {
         if (!u) break;
         const s = D.STATUS[e.st];
         const had = u.st[e.st];
         if (e.n > 0) u.st[e.st] = e.n; else delete u.st[e.st];
         tag(u);
-        if (e.n > 0 && s) { U.floater(over(u), [U.ico(s.icon), s.name], "curse"); await beat(0.16); }
+        if (e.n > 0 && s) { U.floater(over(u), [U.ico(s.icon), s.name], "curse"); await beat(0.28); }
         else if (had && s) U.floater(over(u), [U.ico(s.icon), s.name + " gone"], "guard");
         break;
       }
@@ -900,13 +900,13 @@ async function play(events) {
         const skill = D.SKILLS[e.id];
         const t = unit(e.target);
         const yaw0 = u.fig.rotation.y, yaw1 = t && t.side === "foe" ? Math.atan2(t.g.position.x - u.g.position.x, t.g.position.z - u.g.position.z) : Math.PI;
-        await move(0.12, (k) => { u.fig.rotation.y = yaw0 + Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0)) * k; });
+        await move(0.18, (k) => { u.fig.rotation.y = yaw0 + Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0)) * k; });
         // its name and its sum in one: what is done is seen a moment later anyway
         const what = skill || (e.id === "attack" ? R.basicOf(run().pieces[e.who]) : null), sum = e.die !== null && e.parts ? sumText({ ...e.parts, die: e.parts.die }) : "";
-        if (what || sum) { U.floater(over(u), [...(what ? [U.ico(what.icon)] : []), ...(skill ? [skill.name] : []), ...(sum ? [sum] : [])], sum ? "sum" : "name"); await beat(skill ? 0.42 : 0.26); }
+        if (what || sum) { U.floater(over(u), [...(what ? [U.ico(what.icon)] : []), ...(skill ? [skill.name] : []), ...(sum ? [sum] : [])], sum ? "sum" : "name"); await beat(skill ? 0.6 : 0.4); }
         break;
       }
-      case "act": await home(); if (u) { u.fig.userData.glow(0x803010, 0.5); await beat(0.15); mark(u); } break;
+      case "act": await home(); if (u) { u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); } break;
       case "skip": if (u) { U.floater(over(u), e.why === "watched" ? [U.ico("eye"), "Still"] : e.why === "behind" ? [U.ico("shift"), "Too far"] : [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
       case "buttons": if (e.n) await Keep.buttons({ look: true }); break;
       case "freed": if (u) { setCaptive(u, false); await layout(0.6); refresh(); } break;
@@ -981,7 +981,7 @@ async function ring() {
     commit();
     clearThreads();
     refresh();
-    await beat(0.2);
+    await beat(0.45);
     if (gone()) return;
     if (first.length) { await play(first); if (gone()) return; }
   }
@@ -993,7 +993,7 @@ async function ring() {
       const roll = r.roll, u = unit(roll.pid);
       F.acting = u;
       A.clack(u.g.position.toArray(), 0.18);
-      await layout(0.16);
+      await layout(0.3);
       refresh();
       u.fig.userData.glow(0xffa850, 0.35);
       const events = R.applyAction(r);
@@ -1002,15 +1002,15 @@ async function ring() {
       F.acting = null;
       if (gone()) return;
       sync();
-      layout(0.22);
+      layout(0.3);
       refresh();
-      await beat(0.05);
+      await beat(0.18);
       continue;
     }
     break;
   }
   if (gone() || r.fight.over) return;
-  await beat(0.12);
+  await beat(0.25);
   const events = R.endTurn(r);
   r.roll = null;
   commit();
