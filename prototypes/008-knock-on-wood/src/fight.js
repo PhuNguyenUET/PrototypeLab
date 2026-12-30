@@ -1,7 +1,7 @@
 // Fights. Pure: everything is in run.fight, every change is told as an event, in order.
 import * as D from "./data.js";
 import * as C from "./core.js";
-const { rand, randInt, pick, has, relic, up, isHeal } = C;
+const { rand, randInt, pick, has, relic, up } = C;
 
 const other = (row) => (row === "front" ? "back" : "front");
 export const foeDef = (e) => (e.type === "piece" ? { name: D.ROLES[e.pid].name, row: "front" } : D.ENEMIES[e.type]);
@@ -23,7 +23,8 @@ export function posted(run, pid) {
   if (pid === "knight") return q.from === "back";
   if (pid === "gambler") return q.from !== q.row && !q.dodged;
   if (pid === "brute") return piecesIn(run, "front").length === 1;
-  return pid === "guard" || pid === "shield" ? piecesIn(run, "back").length > 0 : ["wizard", "priest", "mourner"].includes(pid) ? piecesIn(run, "front").length > 0 : true;
+  if (pid === "minstrel") return run.fight.turn % 3 === 0;
+  return pid === "guard" || pid === "shield" ? piecesIn(run, "back").length > 0 : ["wizard", "priest", "mourner", "abbess", "monk"].includes(pid) ? piecesIn(run, "front").length > 0 : true;
 }
 const foeCovered = (run, e) => e.row === "back" && inRow(run, "front").length > 0;
 /** It shields those behind it: a coffin always, others for a turn (move: wall). Not while it is Held. */
@@ -62,10 +63,17 @@ function foeRow(run, e, row, events, why) {
   events.push({ t: "row", who: e.key, row, why });
   if (has(run, "scraper")) hurtFoe(run, e, 6, "scraper", events);
 }
+/** What is on a piece when a fight begins. */
+function startsWith(run, p) {
+  const b = D.BACK[p.back] || {}, ward = (relic(run, "bobble") ? 1 : 0) + (b.ward || 0);
+  return { ...(ward && { ward }), ...(b.own && { rot: b.own }) };
+}
+/** It came back stiff: it stays in the row it was put in. */
+const stiff = (run, pid) => run.pieces[pid]?.back === "stiff";
 /** Something moves one of yours, for this fight only: where you put it is where it starts the next one. */
 function shove(run, pid, row, events, why, by) {
   const f = run.fight, q = f.pieces[pid];
-  if (!q || f.over || q.row === row || q.st.nailed || piecesRow(f, row) >= D.ROW_SIZE) return false;
+  if (!q || f.over || q.row === row || q.st.nailed || stiff(run, pid) || piecesRow(f, row) >= D.ROW_SIZE) return false;
   q.row = row;
   events.push({ t: "row", who: pid, row, why, by });
   return true;
@@ -81,6 +89,14 @@ export function pickEncounter(run) {
     if (at.length) return pick(run, at);
   }
   return pick(run, list);
+}
+/** One of the three boxes: a fight of its own rung, easier or harder than it would be on the board. What it is worth is D.DARES. */
+export function startDare(run, id) {
+  const x = D.DARES[id], list = D.ACTS[run.act].fights.map((e, i) => ({ ...e, id: run.act + ":" + i })), near = Math.min(...list.map((e) => Math.abs(e.rung - x.rung))), at = list.filter((e) => Math.abs(e.rung - x.rung) === near), fresh = at.filter((e) => !run.met.includes(e.id));
+  const enc = pick(run, fresh.length ? fresh : at), plain = run.plain, events = startFight(run, "fight", null, { ...enc, k: (enc.k || 1) * x.k });
+  run.plain = plain; // the board does not get any further for it
+  run.fight.prize = id;
+  return events;
 }
 /** One written encounter, by board and place in its list. */
 export const startEncounter = (run, act, i) => startFight(run, "fight", null, { ...D.ACTS[act].fights[i], id: act + ":" + i });
@@ -100,17 +116,18 @@ export function startFight(run, kind, types, enc) {
   const f = run.fight = { kind, types: [...types], turn: 0, foes: [], pieces: {}, nextKey: 1, over: null, milk: false, tooth: false, bell: false,
     queue: [], ringing: false, spare: 0, doom: null, doomWait: 0, die: null, extra: {}, rule: enc?.rule || null, title: enc?.title || "", id: enc?.id || null, k: enc?.k || 1 };
   if (enc?.hold !== undefined || enc?.rule === "hold") Object.assign(f, { hold: enc.n, more: [...enc.more], spawned: 0 });
-  if (enc?.waves) f.waves = enc.waves.map((w) => [...w]);
+  if (enc?.waves) { f.waves = enc.waves.map((w) => [...w]); f.waveOf = f.waves.length + 1; }
   for (const id of run.party) {
     const p = run.pieces[id];
     if (piecesRow(f, p.row) >= D.ROW_SIZE) p.row = other(p.row);
-    f.pieces[id] = { row: p.row, guard: (relic(run, "headphones") ? D.RELIC_N.headphones : 0) + (has(run, "photo") ? 4 : 0), st: {}, cds: {}, acted: false, attacked: false };
+    f.pieces[id] = { row: p.row, guard: (relic(run, "headphones") ? D.RELIC_N.headphones : 0) + (has(run, "photo") ? 4 : 0), st: startsWith(run, p), cds: { ...p.slow }, acted: false, attacked: false };
   }
   const extra = run.foesNext;
   types.forEach((t, i) => addFoe(run, t, enc?.rows?.[i] ? { row: enc.rows[i] } : {}));
   for (const e of f.foes) {
     if (extra.sharp) e.st.sharp = extra.sharp;
     if (extra.held) e.st.held = extra.held;
+    if (extra.cracked) e.st.cracked = extra.cracked;
     const rot = (has(run, "matchbox") ? 3 : 0) + (relic(run, "watch") ? 6 : 0);
     if (rot) e.st.rot = rot;
     if (traitOf(e) === "asleep") { e.flags.sleep = D.TRAITS.sleepTurns; e.guard = D.TRAITS.sleepGuard; }
@@ -225,8 +242,8 @@ export function intentOf(run, e) {
     if (m.k === "strike") {
       if (m.step) { add("shift", "Moves up", "Somebody is in its way. It moves to its front row" + (strong(e) ? " and attacks." : " and can't do more."), { tag: "step" }); if (!strong(e)) continue; }
       const named = traitOf(e) === "names" && m.aim?.[0];
-      add(m.far ? "far" : "sword", m.far ? "Ranged attack" : "Attack", `${m.n} damage${m.x > 1 ? `, ${m.x} times` : ""}.${also(m)}${m.push ? " Knocks whoever it hurts into your back row." : m.pull ? " Drags whoever it hurts into your front row." : ""}`,
-        { n: m.n, ...(m.x > 1 && { x: m.x }), ...inf(m), ...((m.push || m.pull) && { shift: true }), ...(named && { pid: named }) });
+      add(m.far ? "far" : "sword", m.far ? "Ranged attack" : "Attack", `${m.n} damage${m.x > 1 ? `, ${m.x} times` : ""}.${also(m)}${m.push ? " Knocks whoever it hurts into your back row." : m.pull ? ` Drags whoever it hurts into your front row${m.lock ? ` and locks it there for ${m.lock === 1 ? "a turn" : m.lock + " turns"}` : ""}.` : ""}`,
+        { n: m.n, ...(m.x > 1 && { x: m.x }), ...(m.lock ? { st: ["nailed", m.lock] } : inf(m)), ...((m.push || m.pull) && { shift: true }), ...(named && { pid: named }) });
     } else if (m.k === "all") add("sword-all", "Attack on everybody", `${m.n} damage to every piece, wherever it stands.${also(m)}`, { n: m.n, ...inf(m) });
     else if (m.k === "crowd") add("crowd", "Attack on everybody", `${m.n} damage to every piece: ${m.base} for each one in the fuller of your rows.`, { n: m.n });
     else if (m.k === "row") add("sword-row", "Attack on a whole row", `${m.n} damage to every piece in the row that is lit.`, { n: m.n, row: m.row });
@@ -251,15 +268,22 @@ export function intentOf(run, e) {
   return done();
 }
 
+/** How many turns a skill still rests. A long rest is kept on the piece itself: the next fight goes on with it. */
+function rests(run, pid, id, n) {
+  run.fight.pieces[pid].cds[id] = n;
+  if (D.SKILLS[id].slow) (run.pieces[pid].slow ||= {})[id] = n;
+}
 function startTurn(run, events) {
   const f = run.fight;
   f.turn++;
   f.spare = relic(run, "spareKey") ? 1 : 0;
   f.queue = [];
+  f.went = [];
   f.ringing = false;
   events.push({ t: "turn", n: f.turn });
   // the turn's die: one for your whole side, thrown when the bell has been rung. Heirloom dice go with it
   f.die = null;
+  f.wing = false;
   f.extra = {};
   for (const from of ["milktooth", "knuckle"]) {
     const die = D.EXTRA_DIE[C.heir(run, from)];
@@ -272,7 +296,7 @@ function startTurn(run, events) {
     q.acted = false;
     delete q.done; delete q.twice; delete q.repeated; delete q.dodged; delete q.wept;
     q.from = q.row;
-    for (const k in q.cds) if (q.cds[k] > 0) q.cds[k]--;
+    for (const k in q.cds) if (q.cds[k] > 0) rests(run, id, k, q.cds[k] - 1);
     delete q.st.hidden; delete q.st.thorns; delete q.st.taunt;
   }
   if (f.pieces.priest && posted(run, "priest")) for (const id of piecesIn(run, "front")) guardUp(run, id, D.POST.priest, events);
@@ -386,6 +410,7 @@ function killFoe(run, e, events) {
   const f = run.fight;
   f.foes = f.foes.filter((x) => x !== e);
   events.push({ t: "die", who: e.key });
+  if (f.pieces.headsman && posted(run, "headsman")) C.healPiece(run, "headsman", D.POST.headsman, events);
   if (e.flags.took) C.addButtons(run, 2 * e.flags.took, events);
   if (e.key === f.keeper) freeCaptive(run, events);
   // a pair on one string: the other raises it, if it is still up when their turn is over
@@ -402,11 +427,17 @@ function killFoe(run, e, events) {
   if (next) { f.foes.length = 0; planNew(run, addFoe(run, next, {}, events), events); }
   emptied(run, events);
 }
+/** [the wave that stands there, how many there are] */
+export const waveAt = (f) => { const of = f.waveOf || f.waves.length + 1; return [of - f.waves.length, of]; };
 /** Nothing of theirs is standing: the next group comes, or the fight is won. A hold is only won by waiting. */
 function emptied(run, events) {
   const f = run.fight;
   if (f.foes.length) return;
-  if (f.waves?.length) { for (const type of f.waves.shift()) addFoe(run, type, {}, events); }
+  if (f.waves?.length) {
+    const next = f.waves.shift(), [n, of] = waveAt(f);
+    events.push({ t: "wave", n, of });
+    for (const type of next) addFoe(run, type, {}, events);
+  }
   else if (!f.hold) {
     f.over ||= "won"; // not when the last of yours fell first
     events.push({ t: "won" });
@@ -429,7 +460,8 @@ function release(run, pid, events) {
 /** What keeps a piece that would fall at 1 HP: your tooth once a fight, the Ring once a run. */
 function saved(run, pid) {
   const f = run.fight, p = run.pieces[pid];
-  if (relic(run, "tooth") && !f.tooth) f.tooth = true;
+  if (pid === "spear" && !f.nine) f.nine = true;
+  else if (relic(run, "tooth") && !f.tooth) f.tooth = true;
   else if (C.heir(run, "ring") && !run.ringUsed) run.ringUsed = true;
   else return false;
   p.hp = 1;
@@ -475,9 +507,15 @@ function hitPiece(run, e, pid, n, events, m = {}) {
   if (!q || q.swallowed || q.captive) return;
   const by = e.key;
   if (q.st.hidden) { events.push({ t: "miss", who: pid, by }); return; }
+  if (q.st.ward > 0) {
+    events.push({ t: "miss", who: pid, by, why: "ward" });
+    if (q.st.ward > 1) status(run, pid, "ward", q.st.ward - 1, events, true); else { delete q.st.ward; events.push({ t: "status", who: pid, st: "ward", n: 0 }); }
+    return;
+  }
   if (has(run, "milk") && !f.milk) { f.milk = true; events.push({ t: "miss", who: pid, by }); return; }
   if (pid === "gambler" && posted(run, pid)) { q.dodged = true; events.push({ t: "miss", who: pid, by }); return; }
   if (q.st.cracked) n *= D.CRACK;
+  if (q.row === "front" && !f.wing && f.pieces.abbess && posted(run, "abbess")) { f.wing = true; n /= 2; }
   n = Math.ceil(n - 1e-9);
   if (relic(run, "tags")) n -= 2;
   // who stands in front, and what is tied to the back row
@@ -490,7 +528,7 @@ function hitPiece(run, e, pid, n, events, m = {}) {
   q.guard -= blocked;
   n -= blocked;
   if (blocked) events.push({ t: "block", who: pid, by, n: blocked, guard: q.guard, hp: p.hp });
-  const thorns = (q.st.thorns || 0) + (has(run, "splinter") ? 2 : 0);
+  const thorns = (q.st.thorns || 0) + (has(run, "splinter") ? 2 : 0) + (q.row === "front" && f.pieces.monk && posted(run, "monk") ? D.POST.monk : 0);
   if (n > 0) hurtPiece(run, pid, n, by, events);
   // what comes with the blow, if it got through
   if (m.inf && n > 0 && !f.over && f.pieces[pid] && !(m.inf[0] === "rot" && has(run, "soap"))) status(run, pid, m.inf[0], m.inf[1], events);
@@ -508,6 +546,7 @@ function hitPiece(run, e, pid, n, events, m = {}) {
   // knocked over backwards, and whoever stood behind it is in front now
   if (m.push && n > 0) shove(run, pid, "back", events, "push", by);
   if (m.pull && n > 0) shove(run, pid, "front", events, "pull", by);
+  if (m.lock && n > 0 && !f.over && f.pieces[pid]?.row === "front") status(run, pid, "nailed", Math.max(m.lock, q.st.nailed || 0), events, true);
   if (thorns && e.hp > 0) hurtFoe(run, e, thorns, pid, events);
 }
 
@@ -572,6 +611,7 @@ function foeMove(run, e, m, events, ctx) {
     case "turn":
       for (const id of free(run)) {
         const q = f.pieces[id];
+        if (stiff(run, id)) continue;
         q.row = other(q.row);
         events.push({ t: "row", who: id, row: q.row, why: "turn" });
       }
@@ -716,7 +756,7 @@ export function endTurn(run) {
 /** May the piece change row? Free until the bell. */
 export function canMove(run, pid) {
   const f = run.fight, q = f?.pieces[pid];
-  return !!q && !f.over && !f.ringing && !q.swallowed && !q.captive && ((!q.st.held && !q.st.nailed) || has(run, "hinge"));
+  return !!q && !f.over && !f.ringing && !q.swallowed && !q.captive && !stiff(run, pid) && ((!q.st.held && !q.st.nailed) || has(run, "hinge"));
 }
 /** Free until the bell, orders or not. swapPid takes the old place. */
 export function setRow(run, pid, row, swapPid) {
@@ -738,7 +778,7 @@ function anyBonus(run, pid) {
 }
 const guardExtra = (run) => up(run, "guard") + (has(run, "leg") ? 2 : 0);
 /** What an action is for, as far as the rows care. */
-const kindOf = (id, skill) => (id === "attack" ? "dmg" : id === "guard" ? "guard" : skill.ops.some((o) => o.dmg) ? "dmg" : skill.ops.some((o) => o.guard) ? "guard" : skill.ops.some((o) => o.heal) ? "heal" : skill.ops.some((o) => o.st === "rot") ? "rot" : "");
+const kindOf = (id, skill) => (id === "attack" ? "dmg" : id === "guard" ? "guard" : skill.ops.some((o) => o.dmg) ? "dmg" : skill.ops.some((o) => o.guard === "roll") ? "guard" : skill.ops.some((o) => o.heal) ? "heal" : skill.ops.some((o) => o.st === "rot") ? "rot" : "");
 /** What the row it stands in adds, and the statue's own rule there: [[what, n]]. */
 function rowParts(run, pid, kind) {
   const q = run.fight.pieces[pid], out = [], own = posted(run, pid), both = pid === "you", name = D.ROLES[pid].name;
@@ -746,9 +786,35 @@ function rowParts(run, pid, kind) {
   if ((kind === "guard" || kind === "heal") && (q.row === "back" || both)) out.push(["Behind", D.ROW.back]);
   if (own && pid === "wizard" && kind) out.push([name, D.POST.wizard * piecesIn(run, "front").length]);
   if (own && kind === "dmg" && ["brute", "knight", "soldier"].includes(pid)) out.push([name, D.POST[pid]]);
+  if (own && pid === "minstrel" && kind) out.push([name, D.POST.minstrel]);
+  if (kind === "dmg" && pid !== "chieftain" && run.fight.pieces.chieftain && posted(run, "chieftain")) out.push([D.ROLES.chieftain.name, D.POST.chieftain]);
   if (own && kind === "rot" && pid === "doctor") out.push([name, D.POST.doctor]);
   return out;
 }
+/** What its own way of striking adds because of when it acts, or how the others are. */
+function basicPart(run, pid) {
+  const f = run.fight, b = C.basicOf(run.pieces[pid]), q = f.pieces[pid], went = f.went || [];
+  if (b.grief) return b.grief * free(run).filter((id) => run.pieces[id].hp * 2 < run.pieces[id].max).length;
+  if (!b.order) return 0;
+  if (b.order === "moved") return q.from !== q.row ? b.n : 0;
+  const i = f.queue.findIndex((o) => o.pid === pid), now = f.ringing && run.roll?.kind === "fight" && run.roll.pid !== pid ? 1 : 0;
+  const at = i < 0 ? (f.ringing ? 0 : f.queue.length) : i, before = went.length + now + at;
+  if (b.order === "last") return i < 0 ? (f.ringing && f.queue.length ? 0 : b.n) : i === f.queue.length - 1 ? b.n : 0;
+  if (b.order === "first") return before ? 0 : b.n;
+  if (b.order === "beat") return Math.min(b.max, b.n * before);
+  const prev = at > 0 ? f.queue[at - 1].id : now ? run.roll.id : went[went.length - 1];
+  return prev === "attack" ? b.n : 0;
+}
+/** What it adds against this one: [[icon, "+4"]] and the number. Only for the plain Attack. */
+export function foeBonus(run, pid, key) {
+  const b = C.basicOf(run.pieces[pid]), e = foe(run, key);
+  const n = e && b.vs?.some((k) => (k === "low" ? e.hp * 2 < e.max : e.st[k] > 0)) ? b.n : 0;
+  return { n, mul: n ? [[b.icon, "+" + n]] : [] };
+}
+/** A skill with a number that isn't a long rest: what the relics for skills are about. */
+const counts = (id) => !!D.SKILLS[id] && !D.SKILLS[id].slow && needsDie(id, D.SKILLS[id]);
+/** The first skill with a number in this fight, as far as is known by now. */
+const firstSkill = (run, pid) => { const f = run.fight, i = f.queue.findIndex((o) => o.pid === pid); return !f.skilled && !(i < 0 ? f.queue : f.queue.slice(0, i)).some((o) => counts(o.id)) && !(run.roll?.kind === "fight" && run.roll.pid !== pid && counts(run.roll.id)); };
 /** What the base number of Attack or Guard is made of: [[what, n]], nothing that adds nothing. */
 export function baseParts(run, pid, id) {
   const f = run.fight, p = run.pieces[pid], q = f.pieces[pid];
@@ -757,8 +823,11 @@ export function baseParts(run, pid, id) {
   if (id === "attack") {
     add("Head", C.headInfo(p).atk);
     add("Carved", p.atk);
+    add(C.basicOf(p).name, basicPart(run, pid));
+    if (D.EDGES[p.edge]?.atk) add(D.EDGES[p.edge].name, D.EDGES[p.edge].atk);
     add("Practice", up(run, "atk"));
     if (relic(run, "cap")) add(D.RELICS.cap.name, D.RELIC_N.cap);
+    if (relic(run, "organ") && f.turn % 3 === 0) add(D.RELICS.organ.name, D.RELIC_N.organ);
     if (has(run, "nail") && q.row === "front") add(D.KEEPSAKES.nail.name, 2);
     if (has(run, "keyhole") && q.row === "back") add(D.KEEPSAKES.keyhole.name, 2);
     if (has(run, "button") && piecesIn(run, q.row).length === 1) add(D.KEEPSAKES.button.name, 3);
@@ -782,8 +851,9 @@ function bonusFor(run, pid, id, skill) {
   const p = run.pieces[pid];
   if (id === "attack" || id === "guard") return baseParts(run, pid, id).reduce((a, x) => a + x[1], 0);
   let n = anyBonus(run, pid) + (skill.base || 0) + rowParts(run, pid, kindOf(id, skill)).reduce((a, x) => a + x[1], 0);
+  if (!skill.slow) n += (has(run, "whistle") || relic(run, "whistle") ? 2 : 0) + (relic(run, "finger") ? 2 : 0) + (run.fight.pieces[pid].next || 0) + (firstSkill(run, pid) ? (C.heir(run, "watch") ? 5 : 0) + (has(run, "bell") ? 5 : 0) : 0);
   if (skill.ops.some((o) => o.dmg)) n += p.atk;
-  else if (skill.ops.some((o) => o.guard)) n += p.guard + guardExtra(run);
+  else if (skill.ops.some((o) => o.guard === "roll")) n += p.guard + guardExtra(run);
   // what heals also gets whatever makes healing stronger, so that the sum on the order is what arrives
   if (skill.ops.some((o) => o.heal === "roll")) n += C.healBonus(run);
   return n;
@@ -795,7 +865,7 @@ function doubles(run, pid, id) {
 const needsDie = (id, skill) => id === "attack" || id === "guard" || skill.ops.some((o) => o.dmg || o.guard === "roll" || o.heal === "roll" || o.n === "roll");
 /** The heirloom die that goes with this action: {die, value, from} or null. */
 function extraDie(run, id, skill) {
-  const from = id === "attack" || skill?.ops.some((o) => o.dmg) ? "milktooth" : id === "guard" || skill?.ops.some((o) => o.guard) ? "knuckle" : null;
+  const from = id === "attack" || skill?.ops.some((o) => o.dmg) ? "milktooth" : id === "guard" || skill?.ops.some((o) => o.guard === "roll") ? "knuckle" : null;
   const x = from && run.fight.extra[from];
   return x ? { ...x, from } : null;
 }
@@ -833,7 +903,7 @@ export function targetsFor(run, pid, actionId) {
 }
 
 /**
- * [{id, name, icon, cd, left, ready, target, needs, known, base, die, extra, extraDie, mult, sharp, value, min, max, uses?, text, why}]
+ * [{id, name, icon, cd, left, ready, target, needs, known, base, die, extra, extraDie, mult, sharp, value, min, max, slow, text, why}]
  * needs: a die is added. known: it has been thrown, and value is exact (min = max); before that value is the middle of the two.
  */
 export function actionsFor(run, pid) {
@@ -845,8 +915,7 @@ export function actionsFor(run, pid) {
     const { x, face, ...t } = terms(run, pid, id, skill), all = (n, way) => (needs ? ((q) => q.value + q.sharp)(terms(run, pid, id, skill, n, way)) : 0);
     const min = known ? all(f.die, 0) : all(1, -1), max = known ? min : all(6, 1), value = (min + max) / 2;
     if (!known) t.die = null;
-    const uses = isHeal(skill) ? D.HEAL_USES - (q.heals?.[id] || 0) : undefined;
-    let why = blocked || (uses === 0 ? D.TEXT.spent : left > 0 ? `Ready in ${left}.` : "");
+    let why = blocked || (left > 0 ? `Ready in ${left}.` : "");
     const reach = reachOf(run, pid, id, skill);
     if (!why && covered(run, pid) && reach === "near") why = "It strikes up close. Move it to the front row.";
     if (!why && target !== "none" && !targetsFor(run, pid, id).length) why = "Nothing to aim at.";
@@ -854,14 +923,15 @@ export function actionsFor(run, pid) {
       if (skill.ops.some((o) => o.to === "front") && !piecesIn(run, "front").length) why = "Nobody stands in front.";
       else if (skill.ops.some((o) => o.to === "back") && !inRow(run, "back").length) why = "Nobody stands behind them.";
     }
-    return { id, name, icon, cd, left, reach, ready: !why, target, needs, known, ...t, extraDie: x?.die || 0, value, min, max, ...(uses !== undefined && { uses }), text: text.replace("{v}", min === max ? min : `${min}–${max}`), why };
+    return { id, name, icon, cd, left, reach, ready: !why, target, needs, known, ...t, extraDie: x?.die || 0, value, min, max, slow: !!skill?.slow, text: text.replace("{v}", min === max ? min : `${min}–${max}`), why };
   };
+  const b = C.basicOf(run.pieces[pid]), x = D.EDGES[run.pieces[pid].edge];
   const list = [
-    mk("attack", "Attack", C.headInfo(run.pieces[pid]).far ? "far" : "sword", 0, 0, "enemy", null, "{v} damage."),
+    mk("attack", b.name, b.icon, 0, 0, "enemy", null, ["{v} damage.", b.text, x && !x.atk ? x.text : ""].filter(Boolean).join(" ")),
     mk("guard", "Guard", "shield", 0, 0, "none", null, "Guard {v}."),
   ];
   for (const s of C.skillsOf(run.pieces[pid])) {
-    const def = C.skillDef(s.id, s.up);
+    const def = C.skillDef(s.id, s.up, s.mod);
     list.push(mk(s.id, def.name, def.icon, C.cdOf(run, def), q.cds[s.id] || 0, def.target, def, def.text));
   }
   return list;
@@ -870,8 +940,7 @@ export function actionsFor(run, pid) {
 // ---------- orders, then the bell ----------
 const skillFor = (run, pid, id) => {
   if (id === "attack" || id === "guard") return null;
-  const s = C.skillsOf(run.pieces[pid]).find((x) => x.id === id);
-  return C.skillDef(s.id, s.up);
+  return C.defOf(run.pieces[pid], id);
 };
 /** One order for each piece. A new one goes to the end of the queue. Returns true if taken. */
 export function setOrder(run, pid, actionId, target = null) {
@@ -937,7 +1006,6 @@ export function nextOrder(run) {
     const o = f.queue.shift(), q = f.pieces[o.pid];
     if (!q || q.swallowed || q.captive || q.st.held) continue;
     const skill = skillFor(run, o.pid, o.id);
-    if (isHeal(skill) && (q.heals?.[o.id] || 0) >= D.HEAL_USES) continue;
     let target = o.target;
     if (target !== null) {
       const legal = targetsFor(run, o.pid, o.id);
@@ -969,11 +1037,11 @@ function unset(run, e, st, events) {
   events.push({ t: "status", who: e.key, st, n: 0 });
 }
 /** Your blow on an enemy. */
-function strike(run, pid, e, value, events) {
+function strike(run, pid, e, value, events, more) {
   const q = run.fight.pieces[pid];
   if (!q || !e || !run.fight.foes.includes(e) || shielded(run, e)) return 0;
-  let n = value + (q.st.sharp || 0);
-  const mul = [];
+  let n = value + (q.st.sharp || 0) + (more?.n || 0);
+  const mul = [...(more?.mul || [])];
   if (pid === "hunter" && e.row === "back" && posted(run, pid)) { n += D.POST.hunter; mul.push(["target", "+" + D.POST.hunter]); }
   if (q.st.dull) { n *= D.DULL; mul.push(["dull", "×⅔"]); }
   if (e.st.cracked) { n *= D.CRACK; mul.push(["cracked", "×1.5"]); }
@@ -985,6 +1053,7 @@ function strike(run, pid, e, value, events) {
     return 0;
   }
   const lost = hurtFoe(run, e, Math.ceil(n - 1e-9), pid, events, false, { mul });
+  if (run.pieces[pid].back === "earthy" && e.hp > 0) status(run, e.key, "rot", D.BACK.earthy.rot, events);
   if (thorns && run.fight.pieces[pid]) {
     const blocked = Math.min(q.guard, thorns);
     q.guard -= blocked;
@@ -1007,11 +1076,11 @@ export function applyAction(run) {
   if (!q) return events;
   q.acted = true;
   q.done = { pid, id, target };
+  (f.went ||= []).push(id);
   // the Spare Key goes to the first order of the turn
   const key = !rep && f.spare > 0;
   if (key) f.spare = 0;
-  const s = C.skillsOf(run.pieces[pid]).find((x) => x.id === id);
-  const skill = s ? C.skillDef(s.id, s.up) : null;
+  const skill = C.defOf(run.pieces[pid], id);
   events.push({ t: "use", who: pid, id, die, n: value, target, parts: r.parts, ...(rep && { rep: true }) });
   if (q.st.focus && die !== null) delete q.st.focus;
   // who was looked at this turn
@@ -1020,16 +1089,15 @@ export function applyAction(run) {
   if (id === "attack") {
     q.attacked = true;
     const twice = has(run, "glove") && die === 6 ? 2 : 1;
-    for (let i = 0; i < twice && !f.over; i++) strike(run, pid, foe(run, target), value, events);
+    const b = C.basicOf(run.pieces[pid]), row = foe(run, target)?.row, shots = b.shots || 1;
+    let lost = 0;
+    for (let i = 0; i < twice * shots && !f.over; i++) lost += strike(run, pid, foe(run, target), Math.ceil(value / shots), events, foeBonus(run, pid, target));
+    basic(run, pid, b, target, row, lost, events);
+    edge(run, pid, target, events);
   } else if (id === "guard") ownGuard(run, pid, value, events);
   else {
-    let cut = 0;
-    if (isHeal(skill)) (q.heals ||= {})[id] = (q.heals?.[id] || 0) + 1;
-    else {
-      if (C.heir(run, "watch") && !f.wound) { f.wound = true; cut++; }
-      if (has(run, "bell") && !f.bell) { f.bell = true; cut++; }
-    }
-    q.cds[id] = C.cdOf(run, skill, cut);
+    if (counts(id)) { f.skilled = true; delete q.next; }
+    rests(run, pid, id, C.cdOf(run, skill));
     for (const e of [...f.foes]) if (traitOf(e) === "hatesTricks") status(run, e.key, "sharp", D.TRAITS.hatesTricks, events);
     for (const op of skill.ops) {
       if (f.over || !f.pieces[pid]) break;
@@ -1055,9 +1123,35 @@ function ownGuard(run, pid, n, events) {
   guardUp(run, pid, n, events);
   if (pid === "shield" && posted(run, pid)) for (const id of piecesIn(run, "back")) guardUp(run, id, Math.floor(n / 2), events);
 }
+/** What the head's own way of striking does besides the damage. row: where the target stood. */
+function basic(run, pid, b, target, row, lost, events) {
+  const f = run.fight, q = f.pieces[pid], hit = foe(run, target);
+  if (f.over || !q) return;
+  const others = (list, n) => { for (const e of list) if (f.foes.includes(e) && !shielded(run, e)) hurtFoe(run, e, n, pid, events); };
+  if (b.st && hit) status(run, hit.key, b.st[0], b.st[1], events);
+  if (b.blunt && hit?.st.sharp) { if (hit.st.sharp > b.blunt) status(run, hit.key, "sharp", hit.st.sharp - b.blunt, events, true); else unset(run, hit, "sharp", events); }
+  if (b.splash && row) others(inRow(run, row).filter((e) => e !== hit), b.splash);
+  if (b.pierce && row === "front") others([...inRow(run, "back")].sort((x, y) => x.hp - y.hp).slice(0, 1), b.pierce);
+  if (b.self) guardUp(run, pid, b.self, events);
+  if (b.weak) guardUp(run, free(run).reduce((x, y) => (run.pieces[y].hp < run.pieces[x].hp ? y : x)), b.weak, events);
+  if (b.row) for (const id of piecesIn(run, q.row)) guardUp(run, id, b.row, events);
+  if (b.thorns) status(run, pid, "thorns", Math.max(b.thorns, q.st.thorns || 0), events, true);
+  if (b.taunt) status(run, pid, "taunt", 1, events, true);
+  if (b.buttons && lost > 0) { run.buttons += b.buttons; events.push({ t: "buttons", n: b.buttons, total: run.buttons, who: pid }); }
+  if (b.clean) for (const id of free(run)) { const s = f.pieces[id].st; if (s.rot > b.clean) status(run, id, "rot", s.rot - b.clean, events, true); else if (s.rot) { delete s.rot; events.push({ t: "status", who: id, st: "rot", n: 0 }); } }
+}
+/** What has been put on its plain Attack, once the blow has landed. */
+function edge(run, pid, target, events) {
+  const f = run.fight, q = f.pieces[pid], x = D.EDGES[run.pieces[pid].edge], hit = foe(run, target);
+  if (!x || f.over || !q) return;
+  if (x.st && hit) status(run, hit.key, x.st[0], x.st[1], events);
+  if (x.splash && hit) for (const e of inRow(run, hit.row).filter((e) => e !== hit)) if (f.foes.includes(e) && !shielded(run, e)) hurtFoe(run, e, x.splash, pid, events);
+  if (x.guard) guardUp(run, pid, x.guard, events);
+  if (x.next) q.next = x.next;
+}
 function doOp(run, pid, op, skill, id, target, value, events) {
   const f = run.fight, q = f.pieces[pid];
-  const allies = (to) => (to === "all" ? free(run) : to === "front" || to === "back" ? piecesIn(run, to) : to === "self" ? [pid] : [target]);
+  const allies = (to) => (to === "all" ? free(run) : to === "front" || to === "back" ? piecesIn(run, to) : to === "self" ? [pid] : to === "others" ? free(run).filter((x) => x !== pid) : [target]);
   if (op.dmg) {
     const list = op.to === "row" ? inRow(run, target) : op.to === "back" ? inRow(run, "back") : op.to === "all" ? [...f.foes] : [foe(run, target)].filter(Boolean);
     for (const e of list) for (let i = 0; i < (op.hits || 1); i++) {
@@ -1065,17 +1159,18 @@ function doOp(run, pid, op, skill, id, target, value, events) {
       let n = value * (op.times || 1);
       if (op.missing) n += Math.ceil((e.max - e.hp) * op.missing);
       if (op.ownGuard) n += q.guard;
+      if (op.reap && e.hp * 2 < e.max) n *= op.reap;
       const lost = strike(run, pid, e, n, events);
       if (op.drain && f.pieces[pid]) C.healPiece(run, pid, Math.ceil(lost * op.drain), events);
-      // its other skills come a turn sooner; what heals never does
-      if (op.killReset && !f.foes.includes(e)) for (const k in q.cds) if (k !== id && q.cds[k] > 0 && !isHeal(D.SKILLS[k])) q.cds[k]--;
+      if (op.killSharp && !f.foes.includes(e) && f.pieces[pid]) status(run, pid, "sharp", op.killSharp, events);
     }
-  } else if (op.strip) { const e = foe(run, target); if (e) for (const k of op.strip) unset(run, e, k, events); refresh(run); }
+  } else if (op.strip) { const e = foe(run, target); if (e && op.bare && e.guard) { e.guard = 0; events.push({ t: "guard", who: e.key, n: 0, guard: 0 }); } if (e) for (const k of op.strip) unset(run, e, k, events); refresh(run); }
+  else if (op.give) { const p = run.pieces[pid], n = Math.min(op.give, p.hp - 1); p.hp -= n; events.push({ t: "hit", who: pid, by: pid, n, hp: p.hp, guard: q.guard }); }
   else if (op.guard) for (const id of allies(op.to)) (op.to === "self" ? ownGuard : guardUp)(run, id, op.guard === "roll" ? value : op.guard, events);
   else if (op.heal) for (const id of allies(op.to)) C.healPiece(run, id, op.heal === "roll" ? value - C.healBonus(run) : op.heal, events);
   else if (op.st) {
     let n = op.n === "roll" ? value : op.n;
-    if (op.to === "self" || op.to === "target" || op.to === "front") {
+    if (op.to === "self" || op.to === "target" || op.to === "front" || op.to === "all") {
       for (const id of allies(op.to)) status(run, id, op.st, n, events, op.st === "thorns");
       return;
     }
@@ -1095,7 +1190,7 @@ function doOp(run, pid, op, skill, id, target, value, events) {
     shove(run, pid, other(q.row), events, "stepped");
   } else if (op.trade) {
     const t = f.pieces[target];
-    if (t && t !== q && t.row !== q.row && !t.st.nailed && !q.st.nailed) {
+    if (t && t !== q && t.row !== q.row && !t.st.nailed && !q.st.nailed && !stiff(run, pid) && !stiff(run, target)) {
       [t.row, q.row] = [q.row, t.row];
       for (const id of [pid, target]) events.push({ t: "row", who: id, row: f.pieces[id].row, why: "trade" });
     }

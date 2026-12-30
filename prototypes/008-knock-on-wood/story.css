@@ -61,6 +61,7 @@
 /* what is held up has the lower edge to itself */
 .ui:has(.lifted) .print.hint { visibility: hidden; }
 .three { position: absolute; left: 0; right: 0; bottom: 5vh; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+.three--top { top: 3vh; bottom: auto; gap: 4px; }
 .three__title { margin: 0; font-size: 24px; color: #f0e0bc; text-shadow: 0 2px 8px #000; }
 .three .tagbtn { pointer-events: auto; }
 

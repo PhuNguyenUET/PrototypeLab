@@ -160,7 +160,7 @@ export const SETS = {
     },
     end() { A.fire(false);
     },
-    spots: { rest: { at: [0, 0.17, -0.07], r: 0.1, h: 0.13 }, sharpen: { at: [0.33, 0.05, 0.12], r: 0.06, h: 0.04 }, warm: { at: [0, 0.055, 0.15], r: 0.05, h: 0.03 } },
+    spots: { rest: { at: [0, 0.17, -0.07], r: 0.1, h: 0.13 }, sharpen: { at: [0.33, 0.05, 0.12], r: 0.06, h: 0.04 }, warm: { at: [0, 0.055, 0.15], r: 0.05, h: 0.03 }, swap: { at: [-0.33, 0.05, 0.14], r: 0.06, h: 0.04 } },
     /** Every head round the fire turns to it. */
     async regard(x, z, dur = 1.4) {
       const list = S().ring.map((q) => { const a = q.f.rotation.y; let b = x === null ? q.yaw : Math.atan2(x - q.f.position.x, z - q.f.position.z); b = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)); return [q.f, a, b]; });
@@ -196,6 +196,12 @@ export const SETS = {
         await wait(0.6);
       }
       St.view(1.2);
+    },
+    /** They all get up at once. */
+    async swap() {
+      const l = [...S().men.values()];
+      await Promise.all(l.map((m, i) => carry(m.g, l[(i + 1) % l.length].home.clone(), { dur: 0.7, high: 0.05 + 0.02 * i })));
+      await wait(0.4);
     },
     async rest() {
       const s = S();

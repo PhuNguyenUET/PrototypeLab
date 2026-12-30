@@ -38,30 +38,39 @@ export function headInfo(p) {
   const h = D.ROLES[id] || D.HEADS[id];
   return { name: h.name, atk: h.atk, far: !!h.far, lucky: !!h.lucky, skill: h.skill };
 }
+/** What its plain Attack does besides the damage. It goes with the head. */
+export const basicOf = (p) => D.BASIC[p.head === "own" ? p.id : p.head] || D.BASIC.bare;
 export const headName = (id) => (D.ROLES[id] || D.HEADS[id]).name;
 
-/** Does it give HP back? Such a skill is used HEAL_USES times a fight and is never made ready early. */
-export const isHeal = (def) => !!def?.ops.some((o) => o.heal !== undefined || o.drain);
-/** How long a skill rests, in the one place that decides it. cut: turns taken off by the Watch or the Bell. */
-export function cdOf(run, def, cut = 0) {
-  if (isHeal(def)) return Math.max(D.HEAL_CD, def.cd);
-  return Math.max(D.MIN_CD, def.cd - cut - (has(run, "whistle") || relic(run, "whistle") ? 1 : 0) - (relic(run, "finger") ? 1 : 0));
+/** How long a skill rests, in the one place that decides it. */
+export function cdOf(run, def) {
+  if (def.slow) return def.cd;
+  return Math.max(D.MIN_CD, def.cd - (has(run, "whistle") || relic(run, "whistle") ? 1 : 0) - (relic(run, "finger") ? 1 : 0));
 }
-export function skillDef(id, sharpened) {
-  const s = D.SKILLS[id];
+export function skillDef(id, sharpened, mod) {
+  const s = D.SKILLS[id], m = D.MODS[mod];
+  if (m) { const d = skillDef(id, sharpened); return { ...d, ops: [...d.ops, ...(m.ops || [])], cd: d.cd - (m.cd || 0), text: m.ops ? `${d.text} ${m.text}` : d.text, ...(d.base !== undefined && { base: d.base + (m.base || 0) }) }; }
   if (!sharpened) return s;
   const u = s.up;
   return { ...s, ops: u.ops || s.ops, text: u.text || s.text, base: s.base === undefined ? undefined : s.base + (u.base || 0), cd: s.cd - (u.cd || 0) };
 }
 /** [{id, up, own}] the head's skill first. */
 export function skillsOf(p) {
-  const own = headInfo(p).skill;
-  return [...(own ? [{ id: own, up: p.ownUp, own: true }] : []), ...p.learnt.filter((s) => s.id !== own).map((s) => ({ ...s, own: false }))];
+  const own = headInfo(p).skill, mod = (s) => (p.mods?.[s.id] ? { ...s, mod: p.mods[s.id] } : s);
+  return [...(own ? [{ id: own, up: p.ownUp, own: true }] : []), ...p.learnt.filter((s) => s.id !== own).map((s) => ({ ...s, own: false }))].map(mod);
+}
+/** One of its skills as it is now, sharpened and with whatever has been put on it. */
+export const defOf = (p, id) => { const s = skillsOf(p).find((x) => x.id === id); return s ? skillDef(id, s.up, s.mod) : null; };
+/** What can be put on this skill. */
+export function modsFor(p, id) {
+  if (p.mods?.[id]) return [];
+  const d = defOf(p, id), fits = { enemy: d.target === "enemy", any: true, roll: d.base !== undefined && d.ops.some((o) => Object.values(o).includes("roll")), quick: !d.slow && d.cd > D.MIN_CD };
+  return Object.keys(D.MODS).filter((m) => fits[D.MODS[m].on] && !(D.MODS[m].ops || []).some((o) => o.st && d.ops.some((x) => x.st === o.st && x.to === o.to)));
 }
 export const canLearn = (p, id) => !skillsOf(p).some((s) => s.id === id);
 export const learnFull = (p) => p.learnt.filter((s) => !s.extra).length >= D.SKILL_SLOTS - 1;
 /** forget: the learnt skill to drop when it already holds two. */
-export function learn(run, pid, id, forget, events) {
+export function learn(run, pid, id, forget, events, up = false) {
   const p = run.pieces[pid];
   if (!p || !D.SKILLS[id] || D.SKILLS[id].own || !canLearn(p, id)) return false;
   if (learnFull(p)) {
@@ -69,7 +78,7 @@ export function learn(run, pid, id, forget, events) {
     if (i < 0) return false;
     p.learnt.splice(i, 1);
   }
-  p.learnt.push({ id, up: false });
+  p.learnt.push({ id, up });
   events?.push({ t: "skill", who: pid, id });
   return true;
 }
@@ -87,10 +96,12 @@ export function sharpen(run, pid, id, events) {
 
 export function newPiece(run, id) {
   const hp = D.ROLES[id].hp + 2 * up(run, "hp") + run.perks.hp + (has(run, "frame") ? 4 : 0) + (relic(run, "name") ? D.RELIC_N.name : 0);
-  return { id, hp, max: hp, head: "own", ownHead: true, learnt: [], ownUp: false, atk: 0, guard: 0, roll: 0, turned: false,
+  return { id, hp, max: hp, head: "own", ownHead: true, learnt: [], ownUp: false, atk: 0, guard: 0, roll: 0, turned: false, back: null, mods: {}, edge: null, slow: {},
     status: "party", row: D.ROLES[id].far ? "back" : "front" };
 }
-export const rolePool = (run) => run.found.filter((id) => !run.pieces[id]);
+/** Is one of the great ones with you? There is only ever one in a game. */
+export const greatHeld = (run) => held(run).some((p) => D.ROLES[p.id].great);
+export const rolePool = (run) => run.found.filter((id) => !run.pieces[id] && !(D.ROLES[id].great && greatHeld(run)));
 export function joinPiece(run, id, events, carved = 0) {
   const p = newPiece(run, id);
   run.pieces[id] = p;
@@ -116,6 +127,7 @@ export const healBonus = (run) => (relic(run, "ticket") ? 4 : 0) + (has(run, "sp
 export function healPiece(run, pid, n, events) {
   const p = run.pieces[pid];
   if (!p || p.hp <= 0) return 0;
+  if (p.back === "hollow") n *= D.BACK.hollow.half;
   const before = p.hp;
   p.hp = Math.min(p.max, p.hp + Math.max(0, Math.round(n + healBonus(run))));
   events?.push({ t: "heal", who: pid, n: p.hp - before, hp: p.hp });
@@ -225,9 +237,9 @@ export function losePiece(run, pid, how, events) {
     omen(run, "blood", events);
   } else events?.push({ t: "lose", who: pid, how });
 }
-/** Empty places on the board are filled from the shelf. */
-export function refill(run, events) {
-  while (run.party.length < D.PARTY_MAX && run.shelf.length) {
+/** An empty place stays empty until the team is arranged again. Only when nobody is left on the board does one step in from the shelf. */
+export function standIn(run, events) {
+  if (!run.party.length && run.shelf.length) {
     const id = run.shelf.shift();
     run.pieces[id].status = "party";
     run.party.push(id);

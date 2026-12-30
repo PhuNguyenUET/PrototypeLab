@@ -2,6 +2,7 @@
 // stands on the table (stage.js, sets.js), with things to take hold of.
 import * as W from "./world.js";
 import * as M from "./minis.js";
+import * as Team from "./team.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
 import * as T from "./table.js";
@@ -46,7 +47,8 @@ export async function announce(events, { won = false } = {}) {
       case "carve": toast(`${who} ${STAT[e.stat][1]} +${e.n}`, STAT[e.stat][0]); break;
       case "omen": Unease.noticed(e.id); break;
       case "dropped": { const it = D.RELICS[e.id] || D.KEEPSAKES[e.id]; if (it) toast(`${it.name} stays here`, it.icon, e.id); Keep.sync(); break; }
-      case "back": await U.line(D.TAKEN.back.replace("{name}", who), { hold: 4 }); T.syncSide(); break;
+      case "back": if (e.as) { await U.line(`${who}. ${D.BACK[e.as].name}.`, { hold: 2.4 }); T.syncSide(); break; }
+        await U.line(D.TAKEN.back.replace("{name}", who), { hold: 4 }); T.syncSide(); break;
       case "join": toast(`${who} ${e.where === "shelf" ? "waits on the shelf" : "stands on the board"}`, "piece"); T.syncSide(); break;
       case "lose": toast(`${who} is gone`, "skull"); T.syncSide(); break;
       case "die": await U.line(`${who}. ${D.TEXT.lost[0]}`); T.syncSide(); break;
@@ -112,9 +114,9 @@ const plainButton = (label, fn, back) => { const b = U.button(label, fn); if (ba
 // ---------- a set on the table ----------
 const commit = () => T.T.ctx.commit();
 async function staged(kind, data = {}) {
-  const set = SETS[kind];
+  const set = SETS[kind], models = typeof set.models === "function" ? set.models(data) : set.models;
   // the big places bring things that are only fetched when they are needed
-  await Promise.all([Goods.need(set.goods || []), W.loadModels(null, set.models || []), M.load((set.minis || []).filter((n) => !M.ready(n))), W.texturesReady(set.textures || [])]);
+  await Promise.all([Goods.need(set.goods || []), W.loadModels(null, models || []), M.load((set.minis || []).filter((n) => !M.ready(n))), W.texturesReady(set.textures || [])]);
   await St.open(kind, set, data);
   return set;
 }
@@ -132,12 +134,19 @@ async function forgetFor(pid, id) {
 const canTake = (id) => (pid) => (R.canLearn(run().pieces[pid], id) ? { note: R.learnFull(run().pieces[pid]) ? "Must forget one" : "" } : { off: true, note: "Already knows it" });
 
 // ---------- after a fight, and other gifts ----------
+/** A card that changes something one of them can do already: whose, and which. */
+function putCard(o, fn) {
+  const x = (o.kind === "mod" ? D.MODS : D.EDGES)[o.id], s = o.kind === "mod" ? D.SKILLS[o.skill] : { icon: "sword", name: D.UI.attack }, value = U.el("span", "card__value card__whose");
+  value.append(U.el("span", "", nameOf(o.pid)), U.stat(s.icon, s.name));
+  return card({ art: face(o.pid), icon: x.icon, name: x.name, value, text: o.kind === "mod" ? `Also: ${x.text}` : x.text, isRule: true, cls: "card--piece card--sharp card--put" }, fn);
+}
 async function reward(p) {
   const r = run();
   const i = await spread(({ put, cards, foot, done }) => {
     put(D.UI.takeOne);
     p.options.forEach((o, i) => {
-      if (o.kind === "skill") cards.append(card(skillCard(o.id), () => done(i)));
+      if (o.kind === "mod" || o.kind === "edge") cards.append(putCard(o, () => done(i)));
+      else if (o.kind === "skill") cards.append(card(skillCard(o.id, {}, o.up), () => done(i)));
       else if (o.kind === "carve") { const c = D.CARVE[o.stat]; cards.append(card({ icon: c.icon, name: c.name, value: c.text }, () => done(i))); }
       else { const k = D.KEEPSAKES[o.id]; cards.append(card({ icon: k.icon, pic: o.id, name: k.name, value: k.effect, text: k.text }, () => done(i))); }
     });
@@ -148,12 +157,26 @@ async function reward(p) {
 
   if (i === -1) return R.chooseReward(r, -1);
   const o = p.options[i];
-  if (o.kind === "keepsake") return R.chooseReward(r, i);
+  if (o.kind === "keepsake" || o.pid) return R.chooseReward(r, i);
   const pid = await pickPiece(D.UI.whichPiece, o.kind === "skill" ? canTake(o.id) : () => ({}));
   if (!pid) return [];
   const forget = o.kind === "skill" ? await forgetFor(pid, o.id) : undefined;
   if (forget === null) return [];
   return R.chooseReward(r, i, pid, forget);
+}
+/** A chest that was not there before: it is opened by hand, and what was in it comes up out of it. */
+async function chest(p) {
+  const r = run(), X = D.CHEST_TEXT, c = D.CHESTS[p.kind], box = !!D.DARES[p.kind];
+  if (G.auto) return bot();
+  const fresh = St.on() !== "chest", set = await staged("chest", p);
+  if (fresh) U.line(X.say[p.kind], { cls: "verse", hold: 3.5 });
+  const relics = c.relics && c.relics + (p.kind === "elite" && R.has(r, "coin") ? 1 : 0), n = (t, k) => (k ? t.replace("{n}", k) : "");
+  const i = await St.ask({ spots: [{ id: 0, label: box ? X.look : X.open, tip: [n(X.relics, relics), n(c.fine ? X.fine : X.cards, c.cards), n(X.buttons, c.buttons)].filter(Boolean).join(". "), ...set.spot(p.kind) }], foot: [{ id: LEAVE, label: box ? X.go : X.leave, back: true }] });
+  if (i === LEAVE) return R.openChest(r, false);
+  const events = R.openChest(r);
+  commit();
+  await set.open(p.kind, { relics: r.pending.find((x) => x.type === "keepsake")?.options || [], cards: r.pending.find((x) => x.type === "reward")?.options.length || 0, buttons: !!c.buttons });
+  return events;
 }
 async function keepsake(p) {
   const r = run();
@@ -178,7 +201,7 @@ function sharpenPick(title, cancel) {
   return spread(({ put, cards, foot, done }) => {
     put(title);
     for (const x of R.sharpenable(r)) {
-      const now = R.skillDef(x.id, false), then = R.skillDef(x.id, true);
+      const mod = r.pieces[x.pid].mods?.[x.id], now = R.skillDef(x.id, false, mod), then = R.skillDef(x.id, true, mod);
       const what = then.cd < now.cd ? `Ready every ${Math.max(D.MIN_CD, then.cd)} turns` : then.text !== now.text ? then.text.replace("{v}", dieText(then.base)) : `die + ${then.base} instead of die + ${now.base}`;
       cards.append(card({ art: face(x.pid), icon: now.icon, name: now.name, value: nameOf(x.pid), text: what, cls: "card--piece card--sharp" }, () => done(x)));
     }
@@ -256,13 +279,13 @@ async function camp() {
   const spots = [];
   if (info.rest) spots.push({ id: "rest", label: T0.rest, tip: `${T0.restNote} ${Math.round(R.campHeal(r) * 100)}%`, ...set.spots.rest });
   if (!info.warmed) spots.push({ id: "sharpen", label: T0.sharpen, tip: T0.sharpenNote, off: !info.sharpen, ...set.spots.sharpen });
+  if (info.swap) spots.push({ id: "swap", label: T0.swap, tip: T0.swapNote, ...set.spots.swap });
   spots.push({ id: "warm", label: T0.warm, tip: T0.warmNote, off: info.warm.every((w) => w.off), ...set.spots.warm });
   const foot = [{ id: LEAVE, label: D.UI.goOn, back: true }];
-  if (r.shelf.length) foot.unshift({ id: "swap", label: T0.swap, tip: T0.swapNote });
   const what = await St.ask({ spots, foot });
   if (what === LEAVE) return R.campLeave(r);
-  if (what === "swap") { openBox(); while (boxOpen()) await wait(0.15); St.lineUp(); for (const id of held()) St.goHome(id, { quiet: true }); return []; }
   if (what === "rest") { const events = R.campRest(r); commit(); await set.rest(); return events; }
+  if (what === "swap") { const events = R.campSwap(r); commit(); await set.swap(); return events; }
   if (what === "sharpen") {
     const x = await sharpenPick(T0.sharpen, true);
     if (!x) return [];
@@ -472,7 +495,20 @@ async function final() {
   return R.finalChoice(r, id);
 }
 
-const HANDLERS = { reward, keepsake, carve, sharpen, piece, event, camp, saw, mouth, pedlar, chair, book, turn, final, full };
+/** Somebody has joined: who stands where, now and until the next one. */
+async function arrange() {
+  if (G.auto) return bot();
+  const gen = G.gen;
+  if (St.on()) await St.close();
+  if (gen !== G.gen) return [];
+  await Team.arrange();
+  if (gen !== G.gen) return [];
+  T.syncSide();
+  T.frameBoard(0.01);
+  return R.arrangeDone(run());
+}
+
+const HANDLERS = { arrange, chest, reward, keepsake, carve, sharpen, piece, event, camp, saw, mouth, pedlar, chair, book, turn, final, full };
 /** Runs the open choice until it is off the list. */
 export async function resolve(p, commit) {
   const r = run(), gen = G.gen;

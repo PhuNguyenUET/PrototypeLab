@@ -65,7 +65,9 @@ function strip(w, h, { tone = ["#0e0805", "#21130a", "#3a2616"], nails = 1, side
     if (nails > 1) nail(x, side ? 30 : w - 30, h * 0.44, 8, side ? 1 : -1);
   });
 }
-/** A turned disc with an iron rim; wax: a red seal pressed into it. */
+/** The seals: what the order does, in the colour of its line. */
+const WAX = { hit: ["#a3261a", "#6d100b", "#430704", "#3a0503", "#ffb0a044"], heal: ["#3f8a38", "#1c5520", "#0b2f10", "#07260b", "#b8ffb044"], help: ["#3a6fc4", "#173f86", "#0a2250", "#071b42", "#b0ccff44"], curse: ["#8240b4", "#4b1d74", "#2a0c45", "#210838", "#dcb0ff44"] };
+/** A turned disc with an iron rim; wax: a seal pressed into it. */
 function disc(wax) {
   return make(160, 160, (x) => {
     const c = 80;
@@ -83,10 +85,10 @@ function disc(wax) {
       x.beginPath();
       for (let i = 0; i <= 40; i++) { const a = (i / 40) * 6.283, d = 56 + Math.sin(a * 5) * 3 + r() * 5; x.lineTo(c + Math.cos(a) * d, c + Math.sin(a) * d); }
       const red = x.createRadialGradient(c - 18, c - 22, 4, c, c, 62);
-      red.addColorStop(0, "#a3261a"); red.addColorStop(0.7, "#6d100b"); red.addColorStop(1, "#430704");
+      red.addColorStop(0, wax[0]); red.addColorStop(0.7, wax[1]); red.addColorStop(1, wax[2]);
       x.fillStyle = red; x.shadowColor = "#000b"; x.shadowBlur = 8; x.shadowOffsetY = 3; x.fill(); x.shadowColor = "#0000";
-      x.strokeStyle = "#3a0503"; x.lineWidth = 3; x.beginPath(); x.arc(c, c, 44, 0, 7); x.stroke();
-      x.strokeStyle = "#ffb0a044"; x.lineWidth = 1.5; x.beginPath(); x.arc(c, c + 1.5, 45, 0.4, 2.7); x.stroke();
+      x.strokeStyle = wax[3]; x.lineWidth = 3; x.beginPath(); x.arc(c, c, 44, 0, 7); x.stroke();
+      x.strokeStyle = wax[4]; x.lineWidth = 1.5; x.beginPath(); x.arc(c, c + 1.5, 45, 0.4, 2.7); x.stroke();
     }
   });
 }
@@ -126,6 +128,7 @@ export function dress(root = document.documentElement) {
   set("off", strip(320, 80, { tone: ["#2b2927", "#45423f", "#55524e"], split: true }));
   for (let i = 0; i < 3; i++) set("plank" + i, strip(420, 90, { tone: ["#170d06", "#33200f", "#4d3319"], nails: 2, side: i % 2 }));
   for (let i = 0; i < 3; i++) set("disc" + i, disc(false));
-  set("wax", disc(true));
+  set("wax", disc(WAX.hit));
+  for (const tone of ["heal", "help", "curse"]) set("wax-" + tone, disc(WAX[tone]));
   for (let i = 0; i < 3; i++) set("vellum" + i, vellum());
 }

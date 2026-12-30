@@ -162,7 +162,8 @@ function study(ctx) {
 
   // ---- lived in: books, a chair that has been sat in, a stool with a cup
   library(r, 1.58, -2.12, 0); library(r, -1.6, -2.12, 0, { full: [0.5, 0.9, 0.95, 0.8, 0.4] });
-  r.put(Goods.good("armchair", { h: 1.02 }), -1.55, 0, 0.55, 1.0, true);
+  const arm = r.put(Goods.good("armchair", { h: 1.02 }), -1.55, 0, 0.55, 1.0, true);
+  ctx.lay(r, "spear", -1.5, W.heightAt(arm, -1.5, 0.58) + 0.002, 0.58, { h: 0.36, ry: 1.15, reach: 2.1 });
   const stool = Goods.good("stool", { h: 0.47 }); r.put(stool, -1.4, 0, 1.25, 0.3, true);
   r.candle(-1.52, 0.47, 1.33, { h: 0.05, rad: 0.016, dish: true });
   r.put(model("GothicCommode_01", { h: 0.88 }), -0.35, 0, 2.12, PI, true);
@@ -228,6 +229,7 @@ function bedroom(ctx) {
     if (!sighed && Math.sin(phase * 1.5) > 0.995) A.play("breath", { gain: 0.05, rate: 0.6, dur: 2, pos: [mid, 0.7, cover.position.z] });
     lie(there, Math.sin(phase * 1.5));
   });
+  if (ctx.left("bedroom").includes("abbess")) { const wz = bb.max.z + 0.3; ctx.lay(r, "abbess", mid, 0.002, wz, { h: 0.86, ry: PI * 0.82, reach: 2.1 }); r.post(mid, wz, 0.2); }
   const pillow = put(r.group, bend(new THREE.SphereGeometry(1, 60, 40), (p) => { p.set(Math.sign(p.x) * Math.abs(p.x) ** 0.55 * 0.29, p.y * 0.075 * (1 - 0.4 * Math.exp(-((p.x / 0.4) ** 2 + (p.z / 0.4) ** 2) * 3)), Math.sign(p.z) * Math.abs(p.z) ** 0.55 * 0.18); }), plain(0x9a958c, { roughness: 1 }), mid, high + 0.055, bb.min.z + 0.38);
   r.thing({ at: V(mid, high + 0.1, cover.position.z), label: T.bed, reach: 1.9, fn: () => ctx.say(T.bedText[there > 0.4 ? 0 : 1], { hold: 3 }) });
   ctx.lay(r, "pyjamas", mid + 0.02, high + 0.1, pillow.position.z + 0.04, { ry: 0.12, reach: 2.1 });

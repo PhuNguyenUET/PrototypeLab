@@ -45,11 +45,16 @@ export async function choose(meta) {
     if (gen !== G.gen) return;
     const i = picked.indexOf(id);
     if (i >= 0) picked.splice(i, 1);
-    else { if (picked.length === 3) picked.shift(); picked.push(id); }
+    else {
+      // of the great ones only one ever plays
+      const other = D.ROLES[id].great ? picked.findIndex((x) => D.ROLES[x].great) : -1;
+      if (other >= 0) picked.splice(other, 1); else if (picked.length === 3) picked.shift();
+      picked.push(id);
+    }
     button.disabled = picked.length !== 3;
     step = place();
   };
-  const tipOf = (id) => { const d = D.ROLES[id], p = U.el("p", "row"); p.append(U.ico(d.post.icon), U.el("span", "", d.post.text)); return [U.el("strong", "", d.name), p, U.el("p", "tip__flavour", R.aboutOf(meta, id))]; };
+  const tipOf = (id) => { const d = D.ROLES[id], p = U.el("p", "row"); p.append(U.ico(d.post.icon), U.el("span", "", d.post.text)); const b = D.BASIC[id], q = U.el("p", "row"); q.append(U.ico(b.icon), U.rule(`${b.name}: ${b.text}`, "", "span")); return [U.el("strong", "", d.name), q, p, ...(d.great ? [U.el("p", "dim", D.PIECE_TEXT.great)] : []), U.el("p", "tip__flavour", R.aboutOf(meta, id))]; };
   const glow = (id) => { for (const [k, m] of men) m.f.userData.glow(0xffa850, k === id ? 0.7 : 0); };
   T.handle({
     cursor: (hit) => hit.kind === "three",

@@ -8,6 +8,7 @@ import * as Goods from "./goods.js";
 import * as Blood from "./blood.js";
 import * as St from "./stage.js";
 import * as U from "./ui.js";
+import { run } from "./table.js";
 import { rbox, put, turn } from "./make.js";
 import { mergeGeometries } from "../vendor/addons/utils/BufferGeometryUtils.js";
 
@@ -172,7 +173,36 @@ export const altar = {
     tween(2.4, (k) => { s.under = k; });
     await go;
   },
-  place: { give: { at: [0, (TOP + 1.25) / K, SLAB.z / K], r: 0.09, h: 0.07, y: (TOP + HIGH / 2) / K }, blood: { at: [0, 0.62 / K, BOWL.z / K], r: 0.034, h: 0.05 } },
+  place: (a) => (a.do === "call" ? { at: [((a.i ? 1 : -1) * 1.55) / K, 0.3 / K, (BOWL.z - 0.1) / K], r: 0.04, h: 0.05 } : { give: { at: [0, (TOP + 1.25) / K, SLAB.z / K], r: 0.09, h: 0.07, y: (TOP + HIGH / 2) / K }, blood: { at: [0, 0.62 / K, BOWL.z / K], r: 0.034, h: 0.05 } }[a.do]),
+  /** The others fill the basin, and somebody comes up out of it. */
+  async call(act, ev) {
+    const s = S(), e = ev.find((q) => q.t === "back"), f = M.figure(e.who, { h: 0.112, finish: "oak", head: run().pieces[e.who].head, back: e.as });
+    f.visible = false; s.g.add(f);
+    W.camTo(down(1.7, 2.3, BOWL.z + 4.6), down(0, 0.75, BOWL.z), 2.4, 40);
+    for (const m of s.men.values()) tremble(m.g, 0.8, 1);
+    for (let i = 0; i < 5; i++) drum(0.35 + i * 0.09, i * 0.95);
+    s.pool.visible = true;
+    A.play("water", { gain: 0.26, rate: 0.6, low: 800, dur: 5 });
+    tween(4, (k) => { s.red = 0.25 * k; });
+    await Promise.all([tween(3.6, (k) => { s.pool.position.y = 0.31 + 0.13 * k; }), tween(4.4, (k) => s.round.userData.to(k), (k) => k)]);
+    A.play("breath", { gain: 0.5, rate: 0.5, dur: 3 });
+    await wait(1.2);
+    f.visible = true; f.rotation.y = 0;
+    A.play("wet2", { gain: 0.35, rate: 0.5 });
+    // it stops with its eyes just over the rim
+    await tween(1.6, (k) => { f.position.copy(at(0, -0.75 + 0.55 * k, BOWL.z)); });
+    await wait(0.9);
+    drum(0.9);
+    await tween(1.5, (k) => { f.position.copy(at(0, -0.2 + 0.62 * k, BOWL.z)); f.rotation.z = 0.05 * Math.sin(k * 14) * (1 - k); s.pool.position.y = 0.44 - 0.13 * k; });
+    for (const c of s.crowd) { const y = c.rotation.y, side = c.position.x > 0 ? -1 : 1; tween(1.6, (k) => { c.rotation.y = y - side * 0.5 * k; }); }
+    await wait(1.4);
+    s.pool.visible = false;
+    await this.hop(f, at(0.5, 0, BOWL.z + 0.95), { n: 2, turn: 0 });
+    tween(1.6, (k) => { s.red = 0.25 * (1 - k); });
+    W.camTo(VIEW.pos, VIEW.look, 1.6, VIEW.fov);
+    await wait(1.2);
+    f.removeFromParent();
+  },
   /** Up the steps by itself, a hop to a drum beat. */
   async climb(g, { from = 0, to = STEPS, x = 0 } = {}) {
     for (let i = from; i < to; i += 2) {

@@ -225,6 +225,7 @@ async function play() {
       Keep.sync();
       Unease.scene("fight" + run.act + ":" + run.stats.fights);
       hud();
+      if (run.fight.kind !== "boss") W.loadModels(null, [run.fight.kind === "elite" ? "treasure_chest" : "wooden_crate_01"]).catch(() => {}); // there may be one afterwards
       const events = await F.fight({ policy: G.autoPolicy || "careful", hud });
       if (stale()) return;
       S.commit(meta, run);
@@ -569,8 +570,9 @@ const dev = {
     R.move(r, 1);
     if (r.pending[0]?.type === "fork") R.chooseFork(r, n.id);
   }),
+  chest: (kind = "plain") => change((r) => { calm(r); r.pending = [{ type: "chest", kind }]; }),
   event: (id) => change((r) => { calm(r); R.queueEvent(r, [], id); }),
-  found: () => change((r) => { calm(r); r.pending = [{ type: "piece", options: Object.keys(D.ROLES).filter((x) => !r.pieces[x]).slice(0, 2), carved: 0 }]; }),
+  found: (options) => change((r) => { calm(r); r.pending = [{ type: "piece", options: options || Object.keys(D.ROLES).filter((x) => !r.pieces[x]).slice(0, 2), carved: 0 }]; }),
   relic: (id) => change((r) => R.gainRelic(r, id, [])),
   keepsake: (id) => change((r) => { if (!r.keepsakes.includes(id)) r.keepsakes.push(id); }),
   skill: (id, pid) => change((r) => { const p = r.pieces[pid || r.party[0]]; R.learn(r, p.id, id, p.learnt[0]?.id, []); }),

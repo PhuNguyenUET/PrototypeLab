@@ -84,17 +84,38 @@ export function numbers(pid) {
   const with_ = (n, die) => (die ? `${n}+d${die}` : n);
   row.append(U.stat("heart", `${d.hp}/${d.max}`, "HP"), U.stat("sword", with_(d.atk, d.atkDie), "Attack, plus the die"), U.stat("shield", with_(d.guard, d.guardDie), "Guard, plus the die"));
   if (d.far) row.append(U.tipped(U.stat("far", "", "Far blow"), () => "Its Attack is a far blow: from any row, on anybody."));
+  if (d.basic.text) row.append(U.tipped(U.stat(d.basic.icon, "", U.words(`${d.basic.name}. ${d.basic.text}`), "post"), () => [U.el("strong", "", d.basic.name), U.el("p", "tip__flavour", D.UI.basic), U.rule(d.basic.text)]));
   if (d.post) row.append(U.tipped(U.stat(d.post.icon, "", U.words(d.post.text), "post"), () => d.post.text));
+  if (d.edge) row.append(U.tipped(U.stat(d.edge.icon, "", U.words(d.edge.text), "post"), () => [U.el("strong", "", d.edge.name), U.rule(d.edge.text)]));
+  if (d.back) row.append(U.tipped(U.stat(d.back.icon, "", U.words(`${d.back.name}. ${d.back.good} ${d.back.bad}`), "post back"), () => backTip(d.back)));
   return row;
 }
+/** What it came back as. */
+export const backTip = (b) => [U.el("strong", "", b.name), U.rule(b.good), U.rule(b.bad)];
+/** The long rest, in words. */
+export const slowTip = (cd, left) => [U.el("strong", "", D.SLOW[1]), `${cd - 1} turns after use.`, D.SLOW[2], left ? `Ready in ${left}.` : ""];
 export function skillList(pid, full) {
   const list = U.el("ul", "skills");
-  for (const s of R.describe(run(), pid).skills) {
+  const d = R.describe(run(), pid);
+  // written out, its plain Attack comes first: that is a skill as well, only that it never rests
+  if (full && d.basic.text) {
+    const li = U.el("li", "skill"), head = U.el("div", "skill__head");
+    head.append(U.ico(d.basic.icon), U.el("b", "", d.basic.name), U.el("span", "skill__kind", D.UI.basic));
+    li.append(head, U.rule(d.basic.text));
+    list.append(li);
+  }
+  for (const s of d.skills) {
     const li = U.el("li", "skill"), head = U.el("div", "skill__head");
     head.append(U.ico(s.icon), U.el("b", "", s.name + (s.up ? " +" : "")));
+    if (s.mod) head.append(U.tipped(U.ico(s.mod.icon, "skill__mod"), () => [U.el("strong", "", s.mod.name), U.rule(s.mod.text)]));
     const pips = U.el("span", "skill__cd");
-    pips.title = `Ready every ${s.cd} turns`;
-    for (let i = 0; i < s.cd; i++) pips.append(U.el("i"));
+    if (s.slow) {
+      pips.append(U.ico("slow", "skill__slow"), U.el("b", "", s.left ? `${s.left}/${s.cd}` : s.cd));
+      U.tipped(pips, () => slowTip(s.cd, s.left));
+    } else {
+      pips.title = `Ready every ${s.cd} turns`;
+      for (let i = 0; i < s.cd; i++) pips.append(U.el("i"));
+    }
     head.append(pips);
     li.append(head);
     if (full) li.append(U.rule(s.text));
@@ -160,21 +181,20 @@ export function choose(title, options, { cancel = "Back" } = {}) {
 }
 /** A skill's number outside a fight: the die, and what is added to it. */
 export const dieText = (base) => (base ? `die + ${base}` : "the die");
-export function skillCard(id, extra = {}) {
-  const s = D.SKILLS[id];
-  const heals = s.ops.some((o) => o.heal !== undefined || o.drain);
-  const rest = heals ? Math.max(D.HEAL_CD, s.cd) : Math.max(D.MIN_CD, s.cd);
-  return { icon: s.icon, name: s.name, text: s.text.replace("{v}", dieText(s.base)) + (heals ? ` ${D.HEAL_USES} times a fight.` : ""), value: s.cd ? `{clock}${rest}` : "", isRule: true, cls: s.rare ? "card--rare" : "", ...extra };
+export function skillCard(id, extra = {}, up = false) {
+  const s = R.skillDef(id, up);
+  const rest = s.slow ? s.cd : Math.max(D.MIN_CD, s.cd);
+  return { icon: s.icon, name: s.name + (up ? " +" : ""), text: s.text.replace("{v}", dieText(s.base)), value: s.cd ? `{${s.slow ? "slow" : "clock"}}${rest}` : "", isRule: true, cls: s.rare ? "card--rare" : "", ...extra };
 }
 export function headCard(id, extra = {}) {
-  const h = D.HEADS[id] || D.ROLES[id], s = D.SKILLS[h.skill];
-  return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? " {far}" : ""}`, text: `${s.name}: ${s.text.replace("{v}", dieText(s.base))}`, isRule: true, note: D.HEADS[id]?.text, ...extra };
+  const h = D.HEADS[id] || D.ROLES[id], s = D.SKILLS[h.skill], b = D.BASIC[id];
+  return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? " {far}" : ""}`, text: `${b.name}: ${b.text} ${s.name}: ${s.text.replace("{v}", dieText(s.base))}`, isRule: true, note: D.HEADS[id]?.text, ...extra };
 }
 
 // ---------- the box of pieces ----------
 export const boxOpen = () => !!U.layers.over.querySelector(".box");
 export function closeBox() { U.layers.over.querySelector(".box")?.remove(); U.tip(null); }
-export function openBox(changed) {
+export function openBox() {
   closeBox();
   const r = run();
   if (!r) return;
@@ -182,7 +202,6 @@ export function openBox(changed) {
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", D.UI.pieces);
   const sheet = U.el("div", "box__sheet");
-  const swap = R.canSwap(r);
   const group = (title, ids) => {
     sheet.append(U.el("h2", "", title));
     const row = U.el("div", "box__row");
@@ -193,15 +212,6 @@ export function openBox(changed) {
       info.append(U.el("h3", "", d.name), U.el("p", "full__head", d.headName), numbers(id));
       top.append(face(id), info);
       c.append(top, skillList(id, true), U.el("p", "full__about" + (d.marked ? " full__about--marked" : ""), d.about));
-      if (swap) {
-        const onBoard = r.party.includes(id);
-        const can = onBoard ? r.party.length > 1 && r.shelf.length < D.SHELF_MAX : r.party.length < D.PARTY_MAX;
-        const b = U.button(onBoard ? "Put on the shelf" : "Put on the board", () => {
-          if (R.swapPieces(r, onBoard ? id : null, onBoard ? null : id)) { A.clack(undefined, 0.4); T.syncSide(); changed?.(); openBox(changed); }
-        });
-        b.disabled = !can;
-        c.append(b);
-      }
       row.append(c);
     }
     if (!ids.length) row.append(U.el("p", "dim", "Nothing."));

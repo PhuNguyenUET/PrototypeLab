@@ -19,19 +19,21 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
   and boss. About 30 squares from start to boss (act 4 about 15), one die, one statue on
   the path, forks, and no empty square. An act is 7 or 8 fights.
 - Events are not text. The board is taken away and something stands on the table: a guillotine, an altar at the end of a
-  stone hall, a mouth in the wood, a grave, a television that films you from behind. Seven of them, each for one thing.
-  Some don't let you back out.
+  stone hall, a mouth in the wood, a grave, a television that films you from behind. Eight of them, each for one thing.
+  Rewards and prices are both high, and some don't let you back out. One lets you choose how hard the next fight is.
 - Fights on a second board. Drag pieces between your two rows, or click one and choose Attack, Guard or a
   skill, then ring the bell and throw one die that counts for all of them: they act in the order you chose, and the enemies after them. You see what the
   enemies plan, not whom they mean.
 - No encounter comes twice in a run, and some have a rule of their own: waves, hold out, twins, a captive, the
   dark. Twelve enemies change how you play, such as an angel that only moves while nobody aims at it.
-- Fights pay Buttons: they drop onto stacks beside the board, and leave them when you pay. Skills come only from certain rooms, no skill can be used two turns running, and each heal
-  works twice a fight.
+- Fights pay Buttons: they drop onto stacks beside the board, and leave them when you pay. After some fights, and after every elite, there is a chest: a new skill, something added to an old one, or a better Attack.
+  No skill can be used two turns running, and strong ones such as heals need a long rest that goes on from one fight to the next.
+- Lines of moving dots show what each order does: red attacks, green heals, blue helps, purple weakens. Fights with a goal of their own say it at the top left, with the number of waves.
 - Swords can't get past a front row; bows and magic can. Enemies shield each other, grow stronger, ward off a blow, draw back for heavy ones you can stop, and push or drag your pieces.
   Point at a figure for its passive and statuses, at a sign over it for what it means to do. Enemies break apart, only your own pieces bleed.
-- One life: when every piece has fallen the game is lost. Up to three fight; spare ones wait
-  on the shelf and can be swapped in at camps.
+- One life: when every piece has fallen the game is lost. Up to three fight; spare ones wait on the shelf. A gap stays open until a camp or a laid table lets you say who stands where.
+- The dead can be called back once each, at a grave or an altar. They come back stronger in one way and worse in another.
+- Eighteen statues to play with. Eleven stand somewhere in the house, the strongest behind late rooms and wins.
 - Lay a piece under the blade: it loses its head and all it knew, and goes on with one of three others. Feed a piece to the Mouth for what it carried. Give up your
   own eye. Something keeps count, and only the ending shows it.
 - Losing is a scene: somebody sits down across the table and carves a new piece. Win or lose, you wake by the front door, and **the house has
@@ -102,8 +104,11 @@ jumps to any board, fight, house visit or ending. `node dev/sim.mjs` runs the ba
 - Recorded motion looks awkward when it is watched for long. Short shots that cut on the movement hide that.
 - Coarse models are mostly noticed at the outline. A finer mesh, or showing only a shadow, did more than better textures; outside the window,
   flat silhouettes fit better than anything realistic.
-- The balance bot (40 campaigns, careful player): first boss beaten on run 1 in 28%, never wins on run 1, first win on about run 9,
-  12% health lost in a plain fight, and with everything found it wins 53% of its games. One fight against the One Opposite is won in 63%.
+- The balance bot (40 campaigns, careful player): first boss beaten on run 1 in 40%, never wins on run 1, first win on about run 9,
+  13% health lost in a plain fight, and with everything found it wins 61% of its games.
+- **About half of all orders are still an Attack:** 60% before there were cards from chests, 55% with them, 52% since skills rest one turn less. A piece has no skill ready in 18% of its turns (28% before).
+  Shorter rests alone don't change that much, so every statue now has an Attack of its own, with an effect that depends on who acts when and who is hit. Whether that makes fights feel different has to be played.
+- **Fights were slow because of pauses, not animation.** A turn with three orders took 15.9 seconds from the bell to the next turn; it is 10.5 now, with nothing left out.
 - Without what the house gives, the same bot has won after 15 runs in only 10% of campaigns.
 - Speed on an Intel Iris Xe laptop at 1280x720: 57 to 60 fps at the title, on a board, in a fight and in the hall.
 

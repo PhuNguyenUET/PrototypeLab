@@ -190,11 +190,19 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .orb--on:hover { color: #fff; }
 .pin--top { z-index: 5; }
 .pin .arc .orb--aside { opacity: 0; pointer-events: none; }
+.pin .arc .orb--through { opacity: 0.45; pointer-events: none; }
 .orb--off { filter: brightness(0.55) saturate(0.5); cursor: default; }
 
 .thread svg, .layer--thread svg { width: 100%; height: 100%; overflow: visible; }
-.thread__line { fill: none; stroke: #b02c1a; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 9 3; }
-.thread__shade { fill: none; stroke: #000a; stroke-width: 6; }
+.thread__line { fill: none; stroke: #c8321d; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 0.1 14; animation: runs 0.55s linear infinite; }
+@keyframes runs { from { stroke-dashoffset: 14.1; } to { stroke-dashoffset: 0; } }
+.thread__shade { fill: none; stroke: #000c; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 0.1 14; animation: runs 0.55s linear infinite; }
+.layer--thread[data-tone="heal"] .thread__line { stroke: #58a94f; }
+.layer--thread[data-tone="heal"] circle { fill: #3f8f3c; }
+.layer--thread[data-tone="help"] .thread__line { stroke: #4d8df0; }
+.layer--thread[data-tone="help"] circle { fill: #2c62c4; }
+.layer--thread[data-tone="curse"] .thread__line { stroke: #9a55cf; }
+.layer--thread[data-tone="curse"] circle { fill: #7a35ad; }
 .layer--thread circle { fill: #b02c1a; stroke: #ecd9ae; stroke-width: 1.5; }
 
 .dietag { display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -204,7 +212,7 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 @keyframes told { from { transform: scale(1.7); opacity: 0; } to { transform: none; opacity: 1; } }
 .order__sum small .ic, .orb__sum small .ic { width: 11px; height: 11px; vertical-align: -1px; }
 .tagbtn--call { font-size: 18px; }
-@media (prefers-reduced-motion: reduce) { .dietag--told, .ui--told .order__sum b { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dietag--told, .ui--told .order__sum b, .thread__line, .thread__shade { animation: none; } }
 .dietag__value { font-size: 24px; padding: 0 0.55em; }
 .knock__left { background: var(--red); color: #ffeccc; border-radius: 50%; min-width: 1.35em; text-align: center; }
 .way { font-size: 15px; }
@@ -305,6 +313,7 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .skills { list-style: none; display: grid; gap: 6px; }
 .skill__head { display: flex; align-items: center; gap: 6px; font-size: 18px; }
 .skill__head b { font-weight: 400; }
+.skill__kind { margin-left: auto; font-size: 0.78em; opacity: 0.65; white-space: nowrap; }
 .skill__cd { display: inline-flex; gap: 3px; margin-left: auto; }
 .skill__cd i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
 .things { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -374,10 +383,10 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .orb__sum small { font-size: 11px; white-space: nowrap; }
 .pin .arc .orb { width: 70px; height: 70px; }
 .pin .arc .orb .ic { width: 22px; height: 22px; }
-.drops { display: inline-flex; gap: 1px; }
-.drops .drop, .pin .arc .orb .drop { width: 11px; height: 11px; color: #8c1a10; }
-.drops .drop--spent { opacity: 0.22; }
-.orb .drops { position: absolute; top: 2px; right: -4px; background: #ecdcb4; border-radius: 6px; padding: 1px 2px; }
+.pin .arc .orb .orb__slow { position: absolute; top: -3px; right: -5px; width: 19px; height: 19px; padding: 2px; box-sizing: border-box; background: #ecdcb4; border-radius: 50%; color: #4a2a6a; }
+.orb__left { font-size: 17px; line-height: 1; }
+.skill__cd { align-items: center; }
+.skill__slow { width: 16px; height: 16px; color: #4a2a6a; }
 .orb--on .orb__sum, .orb--on .orb__value { color: #ffeccc; }
 .floater.sum { color: #f3e2bb; font-size: 24px; }
 .chip--trait { color: #d9c9a0; padding: 3px 5px; font-size: 18px; }
@@ -385,6 +394,13 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .chip--fuse b { font-size: 27px; }
 .rule { position: absolute; left: 14px; top: 10px; zoom: var(--ui, 1); pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 4px 16px; font: inherit; font-size: 24px; color: #ecdcb4; background: #17100aee; border: 1px solid #b59a6a; border-radius: 4px 8px 4px 7px; }
 .rule b { font-weight: 400; }
+.rule__words { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.rule__words b { font-size: 21px; max-width: 10.5em; line-height: 1.05; text-align: left; }
+.rule__left { font-size: 16px; color: #e2a55c; }
+.rule__waves { display: inline-flex; gap: 5px; margin-left: 9px; vertical-align: 1px; }
+.rule__waves i { width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%; }
+.rule__waves .now { background: currentColor; }
+.rule__waves .past { background: currentColor; opacity: 0.35; }
 
 /* rules by their signs */
 .sign { width: 1.05em; height: 1.05em; vertical-align: -0.17em; margin: 0 0.12em 0 0.06em; }

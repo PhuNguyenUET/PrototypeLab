@@ -145,14 +145,15 @@ console.log("every encounter fought OK");
 }
 
 const SECONDS = Number(process.argv[2] || 60);
-let s = 12345;
+let s = 12345 + Number(process.argv[3] || 0);
 const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647);
 const any = (a) => a[Math.floor(rnd() * a.length)];
-const seen = { skill: new Set(), trait: new Set(), act: new Set(), pending: new Set(), move: new Set(), ending: new Set(), omen: new Set(), relic: new Set(), heirloom: new Set(), bonus: new Set(), };
+const seen = { skill: new Set(), trait: new Set(), act: new Set(), pending: new Set(), move: new Set(), ending: new Set(), omen: new Set(), relic: new Set(), heirloom: new Set(), bonus: new Set(), basic: new Set() };
 // the turn on which each skill was last used, to see that none is ever ready on the next
 const used = new WeakMap();
 const count = { games: 0, steps: 0, saves: 0, knocks: 0, won: 0, ringingSaves: 0, repeats: 0 };
-let game = 0;
+// a second argument starts at another game, so that several can run side by side
+let game = Number(process.argv[3] || 0);
 
 function fail(msg, run) {
   console.error(`FAIL (game ${game}): ${msg}\n${JSON.stringify({ pending: run.pending, fight: run.fight, party: run.party, shelf: run.shelf })}`);
@@ -188,7 +189,7 @@ function invariants(run) {
     for (const [pid, q] of Object.entries(f.pieces)) {
       for (const k in q.cds) if (q.cds[k] >= D.MIN_CD && !(q.cds[k] < (last[pid + k]?.cd || 0))) last[pid + k] = { turn: f.turn, cd: q.cds[k] };
       for (const a of R.actionsFor(run, pid)) if (a.ready && last[pid + a.id] && f.turn === last[pid + a.id].turn + 1) fail(`${a.id} is ready the turn after it was used`, run);
-      for (const [k, n] of Object.entries(q.heals || {})) if (n > D.HEAL_USES) fail(`${k} healed ${n} times`, run);
+      for (const k in run.pieces[pid].slow) if ((q.cds[k] || 0) !== run.pieces[pid].slow[k]) fail(`${k}: a long rest was lost`, run);
     }
   }
   for (const k in run.omens) if (run.omens[k]) seen.omen.add(k);
@@ -211,6 +212,7 @@ function choices(run) {
         if (r.roll.die !== null && r.roll.die !== r.fight.die) fail("a die that is not the turn's", r);
         if (r.roll.bonus) seen.bonus.add(r.roll.bonus.from + r.roll.bonus.die);
         if (r.roll.rep) count.repeats++;
+        if (r.roll.id === "attack") seen.basic.add(R.basicOf(r.pieces[r.roll.pid]).name);
         R.applyAction(r);
       });
       add("knockInFight", (r) => { const was = JSON.stringify(r); if (R.knock(r) !== null || JSON.stringify(r) !== was) fail("a knock changed a fight", r); });
@@ -233,6 +235,8 @@ function choices(run) {
     for (const a of run.party) for (const b of run.shelf) if (rnd() < 0.1) add("swap", (r) => R.swapPieces(r, a, b));
     for (const a of run.party) if (rnd() < 0.03) add("swapOut", (r) => R.swapPieces(r, a, null));
     for (const b of run.shelf) if (rnd() < 0.1) add("swapIn", (r) => R.swapPieces(r, null, b));
+    const both = [...run.party, ...run.shelf];
+    for (const a of both) { for (const to of ["front", "back", "shelf"]) if (rnd() < 0.3) add("arrange", (r) => R.arrangePiece(r, a, to)); for (const b of both) if (rnd() < 0.2) add("arrange", (r) => R.arrangePiece(r, a, null, b)); }
   }
   if (p) {
     seen.pending.add(p.type);
@@ -252,8 +256,9 @@ function choices(run) {
         }
         break;
       }
+      case "chest": add("chest", (r) => R.openChest(r)); add("chest", (r) => R.openChest(r, false)); break;
       case "reward":
-        p.options.forEach((o, i) => { if (o.kind === "keepsake") add("reward", (r) => R.chooseReward(r, i)); else for (const id of everyone) if (o.kind !== "skill" || R.canLearn(run.pieces[id], o.id)) add("reward", (r) => R.chooseReward(r, i, id, r.pieces[id].learnt.find((s) => !s.extra)?.id)); });
+        p.options.forEach((o, i) => { if (o.kind === "keepsake" || o.pid) add("reward", (r) => R.chooseReward(r, i)); else for (const id of everyone) if (o.kind !== "skill" || R.canLearn(run.pieces[id], o.id)) add("reward", (r) => R.chooseReward(r, i, id, r.pieces[id].learnt.find((s) => !s.extra)?.id)); });
         add("skip", (r) => R.chooseReward(r, -1));
         break;
       case "keepsake": p.options.forEach((_, i) => add("keep", (r) => R.chooseKeepsake(r, i))); add("keep", (r) => R.chooseKeepsake(r, -1)); break;
@@ -264,10 +269,12 @@ function choices(run) {
       case "camp": {
         const info = R.campInfo(run);
         if (info.rest) { add("rest", (r) => R.campRest(r)); for (const x of R.sharpenable(run)) add("campSharp", (r) => R.campSharpen(r, x.pid, x.id)); }
+        if (info.swap) add("campSwap", (r) => { seen.act.add("camp.swap"); R.campSwap(r); if (!R.canSwap(r)) fail("no arranging at the camp", r); });
         for (const w of info.warm) if (!w.off) for (let k = 0; k < 3; k++) add("warm", (r) => { seen.act.add("camp.warm"); if (!R.campWarm(r, w.pid).length) fail("warm did nothing", r); });
         add("campLeave", (r) => R.campLeave(r));
         break;
       }
+      case "arrange": add("arrangeDone", (r) => R.arrangeDone(r)); break;
       case "full": for (const id of R.leavable(run)) add("leaveRelic", (r) => { const n = R.carried(r); R.leaveRelic(r, id); if (R.carried(r) !== n - 1) fail("a relic did not stay behind", r); }); break;
       case "saw": if (p.pid) {
           const list = R.sawOffers(run);
@@ -329,12 +336,16 @@ while (Date.now() < end) {
     if (!forced && !run.fight && !run.pending.length && !run.house && step > 3) {
       forced = true;
       if (game % 3 === 0) { const [a, i] = encounters[(game / 3) % encounters.length]; R.startEncounter(run, a, i); }
-      else if (game % 2) R.queueEvent(run, [], events[(game >> 1) % events.length]);
+      else if (game % 8 === 1 && run.party.length > 1) {
+        // somebody is already gone when an event that can call them back comes up
+        const id = run.party.pop(); Object.assign(run.pieces[id], { status: "dead", hp: 0 });
+        R.queueEvent(run, [], game % 16 === 1 ? "circle" : "grave");
+      } else if (game % 2) R.queueEvent(run, [], events[(game >> 1) % events.length]);
       else R.startFight(run, "elite", [enemies[(game / 2) % enemies.length]]);
     }
     if (run.fight) {
       for (const e of run.fight.foes) { const t = D.ENEMIES[e.type]?.trait; if (t) seen.trait.add(t); for (const m of e.plan) seen.move.add(m.k); R.intentOf(run, e); }
-      if (run.fight.turn > 30) for (const e of run.fight.foes) { e.hp = 1; e.guard = 0; delete e.flags.sleep; }
+      if (run.fight.turn > 30) for (const e of run.fight.foes) { e.hp = 1; e.guard = 0; delete e.st.ward; delete e.flags.sleep; }
       if (run.fight.turn > 60) fail("a fight that does not end", run);
     }
     for (const id of [...run.party, ...run.shelf]) R.describe(run, id);
@@ -346,6 +357,8 @@ while (Date.now() < end) {
     // the bell is one choice among many: ring it less, so that orders get given
     const bell = list.filter((c) => c[0] === "bell");
     if (bell.length && list.length > 1 && rnd() < 0.8) list = list.filter((c) => c[0] !== "bell");
+    // a lone piece with nothing but defences would go on for ever by chance
+    if (run.fight?.turn > 40) { const hit = Object.keys(run.fight.pieces).flatMap((pid) => R.targetsFor(run, pid, "attack").slice(0, 1).map((t) => ["order", (r) => R.setOrder(r, pid, "attack", t)])); if (hit.length && !run.fight.ringing && !run.fight.over && !run.fight.queue.length) list = hit; }
     const [name, fn] = run.fight?.ringing && rnd() < 0.9 ? list[0] : any(list);
     const had = Object.keys(run.pieces).length, was = run.pending[0]?.type, hadPiece = run.pending.some((x) => x.type === "piece");
     fn(run);
@@ -371,13 +384,14 @@ while (Date.now() < end) {
 const missing = (all, got) => all.filter((x) => !got.has(x));
 const gaps = {
   skills: missing(Object.keys(D.SKILLS), seen.skill),
+  basics: missing(Object.values(D.BASIC).map((b) => b.name), seen.basic),
   traits: missing([...new Set(Object.values(D.ENEMIES).map((e) => e.trait).filter(Boolean))], seen.trait),
-  acts: missing([...events.filter((id) => !D.EVENTS[id].last).map((id) => id + ".leave"), "circle.give", "circle.blood", "tray.take", "tray.cut", "grave.dig", "grave.bury", "tree.cut", "dinner.sit", "dinner.all", "dinner.lid", "camera.all", "camera.develop", "friends.tobias", "friends.ines", "friends.wren", "tv.watch", "tv.leave", "camp.warm"], seen.act),
+  acts: missing([...events.filter((id) => !D.EVENTS[id].last).map((id) => id + ".leave"), "circle.give", "circle.blood", "circle.call", "grave.raise", "dinner.swap", "camp.swap", "boxes.small", "boxes.middle", "boxes.large", "tray.take", "tray.cut", "grave.dig", "grave.bury", "tree.cut", "dinner.sit", "dinner.all", "dinner.lid", "camera.all", "camera.develop", "friends.tobias", "friends.ines", "friends.wren", "tv.watch", "tv.leave", "camp.warm"], seen.act),
   omens: missing(["blood", "red", "soil", "doll", "tv"], seen.omen),
   relics: missing(Object.keys(D.RELICS), seen.relic),
   heirlooms: missing(Object.entries(D.HEIRLOOMS).flatMap(([id, h]) => Array.from({ length: h.levels }, (_, i) => id + (i + 1))), seen.heirloom),
   dice: missing(["milktooth4", "milktooth6", "knuckle4", "knuckle6"], seen.bonus),
-  squares: missing(["book", "fork", "event", "reward", "keepsake", "carve", "sharpen", "piece", "camp", "saw", "mouth", "pedlar", "chair", "house", "final", "full"], seen.pending),
+  squares: missing(["book", "fork", "event", "chest", "reward", "keepsake", "carve", "sharpen", "piece", "camp", "saw", "mouth", "pedlar", "chair", "house", "final", "full"], seen.pending),
   moves: missing([...new Set(Object.values(D.ENEMIES).flatMap((e) => e.moves.flat().map((m) => m.k)))], seen.move),
 };
 console.log(`${count.games} games, ${count.steps} choices, ${count.saves} save/load checks (${count.ringingSaves} while ringing), ${count.repeats} repeated orders, ${count.knocks} knocks, ${count.won} finished; endings ${[...seen.ending].sort().join("")}`);

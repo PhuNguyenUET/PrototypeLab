@@ -37,7 +37,7 @@ function makeUnit(side, key, info) {
     const p = run().pieces[key];
     name = D.ROLES[key].name;
     h = 0.148;
-    fig = M.figure(key, { h, finish: "oak", head: p.head, turned: p.turned });
+    fig = M.figure(key, { h, finish: "oak", head: p.head, turned: p.turned, back: p.back });
   } else {
     def = info.type === "piece" ? { ...D.ROLES[info.pid], h: 1, text: "You know this one.", raised: true } : D.ENEMIES[info.type];
     name = def.name;
@@ -110,6 +110,9 @@ function syncRule() {
     for (let i = 1; i < left; i++) { const t = mesh(new THREE.TorusGeometry(0.0205, 0.0015, 14, 72), W.plain(0x5a1710), 0, 0.022 * i + 0.008, 0, false); t.rotation.x = Math.PI / 2; F.candle.add(t); }
     F.candle.position.set(0.53, T.TOP, -0.13);
     F.group.add(F.candle);
+    // pointing at the candle says what it is for
+    T.unpickable(F.candleHit);
+    F.candleHit = T.pickable(F.candle, { r: 0.04, h: h + 0.05, kind: "candle" });
   }
   // the rows that a plan names are lit: get out of it
   const named = new Set(f.foes.filter((e) => !e.hidden && !e.st.held).flatMap((e) => e.plan.filter((m) => m.k === "row").map((m) => m.row)));
@@ -127,11 +130,18 @@ function ruleIcon(f) {
   if (F.ruleKey === key && (!key || F.ruleEl?.isConnected)) return;
   F.ruleKey = key;
   F.ruleEl?.remove();
+  F.goal = null;
   if (!show) return;
-  const b = U.button("", null, "rule"), text = rule.text.replace("{n}", n).replace("{end}", f.hold);
-  b.append(U.ico(rule.icon), U.el("b", "", n));
-  b.setAttribute("aria-label", text);
-  U.tipped(b, () => text);
+  const b = U.button("", null, "rule"), text = rule.text.replace("{n}", n).replace("{end}", f.hold), words = U.el("span", "rule__words");
+  const [at, of] = f.rule === "waves" ? R.waveAt(f) : [0, 0];
+  const left = ((n === 1 && rule.one) || (n === 0 && rule.none) || rule.left || "").replace("{n}", n).replace("{at}", at).replace("{of}", of);
+  words.append(U.el("b", "", rule.goal));
+  if (left) words.append(U.el("span", "rule__left", left));
+  if (of) { const row = U.el("span", "rule__waves"); for (let i = 1; i <= of; i++) row.append(U.el("i", i < at ? "past" : i === at ? "now" : "")); words.lastChild.append(row); }
+  b.append(U.ico(rule.icon), words);
+  b.setAttribute("aria-label", `${rule.goal}. ${left}. ${text}`);
+  F.goal = { say: () => [U.el("strong", "", rule.goal), ...(left ? [U.el("p", "", left)] : []), U.el("p", "", text)] };
+  U.tipped(b, () => F.goal.say());
   F.ruleEl = b;
   U.layers.screen.append(b);
 }
@@ -147,8 +157,8 @@ async function cast() {
   const r = run(), f = F, gen = G.gen, gone = () => gen !== G.gen || F !== f || !r.fight;
   if (r.fight.die !== null) { if (!f.told) { await T.keepDie(r.fight.die, Object.values(r.fight.extra), true); dieTag(); f.told = true; } return; }
   if (!r.fight.queue.length) return;
-  if (!G.auto) { await beat(0.35); if (gone()) return; } // the bell is still ringing
-  T.T.pace = 1;
+  if (!G.auto) { await beat(0.15); if (gone()) return; } // the bell is still ringing
+  T.T.pace = 0.7;
   R.throwTurn(r);
   T.T.ctx.commit();
   await T.throwDie(r.fight.die, { extra: Object.values(r.fight.extra) });
@@ -161,7 +171,7 @@ async function cast() {
   U.root.classList.add("ui--told");
   wait(0.5).then(() => U.root.classList.remove("ui--told"));
   for (const u of living("you")) if (R.orderOf(r, u.key)) u.fig.userData.glow(0xffa850, 0.3);
-  await beat(0.75);
+  await beat(0.45);
   if (gone()) return;
   await T.keepDie(r.fight.die, Object.values(r.fight.extra));
 }
@@ -185,11 +195,21 @@ function nails(n) {
   for (let i = 0; i < n; i++) box.append(U.el("i"));
   return box;
 }
-function dropsNode(a) {
-  if (a.uses === undefined) return null;
-  const box = U.el("span", "drops");
-  for (let i = 0; i < D.HEAL_USES; i++) box.append(U.ico("drop", i < a.uses ? "drop" : "drop drop--spent"));
-  return box;
+const slowNode = (a) => (a.slow ? U.ico("slow", "orb__slow") : "");
+/** What a line is for: red deals damage, green heals, blue is any other help for one of yours, purple only leaves something bad on them. */
+const toneOf = (id, target) => {
+  const s = D.SKILLS[id], any = (k) => s?.ops.some((o) => o[k]);
+  return s?.target === "ally" || unit(target)?.side === "you" ? (any("heal") ? "heal" : "help") : s && !any("dmg") ? "curse" : "hit";
+};
+const GLOW = { hit: 0xb02818, heal: 0x2f9a34, help: 0x2a62c8, curse: 0x7a2fc0 };
+/** Whom an order without a target goes to: the figures, and what for. */
+function reaches(u, id) {
+  const out = new Map();
+  for (const o of D.SKILLS[id]?.ops || []) {
+    const foes = o.dmg || o.to === "enemies", who = living(foes ? "foe" : "you").filter((v) => v !== u && !v.captive && !v.swallowed);
+    for (const v of ["all", "others", "enemies"].includes(o.to) ? who : ["front", "back"].includes(o.to) ? who.filter((w) => w.row === o.to) : []) out.set(v, toneOf(id, v.key));
+  }
+  return out;
 }
 
 // ---------- places ----------
@@ -272,7 +292,7 @@ function barNode(u, preview) {
     const name = U.el("div", "unit__name", u.name.replace(/^The /, "")), o = R.orderOf(run(), u.key);
     if (o && run().fight.pieces[u.key]) {
       const a = R.actionsFor(run(), u.key).find((x) => x.id === o.id), b = U.button("", () => takeBack(u), "order");
-      b.append(U.el("b", "order__n", o.i + 1), U.ico(a.icon), sumNode(a, "order__sum"), dropsNode(a) || "");
+      b.append(U.el("b", "order__n", o.i + 1), U.ico(a.icon), sumNode(a, "order__sum"));
       b.setAttribute("aria-label", `${D.UI.order} ${o.i + 1}: ${a.name}${sumSay(a)}. ${D.UI.takeBack}`);
       if (run().fight.ringing) b.disabled = true; else U.tipped(b, () => [U.el("strong", "", a.name), D.UI.takeBack]);
       box.append(b);
@@ -290,7 +310,7 @@ function barNode(u, preview) {
   // the two base numbers: what is added to the turn's die
   if (u.side === "you" && !u.captive && run().fight?.pieces[u.key]) {
     const acts = R.actionsFor(run(), u.key), base = U.el("div", "unit__base");
-    for (const [i, id, icon] of [[0, "attack", acts[0].icon], [1, "guard", "shield"]]) {
+    for (const [i, id, icon] of [[0, "attack", acts[0].reach === "far" ? "far" : "sword"], [1, "guard", "shield"]]) {
       const s = U.stat(icon, acts[i].base, "", "base base--" + id);
       U.tipped(s, () => [U.el("strong", "", `${acts[i].name} ${acts[i].base}, plus the die`), ...R.baseParts(run(), u.key, id).map(([what, n]) => `${what} ${n}`)]);
       base.append(s);
@@ -310,7 +330,7 @@ function barNode(u, preview) {
     if (s) marks.append(U.stat(s.icon, NO_NUMBER.includes(k) ? "" : n, s.name, "mark mark--" + k));
   }
   if (u.side === "you") {
-    for (const a of R.actionsFor(run(), u.key).slice(2)) marks.append(U.ico(a.icon, a.left || a.uses === 0 ? "pip pip--resting" : "pip"));
+    for (const a of R.actionsFor(run(), u.key).slice(2)) marks.append(U.ico(a.icon, a.left ? "pip pip--resting" : "pip"));
   }
   box.append(marks);
   if (preview) box.append(U.el("div", "unit__preview", preview));
@@ -337,7 +357,7 @@ function tags() { for (const u of F.units.values()) tag(u); }
 function mark(u) {
   if (u.dead) return;
   const lifted = F.lifted === u, target = F.targets?.includes(u.key);
-  u.fig.userData.glow(target ? 0xb02818 : lifted ? 0xffa850 : 0x000000, target ? (F.over === u.key ? 0.9 : 0.42) : 0.42);
+  u.fig.userData.glow(target ? GLOW[toneOf(F.aim?.id, u.key)] : lifted ? 0xffa850 : 0x000000, target ? (F.over === u.key ? 0.9 : 0.42) : 0.42);
   u.fig.userData.tint.setScalar((u.side === "you" && u.acted) || outOfReach(u) ? 0.5 : u.def?.raised ? 0.8 : u.side === "foe" && u.def?.kind !== "paint" ? 0.82 : 1);
 }
 function refresh() {
@@ -354,6 +374,7 @@ const describeUnit = (u) => {
     out.push(U.el("p", "tip__flavour", d.about));
     out.push(U.rule(`{sword}${d.atk}${d.far ? " {far}" : ""}   {shield}${d.guard}   + {die}`, "tip__line"));
     if (d.post) out.push(fact(d.post.icon, d.post.name, d.post.text));
+    if (d.back) out.push(fact(d.back.icon, d.back.name, `${d.back.good} ${d.back.bad}`));
     if (u.captive) out.push("It is held on their side.");
   } else {
     out.push(U.el("p", "tip__flavour", u.def.text));
@@ -424,14 +445,24 @@ function actionArc(u) {
   F.acts = list;
   const set = R.orderOf(run(), u.key);
   list.forEach((a, i) => {
-    const b = U.button("", () => (F.aim?.id === a.id ? unaim() : choose(a)), "orb" + (a.ready ? "" : " orb--off") + (F.aim?.id === a.id ? " orb--on" : F.aim ? " orb--aside" : "") + (set?.id === a.id ? " orb--set" : ""));
-    if (a.reach && a.id !== "attack") b.append(U.ico(a.reach === "far" ? "far" : "sword", "orb__reach"));
-    b.append(U.ico(a.icon), a.left ? nails(a.left) : sumNode(a, "orb__sum"), dropsNode(a) || "", U.el("kbd", "", i + 1));
+    const b = U.button("", () => (F.aim?.id === a.id ? unaim() : choose(a)), "orb" + (a.ready ? "" : " orb--off") + (F.aim?.id === a.id ? " orb--on orb--" + toneOf(a.id) : F.aim ? " orb--aside" : "") + (set?.id === a.id ? " orb--set" : ""));
+    if (a.reach) b.append(U.ico(a.reach === "far" ? "far" : "sword", "orb__reach"));
+    b.append(U.ico(a.icon), a.left ? (a.slow ? U.el("b", "orb__left", a.left) : nails(a.left)) : sumNode(a, "orb__sum"), slowNode(a), U.el("kbd", "", i + 1));
     if (a.left) b.classList.add("orb--resting");
-    b.setAttribute("aria-label", U.words(`${a.name}. ${a.text}${a.uses === undefined ? "" : ` ${a.uses} uses left.`} ${a.why}`));
+    b.setAttribute("aria-label", U.words(`${a.name}. ${a.text}${a.slow ? ` ${D.SLOW[1]}. ${D.SLOW[2]}` : ""} ${a.why}`));
     b.setAttribute("aria-disabled", String(!a.ready));
-    U.tipped(b, () => [U.el("strong", "", a.name), a.text, a.reach ? fact(...(a.reach === "far" ? D.REACH.far : D.REACH.near)) : null, a.cd ? U.el("p", "tip__flavour", `Rests ${a.cd - 1} ${a.cd === 2 ? "turn" : "turns"} after use.${a.uses === undefined ? "" : ` ${a.uses} of ${D.HEAL_USES} uses left.`}`) : null, a.why]);
-    b.addEventListener("pointerdown", () => { if (a.ready && a.target !== "none") { F.pull = a; choose(a); } });
+    U.tipped(b, () => [U.el("strong", "", a.name), a.id === "attack" ? U.el("p", "tip__flavour", D.UI.basic) : null, a.text, a.reach ? fact(...(a.reach === "far" ? D.REACH.far : D.REACH.near)) : null, a.slow ? fact(D.SLOW[0], D.SLOW[1], `${a.cd - 1} turns after use. ${D.SLOW[2]}`) : a.cd ? U.el("p", "tip__flavour", `Rests ${a.cd - 1} ${a.cd === 2 ? "turn" : "turns"} after use.`) : null, a.why]);
+    b.addEventListener("pointerdown", (e) => { if (a.ready && a.target !== "none") { F.pull = a; a.at = [e.clientX, e.clientY]; choose(a); } });
+    // once the pointer has gone on to look for a target, the chosen one is in nobody's way
+    if (F.aim?.id === a.id) {
+      const aim = F.aim, through = () => b.classList.add("orb--through");
+      const go = () => { aim.left = true; through(); };
+      if (aim.left) through();
+      else {
+        b.addEventListener("pointerleave", go);
+        b.addEventListener("pointermove", (e) => { aim.at ??= [e.clientX, e.clientY]; if (Math.hypot(e.clientX - aim.at[0], e.clientY - aim.at[1]) > 9) go(); });
+      }
+    }
     const angle = (-90 + (i - (n - 1) / 2) * 40) * (Math.PI / 180);
     b.style.transform = `translate(${Math.round(Math.cos(angle) * 108) - 35}px, ${Math.round(Math.sin(angle) * 90) - 35}px)`;
     arc.append(b);
@@ -449,12 +480,32 @@ function lift(u) {
   actionArc(u);
   refresh();
 }
-/** Strings from each piece to what it has been told to go for. */
 /** A string from one figure to another, sagging a little. */
 function string(a, b, mat) {
   const m = a.clone().lerp(b, 0.5);
   m.y += 0.02;
   const line = mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, 0.0023, 5), mat, 0, 0, 0, false);
+  F.group.add(line);
+  F.threads.push(line);
+}
+/** What goes for whom: a row of dots that keeps running from the one who acts to the one it will hit. */
+const BEAD = new THREE.SphereGeometry(0.0036, 12, 8).scale(1, 0.55, 1), GAP_ = 0.017;
+function dots(a, b, mat) {
+  const m = a.clone().lerp(b, 0.5);
+  m.y += 0.02;
+  const way = new THREE.QuadraticBezierCurve3(a, m, b), long = way.getLength(), n = Math.max(2, Math.floor(long / GAP_));
+  const line = new THREE.InstancedMesh(BEAD, mat, n), at = new THREE.Matrix4(), p = new THREE.Vector3();
+  line.frustumCulled = false;
+  line.userData.run = (t) => {
+    const off = G.reducedFlicker ? 0 : (t * 1.5) % 1;
+    for (let i = 0; i < n; i++) {
+      const k = (i + off) / n, s = Math.min(1, k * 9, (1 - k) * 9); // they come out of one and go into the other
+      way.getPoint(k, p);
+      line.setMatrixAt(i, at.makeScale(s, s, s).setPosition(p));
+    }
+    line.instanceMatrix.needsUpdate = true;
+  };
+  line.userData.run(G.time);
   F.group.add(line);
   F.threads.push(line);
 }
@@ -464,22 +515,23 @@ function threads() {
   if (G.auto || !f) return;
   // theirs: the Old Doll's to the one she has picked, and the one between twins
   F.pale ??= new THREE.MeshStandardMaterial({ color: 0xd8cfb8, roughness: 0.9, emissive: 0x4a4436 });
+  F.tones ??= Object.fromEntries([["hit", 0x8c1a10, 0x3a0603], ["heal", 0x3f8f3c, 0x123d10], ["help", 0x2f66c0, 0x0c2250], ["curse", 0x7a35ad, 0x2f0d4a]].map(([k, color, emissive]) => [k, new THREE.MeshStandardMaterial({ color, emissive, roughness: 0.9 })]));
   F.string ??= new THREE.MeshStandardMaterial({ color: 0x8c1a10, roughness: 0.9, emissive: 0x3a0603 });
   const at = (v, z = 0) => slot(v).add(new THREE.Vector3(0, v.h * 0.55, z));
-  for (const u of living("foe")) for (const i of u.intent?.icons || []) if (i.pid && unit(i.pid)) string(at(u), at(unit(i.pid)), F.pale);
+  for (const u of living("foe")) for (const i of u.intent?.icons || []) if (i.pid && unit(i.pid)) dots(at(u), at(unit(i.pid)), F.pale);
   const pair = (f.twins || []).map(unit).filter((v) => v && !v.dead);
   if (pair.length === 2) string(at(pair[0]), at(pair[1]), F.string);
   if (f.ringing) return;
   for (const u of living("you")) {
     const o = R.orderOf(run(), u.key);
-    if (!o?.target || o.target === u.key || u === F.lifted) continue;
-    const row = living("foe").filter((v) => v.row === o.target), t = unit(o.target);
-    for (const v of t ? [t] : row) {
-      string(slot(u).add(new THREE.Vector3(0, 0.012, -0.03)), slot(v).add(new THREE.Vector3(0, 0.012, v.side === "foe" ? 0.045 : 0)), F.string);
+    if (!o || o.target === u.key || u === F.lifted) continue;
+    const t = unit(o.target), to = !o.target ? reaches(u, o.id) : new Map((t ? [t] : living("foe").filter((v) => v.row === o.target)).map((v) => [v, toneOf(o.id, o.target)]));
+    for (const [v, tone] of to) {
+      dots(slot(u).add(new THREE.Vector3(0, 0.012, -0.03)), slot(v).add(new THREE.Vector3(0, 0.012, v.side === "foe" ? 0.045 : 0)), F.tones[tone]);
     }
   }
 }
-function clearThreads() { for (const m of F?.threads || []) { m.removeFromParent(); m.geometry.dispose(); } if (F) F.threads = []; }
+function clearThreads() { for (const m of F?.threads || []) { m.removeFromParent(); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose(); } if (F) F.threads = []; }
 function takeBack(u) {
   if (!canOrder() || !R.clearOrder(run(), u.key)) return;
   putDown(false);
@@ -510,7 +562,7 @@ function choose(a) {
   actionArc(F.lifted);
   clearMarkers();
   for (const key of F.targets) {
-    const m = mesh(new THREE.OctahedronGeometry(0.009), new THREE.MeshBasicMaterial({ color: 0xc0321e }), 0, 0, 0, false);
+    const m = mesh(new THREE.OctahedronGeometry(0.009), new THREE.MeshBasicMaterial({ color: GLOW[toneOf(a.id, key)] }), 0, 0, 0, false);
     m.position.copy(unit(key).g.position).setY(Y + 0.004).setZ(unit(key).g.position.z + 0.062);
     F.group.add(m);
     F.markers.push(m);
@@ -534,15 +586,15 @@ function previewFor(key) {
   if (!a || !t) return null;
   if (t.side !== "foe") return { [key]: a.text };
   if (!a.needs) return { [key]: a.name };
-  const skill = a.id === "attack" ? null : R.skillDef(a.id, R.skillsOf(run().pieces[me.key]).find((s) => s.id === a.id).up);
-  const ops = skill ? skill.ops.filter((o) => o.dmg) : [{}];
+  const skill = a.id === "attack" ? null : R.defOf(run().pieces[me.key], a.id);
+  const shots = skill ? 0 : R.basicOf(run().pieces[me.key]).shots || 0, ops = skill ? skill.ops.filter((o) => o.dmg) : [{ hits: shots }];
   if (!ops.length) return { [key]: a.name };
   const hit = a.target === "enemyRow" ? living("foe").filter((v) => v.row === t.row) : [t];
   const out = {};
   for (const e of hit) {
     const op = ops[0];
     const after = (v) => {
-      let n = (v - a.sharp) * (op.times || 1) + (op.missing ? Math.ceil((e.max - e.hp) * op.missing) : 0) + (op.ownGuard ? me.guard : 0) + a.sharp;
+      let n = Math.ceil((v - a.sharp) / (shots || 1)) * (op.times || 1) + (skill ? 0 : R.foeBonus(run(), me.key, e.key).n) + (op.missing ? Math.ceil((e.max - e.hp) * op.missing) : 0) + (op.ownGuard ? me.guard : 0) + a.sharp;
       if (me.st.dull) n *= D.DULL;
       if (e.st.cracked) n *= D.CRACK;
       if (D.ENEMIES[e.type]?.trait === "shy" && !run().fight.foes.find((x) => x.key === e.key)?.flags.shy) n *= 0.5;
@@ -610,6 +662,7 @@ const handlers = {
     } else if (F.lifted) lightRows(R.canMove(run(), F.lifted.key), rowAt(T.onPlane(ev, Y)));
     const u = (hit?.kind === "piece" || hit?.kind === "foe") && unit(hit.key);
     if (u && !F.aim && F.lifted !== u) U.tip(u, describeUnit(u));
+    else if (hit?.kind === "candle" && F.goal) U.tip(hit, F.goal.say());
     else if (hit?.kind === "bell") U.tip("bell", [U.el("strong", "", D.UI.bell), "Space"]);
     else U.tip(null);
   },
@@ -719,11 +772,11 @@ async function lunge(a, b) {
   const to = from.clone().addScaledVector(dir, Math.max(0.02, Math.min(far - 0.085, far * 0.72))), pull = from.clone().addScaledVector(dir, -0.026);
   const yaw0 = a.fig.rotation.y, turn = Math.atan2(dir.x, dir.z) - yaw0, d = Math.atan2(Math.sin(turn), Math.cos(turn)), heavy = a.side === "foe" ? 1.15 : 1;
   const lean = (k) => { a.g.rotation.x = dir.z * k; a.g.rotation.z = -dir.x * k; };
-  await move(0.24 * heavy, (k) => { a.g.position.lerpVectors(from, pull, k); a.g.position.y = from.y + 0.014 * k; a.fig.rotation.y = yaw0 + d * k; lean(-0.2 * k); });
+  await move(0.17 * heavy, (k) => { a.g.position.lerpVectors(from, pull, k); a.g.position.y = from.y + 0.014 * k; a.fig.rotation.y = yaw0 + d * k; lean(-0.2 * k); });
   const up = a.g.position.y;
-  await move(0.15, (k) => { a.g.position.lerpVectors(pull, to, k); a.g.position.y = up + Math.sin(k * Math.PI) * 0.04 - (up - from.y) * k; lean(-0.2 + 0.58 * k); }, (k) => k * k);
+  await move(0.13, (k) => { a.g.position.lerpVectors(pull, to, k); a.g.position.y = up + Math.sin(k * Math.PI) * 0.04 - (up - from.y) * k; lean(-0.2 + 0.58 * k); }, (k) => k * k);
   return async () => {
-    await move(0.44 * heavy, (k) => { a.g.position.lerpVectors(to, from, k); a.g.position.y = from.y + Math.sin(k * Math.PI) * 0.032; a.fig.rotation.y = yaw0 + d * (1 - k); lean(0.38 * (1 - k) ** 2 - 0.07 * Math.sin(k * Math.PI)); });
+    await move(0.28 * heavy, (k) => { a.g.position.lerpVectors(to, from, k); a.g.position.y = from.y + Math.sin(k * Math.PI) * 0.032; a.fig.rotation.y = yaw0 + d * (1 - k); lean(0.38 * (1 - k) ** 2 - 0.07 * Math.sin(k * Math.PI)); });
     A.clack(from.toArray(), 0.16);
   };
 }
@@ -751,7 +804,7 @@ async function die(u) {
     // theirs break: a statue is only as thick as its shell
     u.fig.userData.glow(0x000000);
     if (big) shake(1.6, 0.9);
-    await shatter(u.fig, F.group, { stone: stuff(u) === "stone", floor: Y, big, speed: F.fast ? 0.5 : 1 });
+    F.dust = await shatter(u.fig, F.group, { stone: stuff(u) === "stone", floor: Y, big, speed: F.fast ? 0.5 : 1 });
     u.g.visible = false;
     return;
   }
@@ -772,6 +825,21 @@ async function die(u) {
     s.left.rotation.z = k * 1.45; s.right.rotation.z = -k * 1.45;
     s.left.position.x = -k * 0.035; s.right.position.x = k * 0.035;
   }, (k) => k);
+  // the last one stays where it fell: the end begins there
+  if (living("you").length) vanish(u, s);
+}
+/** The two halves lie a moment and are gone. The blood stays. Nothing waits for it. */
+async function vanish(u, s) {
+  const mats = new Set(), f = F;
+  for (const h of [s.left, s.right]) h.traverse((o) => { if (o.material?.userData.u) mats.add(o.material); });
+  await wait(0.9);
+  if (F !== f) return;
+  for (const m of mats) { m.userData.u.uFoot.value = Y; m.userData.u.uTall.value = 0.055; }
+  A.sift(u.g.position.toArray(), { gain: 0.12, dur: 1.2 });
+  await tween(1.3, (k) => { for (const m of mats) m.userData.u.uDust.value = 0.1 + 0.9 * k; });
+  s.left.removeFromParent();
+  s.right.removeFromParent();
+  for (const m of mats) m.dispose();
 }
 
 async function play(events) {
@@ -797,7 +865,7 @@ async function play(events) {
           U.floater(over(u), [U.ico(icon), "−" + e.n, ...(e.mul || []).flatMap(([i, t]) => [U.ico(i), t])], "hurt");
         }
         tag(u);
-        await beat(0.3);
+        await beat(0.2);
         break;
       }
       case "block": {
@@ -808,19 +876,19 @@ async function play(events) {
         rock(u, 0.35, by !== u ? by : null);
         U.floater(over(u), [U.ico("shield"), e.n], "guard");
         tag(u);
-        await beat(0.2);
+        await beat(0.12);
         break;
       }
       case "miss": if (u) { if (e.why === "ward") { await home(); rock(u, 0.2); A.play("knock2", { gain: 0.3, low: 700, pos: u.g.position.toArray() }); } U.floater(over(u), e.why === "ward" ? [U.ico("ward"), "Ward"] : "nothing", "guard"); await beat(0.3); } break;
       case "heal": if (u) { u.hp = e.hp; if (e.n > 0) { U.floater(over(u), [U.ico("heal"), "+" + e.n], "heal"); tag(u); await beat(0.25); } } break;
-      case "guard": if (u) { u.guard = e.guard; tag(u); if (e.n > 0) { A.clack(u.g.position.toArray(), 0.2); U.floater(over(u), [U.ico("shield"), "+" + e.n], "guard"); await beat(0.2); } } break;
+      case "guard": if (u) { u.guard = e.guard; tag(u); if (e.n > 0) { A.clack(u.g.position.toArray(), 0.2); U.floater(over(u), [U.ico("shield"), "+" + e.n], "guard"); await beat(0.12); } } break;
       case "status": {
         if (!u) break;
         const s = D.STATUS[e.st];
         const had = u.st[e.st];
         if (e.n > 0) u.st[e.st] = e.n; else delete u.st[e.st];
         tag(u);
-        if (e.n > 0 && s) { U.floater(over(u), [U.ico(s.icon), s.name], "curse"); await beat(0.28); }
+        if (e.n > 0 && s) { U.floater(over(u), [U.ico(s.icon), s.name], "curse"); await beat(0.16); }
         else if (had && s) U.floater(over(u), [U.ico(s.icon), s.name + " gone"], "guard");
         break;
       }
@@ -832,12 +900,13 @@ async function play(events) {
         const skill = D.SKILLS[e.id];
         const t = unit(e.target);
         const yaw0 = u.fig.rotation.y, yaw1 = t && t.side === "foe" ? Math.atan2(t.g.position.x - u.g.position.x, t.g.position.z - u.g.position.z) : Math.PI;
-        await move(0.18, (k) => { u.fig.rotation.y = yaw0 + Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0)) * k; });
-        if (skill) { U.floater(over(u), [U.ico(skill.icon), skill.name], "name"); await beat(0.3); }
-        if (e.die !== null && e.parts) { U.floater(over(u), sumText({ ...e.parts, die: e.parts.die }), "sum"); await beat(0.4); }
+        await move(0.12, (k) => { u.fig.rotation.y = yaw0 + Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0)) * k; });
+        // its name and its sum in one: what is done is seen a moment later anyway
+        const what = skill || (e.id === "attack" ? R.basicOf(run().pieces[e.who]) : null), sum = e.die !== null && e.parts ? sumText({ ...e.parts, die: e.parts.die }) : "";
+        if (what || sum) { U.floater(over(u), [...(what ? [U.ico(what.icon)] : []), ...(skill ? [skill.name] : []), ...(sum ? [sum] : [])], sum ? "sum" : "name"); await beat(skill ? 0.42 : 0.26); }
         break;
       }
-      case "act": await home(); if (u) { u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); } break;
+      case "act": await home(); if (u) { u.fig.userData.glow(0x803010, 0.5); await beat(0.15); mark(u); } break;
       case "skip": if (u) { U.floater(over(u), e.why === "watched" ? [U.ico("eye"), "Still"] : e.why === "behind" ? [U.ico("shift"), "Too far"] : [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
       case "buttons": if (e.n) await Keep.buttons({ look: true }); break;
       case "freed": if (u) { setCaptive(u, false); await layout(0.6); refresh(); } break;
@@ -871,6 +940,7 @@ async function play(events) {
       case "swallow": if (u) { u.swallowed = true; tag(u); await layout(0.5); U.line(D.TEXT.swallowed); } break;
       case "release": if (u) { u.swallowed = false; await layout(0.4); refresh(); } break;
       case "again": if (u) { U.floater(over(u), D.UI.twice, "name"); await beat(0.3); } break;
+      case "wave": await beat(0.3); U.line(`Wave ${e.n} of ${e.of}`, { cls: "verse", hold: 2 }); break;
       case "turn":
         await home();
         for (const v of living("you")) v.acted = false;
@@ -911,7 +981,7 @@ async function ring() {
     commit();
     clearThreads();
     refresh();
-    await beat(0.45);
+    await beat(0.2);
     if (gone()) return;
     if (first.length) { await play(first); if (gone()) return; }
   }
@@ -923,7 +993,7 @@ async function ring() {
       const roll = r.roll, u = unit(roll.pid);
       F.acting = u;
       A.clack(u.g.position.toArray(), 0.18);
-      await layout(0.3);
+      await layout(0.16);
       refresh();
       u.fig.userData.glow(0xffa850, 0.35);
       const events = R.applyAction(r);
@@ -932,15 +1002,15 @@ async function ring() {
       F.acting = null;
       if (gone()) return;
       sync();
-      layout(0.3);
+      layout(0.22);
       refresh();
-      await beat(0.18);
+      await beat(0.05);
       continue;
     }
     break;
   }
   if (gone() || r.fight.over) return;
-  await beat(0.25);
+  await beat(0.12);
   const events = R.endTurn(r);
   r.roll = null;
   commit();
@@ -1010,11 +1080,13 @@ export async function fight({ policy, hud }) {
   T.T.bell.userData.brass.emissive.setRGB(0, 0, 0);
   if (!r.fight) return [];
   const won = r.fight.over === "won";
-  if (won) await beat(0.6);
+  // the last one is dust before anybody leaves the table
+  if (won) { await Promise.race([F.dust?.dust, wait(3.6)]); await beat(0.6); }
   else await wait(1.2);
   U.unpinAll("b:");
   Blood.release(F.group);
   F.candle?.userData.fire.userData.stop();
+  T.unpickable(F.candleHit);
   F = null;
   return R.finishFight(r);
 }
@@ -1024,11 +1096,12 @@ export function forget() { F = null; Mood.end(0); }
 function frame() {
   if (!F) return;
   for (const m of F.markers) m.rotation.y = G.time * 2;
+  for (const m of F.threads) m.userData.run?.(G.time);
   for (const m of Object.values(F.lit)) m.material.opacity = G.reducedFlicker ? 0.2 : 0.17 + 0.07 * Math.sin(G.time * 2.4);
   if (F.aim && F.lifted) {
     const from = W.project(chest(F.lifted));
     const to = unit(F.over) ? W.project(chest(unit(F.over))) : U.mouse;
-    U.thread(from, to);
+    U.thread(from, to, toneOf(F.aim.id, F.over));
   } else U.thread(null);
   const spent = canOrder() && living("you").every((u) => u.swallowed || u.captive || R.orderOf(run(), u.key) || u.st.held);
   T.T.bell.userData.brass.emissive.setRGB(1, 0.6, 0.2).multiplyScalar(spent ? 0.07 + 0.05 * Math.sin(G.time * 3) : 0);

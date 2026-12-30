@@ -117,15 +117,15 @@ export function describe(run, pid) {
   const m = run.marked[pid];
   const extra = (id) => D.EXTRA_DIE[C.heir(run, id)];
   // outside a fight a piece shows its base numbers alone: what is added to the die
-  const atk = head.atk + p.atk + p.roll + C.up(run, "atk") + (C.relic(run, "cap") ? D.RELIC_N.cap : 0);
+  const atk = head.atk + p.atk + (D.EDGES[p.edge]?.atk || 0) + p.roll + C.up(run, "atk") + (C.relic(run, "cap") ? D.RELIC_N.cap : 0);
   const guard = role.guard + p.guard + p.roll + C.up(run, "guard") + (C.has(run, "leg") ? 2 : 0);
   return {
-    name: role.name, headName: p.head === "own" ? "" : head.name, about: p.turned ? D.TAKEN.card : aboutOf(run, pid),
-    marked: !!(m && D.MARKED[m]), hp: p.hp, max: p.max, atk, guard, atkDie: extra("milktooth"), guardDie: extra("knuckle"), far: head.far, post: role.post, posted: !!run.fight?.pieces[pid] && posted(run, pid),
+    name: role.name, headName: p.head === "own" ? "" : head.name, back: D.BACK[p.back] || null, edge: D.EDGES[p.edge] || null, about: p.back ? D.BACK[p.back].card : p.turned ? D.TAKEN.card : aboutOf(run, pid),
+    marked: !!(m && D.MARKED[m]), hp: p.hp, max: p.max, atk, guard, atkDie: extra("milktooth"), guardDie: extra("knuckle"), far: head.far, basic: C.basicOf(p), post: role.post, posted: !!run.fight?.pieces[pid] && posted(run, pid),
     skills: C.skillsOf(p).map((s) => {
-      const def = C.skillDef(s.id, s.up);
-      const plus = (def.base || 0) + p.roll + (def.ops.some((o) => o.dmg) ? p.atk : def.ops.some((o) => o.guard) ? p.guard : 0);
-      return { id: s.id, name: def.name, icon: def.icon, cd: C.cdOf(run, def), up: s.up, own: s.own, heal: C.isHeal(def),
+      const def = C.skillDef(s.id, s.up, s.mod);
+      const plus = (def.base || 0) + p.roll + (def.ops.some((o) => o.dmg) ? p.atk : def.ops.some((o) => o.guard === "roll") ? p.guard : 0);
+      return { id: s.id, name: def.name, icon: def.icon, cd: C.cdOf(run, def), up: s.up, own: s.own, slow: !!def.slow, mod: D.MODS[s.mod] || null, left: (def.slow && p.slow?.[s.id]) || 0,
         text: def.text.replace("{v}", plus ? `die + ${plus}` : "the die") };
     }),
   };

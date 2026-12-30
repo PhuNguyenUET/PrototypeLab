@@ -43,12 +43,18 @@ Board roll: `{kind:"board", die, value, fixed}`.
 
 ## Exports (changed or new)
 - Fight: `setOrder clearOrder orderOf ringBell nextOrder applyAction endTurn startFight setRow canMove actionsFor targetsFor knock intentOf foeDef finishFight`.
-  `actionsFor(run,pid)`: adds `base die extra mult sharp value` (exact; `min`=`max`=`value`) and `uses` for what heals
-  (`HEAL_USES` a fight, cooldown at least `HEAL_CD`, never cut). Every cooldown goes through `cdOf` (at least `MIN_CD`).
+  `actionsFor(run,pid)`: adds `base die extra mult sharp value` (exact; `min`=`max`=`value`) and `slow` (a long rest: kept on the piece as
+  `piece.slow[id]`, goes on from fight to fight, never cut; all healing has it). Every cooldown goes through `cdOf` (at least `MIN_CD`).
+  `basicOf(piece)` -> its entry in `BASIC` (what its Attack does besides damage; the action keeps the id `attack`); `foeBonus(run,pid,key) -> {n,mul}`: what it adds against that enemy.
+  `fight.went[]`: ids of the orders carried out this turn; `fight.skilled`: a skill with a number has been used; `pieces[pid].next`: added to its next skill.
   `baseParts(run,pid,"attack"|"guard") -> [[what,n]]`. `pickEncounter(run)`, `startEncounter(run,act,i)`.
 - Encounters: `ACTS[i].fights[] = {foes,rung,tag,title,k?,rule?: waves|hold|twins|captive|dark, waves?, n?, more?}`.
   Extra events: `freed{who}`, `flee{who}`, `skip{who,why:"watched"}`, `buttons{n}`. `hit.mul: [[icon,"×1.5"]]`.
-- Rewards: plain fights give Buttons only; elites a relic choice. Skills are learnt at the lectern: pending
+- Rewards: every fight gives Buttons. `finishFight` may push `{type:"chest", kind: plain|elite|small|middle|large}` (`REWARD`, `CHESTS`, `run.noChest`);
+  `openChest(run, open=true)` turns it into card and relic choices. Cards add a skill, `p.mods[skillId]` (`MODS`) or `p.edge` (`EDGES`); `skillDef(id, up, mod)`, `defOf(p, id)`.
+- `startDare(run, "small"|"middle"|"large")`: the fight behind one of the three boxes; sets `fight.prize`.
+- Gaps and the dead: pending `{type:"arrange"}`; `campSwap(run)`; `p.back` is one of `BACK`, set by `grave.raise` and `circle.call`.
+- Skills are learnt at the lectern: pending
   `{type:"book",options}`, `bookLearn(run,i,pid,forget?)`, `bookTear(run)`.
 - Skill `echo` ("Again"): target another free piece; its order is carried out twice this turn (right after, if already done).
   Relic `spareKey`: the first order each turn is carried out twice. A repeat is never repeated.
@@ -60,7 +66,7 @@ Board roll: `{kind:"board", die, value, fixed}`.
   by the fifth run); those earned in play come as `{t:"heirloom",id,level}` from `finishFight`/`finalChoice`.
 - `skillOptions(run, n, only?: "one"|"all")` (rare).
 
-## The seven events
+## The events
 Pending: `{type:"event", id, ...state}`. `eventInfo(run) -> {id, name, text, acts, tools?, bundles?, digs?, step?, used?}`.
 `acts`: `[{do, label, note, need?, i?, off?, why?, relic?, head?}]`; there is always `do:"leave"`.
 `eventAct(run, {do, i?, pid?, a?, b?})`: pass the act's `do` and `i`, plus by `need`:
@@ -70,11 +76,13 @@ An act's sub-choice (reward, sharpen, keepsake, carve, piece) is pushed BEFORE t
 
 | id | acts (`do`) | state shown | ends the event |
 |---|---|---|---|
-| `circle` | give (two), blood (piece), leave | | every act |
+| `circle` | give (two), blood (piece), call (i), leave | `back: [{id, as}]` | every act |
 | `tray` | take (tool, i, `relic`), cut (piece), leave | `tools: [relicId]` (may be empty) | every act |
-| `grave` | dig, bury (piece), leave | `digs` 0..3 | bury, leave, or a dig that starts a fight |
+| `grave` | dig, bury (piece), raise (i), leave | `digs` 0..3, `back: [{id, as}]` | bury, raise, leave, or a dig that starts a fight |
 | `tree` | cut (bundle, i), leave | `bundles: [{shape: round|small|long|like, cut, got?}]`, got: keepsake head buttons skill carve bite piece | leave |
-| `dinner` | sit (piece), all, lid, leave | | every act |
+| `dinner` | sit (piece), all, lid, swap, leave | | every act |
+| `boxes` | small, middle, large, leave | | every act; the first three start a fight |
+| `camera` | all, develop, leave | | every act |
 | `scales` | blood (piece), head (one act per loose head: `i` in run.heads, `head` id), buttons, leave | `used{blood,head,buttons}` | leave |
 | `tv` | watch, off, leave | `step` 0..3 | off, leave, the third watch, or being caught |
 

@@ -138,6 +138,20 @@ export function cassette(pos) {
   knocks(4, { pos, delay: 2.2, gap: 0.42, gain: 0.35 });
 }
 
+/** Something dry running out: a thin hiss that comes grain by grain and stops. */
+export function sift(pos, { gain = 0.1, dur = 1.2 } = {}) {
+  if (!ctx || G.auto) return;
+  const len = Math.floor(ctx.sampleRate * dur), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+  let v = 0;
+  for (let i = 0; i < len; i++) { const k = i / len; if (Math.random() < 0.012) v = Math.random(); v *= 0.996; d[i] = (Math.random() * 2 - 1) * (0.25 + v) * Math.min(1, k * 7) * (1 - k) ** 1.4; }
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = panner(pos);
+  s.buffer = b;
+  f.type = "bandpass"; f.frequency.value = 3400; f.Q.value = 0.5;
+  g.gain.value = gain;
+  s.connect(f).connect(g).connect(p).connect(master);
+  s.start();
+}
+
 /** A small fire: low air and dry cracks, made here. */
 let hearth = null;
 export function fire(on) {

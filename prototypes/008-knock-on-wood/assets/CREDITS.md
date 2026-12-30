@@ -5,7 +5,7 @@ Everything here is free to use and redistribute. Textures were resized and conve
 ## Models and textures: Poly Haven, CC0
 
 From <https://polyhaven.com> (each at `https://polyhaven.com/a/<id>`):
-alarm_clock_01, book_encyclopedia_set_01, brass_goblets, Camera_01, carved_wooden_plate, cassette_player, ClassicNightstand_01, dead_tree_trunk, dining_chair_02, fancy_picture_frame_01, fancy_picture_frame_02, GothicBed_01, GothicCabinet_01, GothicCommode_01, handsaw_wood, hanging_picture_frame_01, korean_public_payphone_01, Lantern_01, magnifying_glass_01, mantel_clock_01, old_bed_frame, ornate_medieval_dagger, ornate_mirror_01, rock_moss_set_01, Rockingchair_01, round_spectacles, round_wooden_table_01, rusted_spade_01, Shelf_01, small_oil_can_01, standing_picture_frame_01, Television_01, tree_stump_01, vintage_grandfather_clock_01, vintage_pocket_watch, vintage_suitcase, vintage_wooden_drawer_01, wooden_bookshelf_worn, WoodenChair_01.
+alarm_clock_01, book_encyclopedia_set_01, brass_goblets, Camera_01, carved_wooden_plate, cassette_player, ClassicNightstand_01, dead_tree_trunk, dining_chair_02, fancy_picture_frame_01, fancy_picture_frame_02, GothicBed_01, GothicCabinet_01, GothicCommode_01, handsaw_wood, hanging_picture_frame_01, korean_public_payphone_01, Lantern_01, magnifying_glass_01, mantel_clock_01, old_bed_frame, ornate_medieval_dagger, ornate_mirror_01, rock_moss_set_01, Rockingchair_01, round_spectacles, round_wooden_table_01, rusted_spade_01, Shelf_01, small_oil_can_01, standing_picture_frame_01, Television_01, treasure_chest, tree_stump_01, vintage_grandfather_clock_01, vintage_pocket_watch, vintage_suitcase, vintage_wooden_drawer_01, wooden_bookshelf_worn, wooden_crate_01, WoodenChair_01.
 
 In `house/`, merged and with smaller textures: ArmChair_01 (`armchair`), wine_barrel_01 (`barrel`), wooden_bucket_01 (`bucket`),
 Chandelier_03 (`chandelier`), dining_table (`dtable`), fern_02 (`fern`), large_iron_gate (`gate`), brass_candleholders (`holders`),
@@ -25,6 +25,7 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 
 | File | Model | Author | Source | Licence |
 |---|---|---|---|---|
+| `abbess` | Unknown woman saint with a book | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-a2aecea000064543a8c7031504f041bc> | CC BY 4.0 |
 | `angel` | Angel | SebastianSosnowski | <https://sketchfab.com/3d-models/none-c290e37480d74a82a4e4dfb66235b25d> | CC BY 4.0 |
 | `antler` | Wendigo | DannyAg | <https://sketchfab.com/3d-models/none-28dea1b1f0eb4e348ab8a8afeae1b5ab> | CC BY 4.0 |
 | `boar` | "Wild boar”, a plaster cast of an antique figure | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-34a9f999ce2f4e47a13b05b65473ad23> | CC0 |
@@ -34,6 +35,7 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `carving` | Wooden Sculpture | Världskulturmuseerna | <https://sketchfab.com/3d-models/none-dc5789ab2c6f4b2b9f8534fc10477b71> | CC BY 4.0 |
 | `cat` | The Gayer-Anderson Cat (Polycam) | Thomas Flynn | <https://sketchfab.com/3d-models/none-2c315a3fdd3140a8a4d1f53f3d7e3d12> | CC BY 4.0 |
 | `chapel` | Karelian Orthodox Chapel | andrea.notarstefano | <https://sketchfab.com/3d-models/none-0dbc0ad6c0e5447cb817711f2167f76f> | CC BY 4.0 |
+| `chieftain` | Celtic Chieftain - 3d printable | Andy Woodhead | <https://sketchfab.com/3d-models/none-c9ef34bde20645da891d5f216926b9eb> | CC BY 4.0 |
 | `clayhorse` | Terracotta Horse - High Resolution | John Fino (tauricity) | <https://sketchfab.com/3d-models/none-47c68f2a06204ee39c89afc222949d57> | CC BY 4.0 |
 | `daughter` | Porcelain Polly | archmage40 | <https://sketchfab.com/3d-models/none-9ef34eb03f0a42978b3a9d20f0f8f389> | CC BY 4.0 |
 | `deer` | Deer - Carved Wood Statue | cjmitchell | <https://sketchfab.com/3d-models/none-99be78357eee48069420ee38af0eb5a7> | CC BY 4.0 |
@@ -51,6 +53,7 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `guard` | Paladin | DJMaesen | <https://sketchfab.com/3d-models/none-4f1c320f2cec49dc9bf38c6aad2d8ea9> | CC BY 4.0 |
 | `hand` | The Creation of Adam | Loïc Norgeot | <https://sketchfab.com/3d-models/none-4d1727c7b83e4e6284bbadb63dbb537e> | CC BY 4.0 |
 | `hare` | Steampunk Rabbit Figurine (Free) | inciprocal | <https://sketchfab.com/3d-models/none-f6c41eedf2504b658046961fea3d4a60> | CC BY 4.0 |
+| `headsman` | Afflicted Executioner | dagonrevenge | <https://sketchfab.com/3d-models/none-3b7d55afc19b46f19929cdd8609a5a80> | CC BY 4.0 |
 | `highlander` | Highlander | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-a0a6807eae8041beb3226a0dc8ef3ac2> | CC0 |
 | `horned` | Carved Wooden Statue | vincurek.f | <https://sketchfab.com/3d-models/none-639f3730bd334f5d87612749810cf73d> | CC BY 4.0 |
 | `hound` | Grimhound Rig | DM-913 | <https://sketchfab.com/3d-models/none-417f6ff2d90043a7ab061d560801be93> | CC BY 4.0 |
@@ -62,6 +65,8 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `lighthouse` | Lighthouse | Troublesome. | <https://sketchfab.com/3d-models/none-3a479e4262384bbb95ff4058565fa6ea> | CC BY 4.0 |
 | `lioness` | Goddess Sekhmet, 1320-656 BCE | Minneapolis Institute of Art | <https://sketchfab.com/3d-models/none-160b5a18fa994fcdb4bef96e5c1f1c4a> | CC0 |
 | `midwife` | Tabletop Crab Monster | joansantus | <https://sketchfab.com/3d-models/none-a34489428dc54ffa9b41597ea0f17300> | CC BY 4.0 |
+| `minstrel` | "Gus" - Bard with Lute and Sword | Vindr Damsgard | <https://sketchfab.com/3d-models/none-9832a15171aa4c04b61ba1628a775804> | CC BY 4.0 |
+| `monk` | 10th C BCE Chinese monk | Minneapolis Institute of Art | <https://sketchfab.com/3d-models/none-c6efb650b99c45928b3f0c9b89006a60> | CC0 |
 | `mouths` | LOVECRAFTIAN HORROR | alexalbinyana | <https://sketchfab.com/3d-models/none-6093cbb205444e9aa7b36d7be4ed9b58> | CC BY 4.0 |
 | `neighbour` | Lesser Cyclops Variant Rig | DM-913 | <https://sketchfab.com/3d-models/none-40d31731af1b46b59addd81ed5750db0> | CC BY 4.0 |
 | `nutcracker` | Nutcracker | Julia Lemke | <https://sketchfab.com/3d-models/none-bb182cd70cd244b291ba0e3020f132ce> | CC BY 4.0 |
@@ -76,6 +81,7 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `shield` | Spartan with helmet - 3d printable | Andy Woodhead | <https://sketchfab.com/3d-models/none-5618bcc6aada4aaf9cbf28827014bee7> | CC BY 4.0 |
 | `skull` | Skull downloadable | martinjario | <https://sketchfab.com/3d-models/none-1a9db900738d44298b0bc59f68123393> | CC BY 4.0 |
 | `soldier` | Battle of Waterloo - 3d printable - free | Andy Woodhead | <https://sketchfab.com/3d-models/none-64c0459243d74244a1a972c9e141db85> | CC BY 4.0 |
+| `spear` | Elf Spearmaiden | onmioji | <https://sketchfab.com/3d-models/none-686124a7c246480c82802ab2a5722c43> | CC BY 4.0 |
 | `tang` | Painted female figurines of Tang pottery | DailyArt | <https://sketchfab.com/3d-models/none-9ee139946ce141fe991d794fa88521fa> | CC BY 4.0 |
 | `thinker` | Grell Token | zardoc10 | <https://sketchfab.com/3d-models/none-d0d8837ab2b142cbaa367644f7dda625> | CC BY 4.0 |
 | `tiki` | Wooden Tiki Figurine | Jeff_Simonetta | <https://sketchfab.com/3d-models/none-2832fe2e30a942dbaf3c7b9f6556f62c> | CC BY 4.0 |
@@ -189,7 +195,7 @@ Cropped and darkened.
 
 ## Icons: game-icons.net, CC BY 3.0
 
-From <https://game-icons.net>, licence <https://creativecommons.org/licenses/by/3.0/>. Recoloured, paths only (`../src/icons.js`).
+From <https://game-icons.net>, licence <https://creativecommons.org/licenses/by/3.0/>. Recoloured, paths only (`../src/icons.js`). The icon for a long rest was drawn for this game.
 
 - badges: heart, shield
 - carl-olsen: flame

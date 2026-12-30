@@ -345,7 +345,7 @@ function wetFloor(r, x, z) {
 // ---------- the cabinet ----------
 /** A round room of niches: a statue in each that is yours, a ring in the dust in each that isn't. */
 export function cabinet(ctx) {
-  const { meta } = ctx, r = room({ H: 3.3 }), N = 13, RAD = 2.25, wide = 2 * RAD * Math.tan(Math.PI / N), trim = wood(0x4c3526), face = wood(0x5f4433);
+  const { meta } = ctx, r = room({ H: 3.3 }), N = D.NICHES.length + 1, RAD = 2.25, wide = 2 * RAD * Math.tan(Math.PI / N), trim = wood(0x4c3526), face = wood(0x5f4433);
   const owned = R.statuesOf(meta), guests = meta.guests || [], half = wide / 2, NW = 0.24, y0 = 1.02, y1 = 1.56, deep = 0.3;
   // one side of the room: a panel with an arched niche, made once
   const shape = new THREE.Shape([[-half, 0], [half, 0], [half, 3.3], [-half, 3.3]].map((p) => new THREE.Vector2(...p))), hole = new THREE.Path();

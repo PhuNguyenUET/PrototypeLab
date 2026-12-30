@@ -53,6 +53,9 @@
 .pin .arc .orb:hover .ic { color: #ffd9a0; }
 .pin .arc .orb:active:not(.orb--off) { translate: 0 2px; filter: brightness(0.75); }
 .pin .arc .orb.orb--on { background-image: var(--skin-wax); color: #fff0d8; }
+.pin .arc .orb.orb--on.orb--heal { background-image: var(--skin-wax-heal); }
+.pin .arc .orb.orb--on.orb--help { background-image: var(--skin-wax-help); }
+.pin .arc .orb.orb--on.orb--curse { background-image: var(--skin-wax-curse); }
 .pin .arc .orb.orb--set { box-shadow: 0 0 0 2px #c24a30; border-radius: 50%; }
 .pin .arc .orb.orb--off { filter: saturate(0.2) brightness(0.8); }
 .pin .arc .orb:focus-visible { outline: 3px solid #ffd58a; outline-offset: 1px; }

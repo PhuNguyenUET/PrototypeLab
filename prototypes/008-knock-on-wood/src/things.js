@@ -68,6 +68,28 @@ function spoon(fancy) {
   return g;
 }
 const MAKE = {
+  bobble() {
+    // a twisted elastic with two glass balls on it, and three hairs
+    const g = new THREE.Group(), pts = [], cloth = plain(0x6e2230, { roughness: 0.95 });
+    for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU; pts.push([Math.cos(a) * 0.017 * (1 + 0.05 * Math.sin(a * 3)), 0.0026 + 0.0008 * Math.sin(a * 2 + 1), Math.sin(a) * 0.0145]); }
+    put(g, sweep(pts, (t, a) => 0.0021 * (1 + 0.16 * Math.sin(a * 3 + t * TAU * 22)), { seg: 260, sides: 18, closed: true }), cloth);
+    for (const [x, z] of [[-0.0062, 0.0178], [0.0066, 0.0186]]) { put(g, new THREE.SphereGeometry(0.0068, 48, 32), gloss(0xa8203a, { roughness: 0.08, clearcoat: 1, emissive: 0x240308 }), x, 0.0068, z); put(g, new THREE.TorusGeometry(0.003, 0.0009, 12, 36), metal("dull"), x * 0.8, 0.0062, z - 0.0056); }
+    for (let i = 0; i < 3; i++) put(g, sweep([[-0.016 + i * 0.004, 0.004, -0.012], [-0.004 - i * 0.006, 0.0062, -0.021 - i * 0.002], [0.012 + i * 0.005, 0.003, -0.02 + i * 0.004], [0.029 - i * 0.002, 0.0008, -0.008 + i * 0.013]], 0.00022, { seg: 60, sides: 6 }), plain([0x2c1a10, 0x8a5a2a, 0x14100e][i], { roughness: 0.5 }));
+    return g;
+  },
+  organ() {
+    // ten holes, two plates, and a dent where it was dropped
+    const g = new THREE.Group(), tin = metal("silver"), dark = plain(0x060403, { roughness: 1 }), W0 = 0.05, D0 = 0.0135;
+    put(g, rbox(W0 * 0.98, 0.0042, D0, 0.0008, 3), plain(0x5a1712, { roughness: 0.6 }), 0, 0.0052, 0);
+    for (const s of [-1, 1]) {
+      const p = new THREE.PlaneGeometry(W0, D0 * 1.25, 80, 20).rotateX(UP);
+      bend(p, (v) => { const a = v.x / (W0 / 2), b = v.z / (D0 * 0.625); v.y = 0.0036 * Math.sqrt(Math.max(0, 1 - b ** 4)) * (1 - 0.35 * Math.max(0, Math.abs(a) - 0.86) / 0.14) - 0.0011 * Math.exp(-((v.x - 0.011) ** 2 + (v.z - 0.001) ** 2) / 0.000009); });
+      const m = put(g, p, tin.clone(), 0, 0.0052 + s * 0.0019, 0, s < 0 ? Math.PI : 0); m.material.side = THREE.DoubleSide;
+    }
+    for (let i = 0; i < 10; i++) put(g, new THREE.BoxGeometry(0.003, 0.0028, 0.0006), dark, (i - 4.5) * 0.0046, 0.0052, D0 / 2 + 0.0001);
+    for (const x of [-1, 1]) { put(g, new THREE.SphereGeometry(0.0011, 20, 12), metal("brass"), x * W0 * 0.45, 0.0098, 0); }
+    return lay(g, 0, 0.3, 0);
+  },
   // --- found
   nail: () => { const n = nail(1.4); n.scale.setScalar(1.15); return lay(n, 0, 0.6, Math.PI / 2); },
   stub() {

@@ -131,7 +131,15 @@ export function look(pos, at, fov, dur = 0.8) { return W.camTo(pos, at, dur, fov
 // ---------- the path board ----------
 const xz = (n) => [n.x * SIDE, n.z * SIDE];
 export function nodeWorld(id, y = 0.004) { const n = run().nodes[id]; return new THREE.Vector3(n.x * SIDE, BOARD_Y + y, n.z * SIDE); }
-const PROP_GATE = ["campfire"], GATE = { camp: ["campfire", 0.035], saw: ["guillotine", 0.1], mouth: ["mouths", 0.06, "paint"], pedlar: ["pedlar", 0.09, "paint"], chair: ["girl", 0.055, "ebony"], event: ["angel", 0.08, "stone"] };
+const PROP_GATE = ["campfire"], GATE = { camp: ["campfire", 0.021], saw: ["guillotine", 0.1], mouth: ["mouths", 0.06, "paint"], pedlar: ["pedlar", 0.09, "paint"], chair: ["girl", 0.055, "ebony"], event: ["angel", 0.08, "stone"] };
+/** A flame no larger than a fingernail: this is where one can sit down. */
+let flames = null;
+function ember() {
+  const g = new THREE.Group(), drop = [[0, 0], [0.0042, 0.0022], [0.005, 0.0052], [0.0036, 0.0098], [0.0014, 0.0148], [0, 0.0175]].map(([x, y]) => new THREE.Vector2(x, y));
+  flames ??= [[1, 0xd8601a, 0.75], [0.62, 0xffc060, 1]].map(([k, color, opacity]) => { const geo = new THREE.LatheGeometry(new THREE.SplineCurve(drop).getPoints(24), 28).scale(k, k, k), m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: opacity === 1 }); geo.userData.keep = m.userData.keep = true; return [geo, m]; });
+  for (const [geo, m] of flames) { const f = new THREE.Mesh(geo, m); f.position.y = 0.012; g.add(f); }
+  return g;
+}
 function darken(tile) { tile.material = tile.material.clone(); tile.material.color.set(0x857a70); }
 export function syncBoard() {
   const r = run();
@@ -161,6 +169,7 @@ export function syncBoard() {
           const [what, h, finish] = GATE[n.kind] || GATE.camp;
           t.gate = what === "guillotine" ? Goods.good(what, { h }) : PROP_GATE.includes(what) ? M.prop(what, { h }) : M.figure(what, { h, finish, base: null });
           t.gate.position.set(x, 0.0035, z);
+          if (what === "campfire") t.gate.add(ember());
           T.board.add(t.gate);
         }
         if (n.kind === "elite") {
@@ -223,7 +232,7 @@ export function syncSide() {
   T.sides = {};
   if (!r) return;
   const place = (id, x, z) => {
-    const p = r.pieces[id], f = M.figure(id, { h: 0.095, finish: "oak", head: p.head, turned: p.turned });
+    const p = r.pieces[id], f = M.figure(id, { h: 0.095, finish: "oak", head: p.head, turned: p.turned, back: p.back });
     f.position.set(x, TOP, z);
     f.rotation.y = -0.45;
     T.side.add(f);

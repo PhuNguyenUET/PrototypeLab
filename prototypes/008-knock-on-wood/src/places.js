@@ -190,6 +190,7 @@ function nursery(ctx) {
     const s = Math.sin(G.time * 2.1); horse.rotation.x = s * 0.13 * swing; horse.position.y = lift(horse.rotation.x); if (swing > 0.3 && s * creak < 0) A.play("wooden_03", { gain: 0.09 * swing, rate: 0.7, pos: [-1.35, 0.2, 1.55] }); creak = s;
   });
   W.rest(r.put(Goods.good("train", { max: 0.72 }), 0.62, 0.008, 1.55, 0.5));
+  ctx.lay(r, "minstrel", 0.2, 0.01, 1.32, { h: 0.34, ry: 1.9, reach: 2.2 });
   const bear = M.prop("teddy", { h: 0.34 });
   r.put(bear, 1.52, 0.42, -1.5, -0.7);
   r.put(model("ClassicNightstand_01", { h: 0.55 }), -0.62, 0, -2.3, 0, true);
@@ -460,6 +461,8 @@ function cellar(ctx) {
     const t = ctx.lay(r, "doctor", -2.35, Y + 0.02, -1.25, { obj: fig, ry: 0.9, reach: 2 }); void g;
     r.tick(() => { if (!ctx.has("doctor")) { fig.position.y = Y + 0.02 + Math.sin(G.time * 0.9) * 0.01; } }); void t;
   }
+  // the last one to have had the oar
+  if (ctx.left("cellar").includes("headsman")) { ctx.lay(r, "headsman", 0.9, 0.1, 2.3, { h: 1.05, ry: 2.2, reach: 2.2, at: V(0.9, 0.95, 2.3) }); r.post(0.9, 2.3, 0.24); }
   // his jacket, face down on the water
   const j = Goods.find("tobias"); j.rotation.x = -PI / 2; const raft = new THREE.Group(); raft.add(j); j.position.set(0, 0.0, 0.4);
   const tj = ctx.lay(r, "tobias", 0.35, Y - 0.05, 1.35, { obj: raft, ry: 2.2, reach: 1.9, at: V(0.35, Y + 0.05, 1.35) });
@@ -548,6 +551,8 @@ function garden(ctx) {
   } });
   if (ctx.left("garden").includes("mourner")) { const pl = rbox(0.42, 0.22, 0.42, 0.02, 4); put(r.group, pl, surface("worn_plaster_wall", 0x7a7a70), 3.0, 0.11, -0.3); const c = r.post(3.0, -0.3, 0.3); void c; ctx.lay(r, "mourner", 3.0, 0.22, -0.3, { h: 0.95, ry: -1.0, reach: 2.1 }); }
 
+  if (ctx.left("garden").includes("chieftain")) { ctx.lay(r, "chieftain", 1.7, 0.02, 1.3, { h: 0.98, ry: -0.6, reach: 2.2 }); r.post(1.7, 1.3, 0.28); }
+
   // ---- in the tree
   if (ctx.left("garden").includes("ines")) {
     const um = Goods.good("umbrella", { max: 0.95 }), hang = new THREE.Group(); hang.add(um); um.position.y = -0.4; hang.rotation.set(0.5, 0.6, 0.3); hang.position.set(TX + 1.15, 2.78, TZ + 0.55); r.add(hang); r.tick(() => { hang.rotation.z = 0.3 + 0.06 * Math.sin(G.time * 0.9); });
@@ -628,7 +633,7 @@ function workshop(ctx) {
   const jar = (x) => { put(r.group, turn([[0, 0], [0.042, 0], [0.046, 0.004], [0.046, 0.1], [0.038, 0.112], [0.038, 0.125]], { round: true, seg: 60 }), glass(0xc8d8d0, 0.2), x, Y, -2.28).castShadow = false; };
   jar(-0.35); jar(0.24); ctx.lay(r, "milktooth2", -0.35, Y + 0.006, -2.28, { reach: 2 }); ctx.lay(r, "knuckle2", 0.24, Y + 0.006, -2.28, { reach: 2 });
   for (let i = 0; i < 4; i++) { const n = Goods.longNail(); n.rotation.x = PI / 2; r.put(n, 1.9 + i * 0.22, 1.55, -2.44); }
-  { const by = surfaceY(-1.45, 0.95); void b1; void top; ctx.lay(r, "pliers", -1.4, by + 0.004, 0.98, { ry: 0.9, reach: 2 }); r.candle(-1.75, by, 0.85, { h: 0.08, rad: 0.018, dish: true, size: 0.055 }); }
+  { const by = surfaceY(-1.45, 0.95); void b1; void top; ctx.lay(r, "pliers", -1.4, by + 0.004, 0.98, { ry: 0.9, reach: 2 }); const [mx, mz] = [[-1.2, 1.1], [-1.25, 1], [-1.3, 0.88], [-1.55, 1.1], [-1.62, 1]].find(([x, z]) => surfaceY(x, z) > 0.6) || [-1.4, 1.12]; ctx.lay(r, "monk", mx, surfaceY(mx, mz) + 0.002, mz, { h: 0.36, ry: 0.6, reach: 2.1 }); r.candle(-1.75, by, 0.85, { h: 0.08, rad: 0.018, dish: true, size: 0.055 }); }
   r.put(model("handsaw_wood", { max: 0.55 }), 2.42, 1.3, -2.45).rotation.set(0, 0, PI / 2);
   // they hang where he hangs what isn't finished
   for (const [x, z, ry, h] of [[-2.5, 2.05, 2.2, 1.5], [-2.45, -0.5, 1.7, 1.42], [2.4, 0.35, -1.5, 1.5], [1.7, 1.75, 2.8, 1.46]]) {

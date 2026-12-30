@@ -6,7 +6,8 @@ import * as T from "./table.js";
 import * as St from "./stage.js";
 import * as Kit from "./sets.js";
 import * as Goods from "./goods.js";
-import { plain as matt, rbox, put as lay, wood } from "./make.js";
+import { nail } from "./box.js";
+import { plain as matt, rbox, put as lay, wood, wrap } from "./make.js";
 
 const { THREE, G, mesh, tween, wait } = W;
 const { V, rnd, keepUp, light, stutter, candle, man, carry, goHome, tremble } = St;
@@ -43,7 +44,147 @@ function snap(pos, look, fov, { also = [], hide = [], glow = 3 } = {}) {
 /** A shape in the dark: a figure with no light on it at all. */
 export function shade(name, h, color = 0x040303) { const f = M.figure(name, { h, finish: "paint", base: null }); const m = new THREE.MeshBasicMaterial({ color, fog: false }); f.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); return f; }
 
+// ---------- boxes and chests ----------
+const CRATES = { small: [0.085, 0.06, 0xffe9cc, 2], middle: [0.14, 0.105, 0xe0cdb2, 3], large: [0.21, 0.19, 0xb5a692, 4] };
+/** Boards that have been out in the weather. */
+const raw = (color) => new THREE.MeshStandardMaterial({ color, map: W.tex("dark_wooden_planks_diff", true), normalMap: W.tex("dark_wooden_planks_nor"), roughnessMap: W.tex("dark_wooden_planks_arm"), roughness: 1 });
+/** A nailed box: its lid turns about the back edge (lid.rotation.x), and there may be eyes in it. */
+function crate(id) {
+  const [w, h, tone, n] = CRATES[id];
+const g = new THREE.Group(), d = w * 0.8, t = 0.006 + w * 0.03, m = raw(tone), dark = matt(0x040302, { roughness: 1 }), band = h / n;
+lay(g, wrap(rbox(w, t, d, 0.0015, 2), 4.5), m, 0, t / 2, 0);
+// planks, no two quite level
+for (let i = 0; i < n; i++) {
+  const y = t + band * (i + 0.5), jog = () => rnd(-0.0012, 0.0012);
+  for (const k of [-1, 1]) { lay(g, wrap(rbox(w, band * 0.95, t, 0.0015, 2), 4.5), m, jog(), y, k * (d / 2 - t / 2)); lay(g, wrap(rbox(t, band * 0.95, d - 2 * t, 0.0015, 2), 4.5), m, k * (w / 2 - t / 2), y, jog()); }
+}
+for (const a of [-1, 1]) for (const b of [-1, 1]) lay(g, wrap(rbox(t * 1.7, h, t * 0.7, 0.001, 2), 4.5), m, a * (w / 2 - t), t + h / 2, b * (d / 2 + t * 0.3));
+lay(g, new THREE.BoxGeometry(w - 2 * t, 0.001, d - 2 * t), dark, 0, t + 0.001, 0);
+// the lid turns about its back edge
+const lid = new THREE.Group(); lid.position.set(0, h + t, -d / 2);
+for (let i = 0; i < 3; i++) lay(lid, wrap(rbox(w * 1.04, t, (d * 1.04) / 3 - 0.0015, 0.0015, 2), 4.5), m, rnd(-0.001, 0.001), t / 2, (d * 1.04 * (i + 0.5)) / 3);
+const nails = [];
+for (const a of [-1, 0, 1]) for (const b of [0.06, 0.97]) { const q = nail(rnd(0.6, 1.4)), k = 0.3 + w * 1.6, o = new THREE.Group(); q.scale.setScalar(k); q.rotation.x = 0; o.add(q); const bb = new THREE.Box3().setFromObject(q); q.position.y = -bb.max.y; o.position.set(a * w * 0.44, t + 0.0018, d * b); lid.add(o); nails.push(o); }
+g.add(lid);
+const eyes = new THREE.Group();
+for (const k of [-1, 1]) eyes.add(mesh(new THREE.SphereGeometry(w * 0.022, 16, 12), new THREE.MeshBasicMaterial({ color: 0xd8a860 }), k * w * 0.09, 0, 0, false));
+eyes.position.set(0, h * 0.7, -d * 0.2); eyes.visible = false; g.add(eyes);
+  return { g, lid, nails, eyes, w, h, d };
+}
+const CHEST = { plain: { id: "wooden_crate_01", w: 0.25, back: [0.2993, -0.196], with: ["wooden_crate_01_latch"] }, elite: { id: "treasure_chest", w: 0.29, with: ["treasure_chest_lock"] } };
+/** The two chests. Their lids are pieces of their own: lid.rotation.x opens them. */
+function coffer(kind) {
+  const c = CHEST[kind], g = W.model(c.id, { max: c.w }), part = (n) => g.getObjectByName(n), inner = part(c.id + "_lid"), at = inner.position.clone();
+  if (c.back) at.set(0, ...c.back); // its own zero is the floor
+  const lid = new THREE.Group(); lid.position.copy(at); inner.parent.add(lid); g.updateMatrixWorld(true);
+  for (const o of [inner, ...c.with.map(part)]) lid.attach(o);
+  const box = new THREE.Box3().setFromObject(g);
+  return { g, lid, lock: part(c.with[0]), w: c.w, h: box.max.y - box.min.y };
+}
+
 export const LATER = {
+  // ------------------------------------------------ the chest: only there sometimes, when a fight is over
+  chest: {
+    models: ({ kind }) => (CHEST[kind] ? [CHEST[kind].id] : []),
+    cam: { pos: [0.02, 1.27, 0.86], look: [0, 0.86, 0], fov: 34 }, lamp: 0.12, glow: 1.5, color: 0xffb070, at: [0.26, 0.36, 0.3], flick: 0.7,
+    build({ kind }) {
+      const s = S(), fine = kind === "elite", box = !!CRATES[kind];
+      s.c = box ? crate(kind) : coffer(kind);
+      add(s.c.g, 0, -0.06, box ? 0.2 : -0.16);
+      if (box) { s.c.lid.rotation.x = -2.02; s.c.nails.forEach((n) => (n.visible = false)); }
+      // what is left of them lies about
+      for (let i = 0; i < (fine ? 26 : 15); i++) { const a = rnd(0, 6.28), r = rnd(0.15, 0.34), c = lay(s.g, new THREE.TetrahedronGeometry(rnd(0.003, 0.009)), matt(0x2a2320, { roughness: 1 }), Math.cos(a) * r * 1.2, 0.003, Math.sin(a) * r * 0.7 + 0.02, rnd(0, 3), rnd(0, 3), rnd(0, 3)); c.castShadow = true; }
+      s.g.add(candle("mid", 0.09, -0.33, -0.1), candle("low", 0.07, 0.36, 0.02));
+      s.in = new THREE.PointLight(0xffb060, 0, 1.6, 1.4); s.in.position.set(0, s.c.h * 0.9, -0.05); s.g.add(s.in);
+      // something in the big one breathes
+      if (fine) s.offs.push(W.onFrame(() => { if (!s.open) { const k = Math.max(0, Math.sin(G.time * 1.25)) ** 2; s.c.lid.rotation.x = -0.035 * k; s.in.intensity = 0.05 * k; } }));
+      if (fine) s.offs.push(W.onFrame(() => { const now = Math.floor(G.time * 1.25 / (Math.PI * 2)); if (!s.open && s.breath !== now) { if (s.breath !== undefined) A.play("breath", { gain: 0.14, rate: 0.5, dur: 2.4 }); s.breath = now; } }));
+    },
+    spot: () => { const c = S().c; return { at: [0, c.h * 0.75, 0.02], r: c.w * 0.62, h: c.h * 1.5 }; },
+    async open(kind, { relics, cards, buttons }) {
+      const s = S(), c = s.c;
+      s.open = true;
+      St.view(1.6, { pos: [0, 1.24 + c.h * 0.5, 0.68], look: [0, 0.83 + c.h, -0.02], fov: 34 });
+      if (!CRATES[kind]) {
+        await wait(0.5);
+        // the lock tries it first, from the inside
+        if (kind === "elite") for (const g of [1, 1.6]) { A.play("metal2", { gain: 0.3 * g, rate: 0.6, low: 2200 }); await tween(0.34, (k) => { c.lock.rotation.x = -0.12 * g * Math.sin(k * Math.PI * 3) * (1 - k); }); await wait(0.3); }
+        A.play("wooden_01", { gain: 0.3, rate: 0.6 }); await tween(0.2, (k) => { c.lid.rotation.x = -0.06 * k; }); await wait(0.45);
+        A.play("creak", { gain: 0.4, rate: kind === "elite" ? 0.5 : 0.75 });
+        await tween(kind === "elite" ? 1.9 : 1.3, (k) => { c.lid.rotation.x = -0.06 - 1.75 * k; s.in.intensity = 0.55 * k; });
+      } else await tween(1, (k) => { s.in.intensity = 0.55 * k; });
+      St.burst(V(0, c.h, -0.05), { n: 12, color: 0x8a7a60, size: 0.002, spread: 0.07, up: 0.1 });
+      // what is in it comes up by itself, and waits in the air
+      const up = [];
+      if (buttons) { const g = new THREE.Group(), q = Kit.gift("buttons"); q.scale.setScalar(0.62); g.add(q); up.push(g); }
+      for (const id of relics) up.push(Kit.gift("keepsake", 0, id));
+      for (let i = 0; i < cards; i++) { const g = new THREE.Group(); lay(g, rbox(0.044, 0.064, 0.0012, 0.0018, 4), matt(0xb9a67c, { roughness: 0.95 }), 0, 0.032, 0); lay(g, rbox(0.036, 0.056, 0.0014, 0.001, 2), matt(0x5a1c14, { roughness: 0.9 }), 0, 0.032, 0); lay(g, rbox(0.031, 0.051, 0.0016, 0.001, 2), matt(0xa8946a, { roughness: 0.95 }), 0, 0.032, 0); lay(g, new THREE.TorusGeometry(0.009, 0.0011, 8, 36), matt(0x5a1c14), 0, 0.032, 0.0008); lay(g, new THREE.SphereGeometry(0.0035, 16, 10), matt(0x5a1c14), 0, 0.032, 0.0008).scale.z = 0.3; up.push(g); }
+      const first = up.length - cards; // what is not a card hangs in front, lower down
+      await Promise.all(up.map(async (o, i) => {
+        const card = i >= first, N = card ? cards : first, j = card ? i - first : i, x = (j - (N - 1) / 2) * (card ? 0.062 : 0.085), y = c.h + (card && first ? 0.1 : 0.035) + 0.02 * Math.cos(((j - (N - 1) / 2) / N) * 2.6), z = card ? 0.01 : 0.07;
+        s.g.add(o); o.visible = false; await wait(0.16 * i); o.visible = true;
+        A.play("paper1", { gain: 0.16, rate: 0.8 + i * 0.04 });
+        await tween(0.95, (k) => { o.position.set(x * k, c.h * 0.35 + (y - c.h * 0.35) * k, -0.06 + (z + 0.06) * k); o.scale.setScalar(0.5 + 0.5 * k); o.rotation.set(-0.12 * k, 0.9 * (1 - k), -x * 1.5 * k); });
+        s.offs.push(W.onFrame(() => { o.position.y = y + 0.003 * Math.sin(G.time * 1.6 + i); }));
+      }));
+      await wait(0.9);
+      await Promise.all(up.map((o) => tween(0.35, (k) => o.scale.setScalar(Math.max(0.001, 1 - k)))));
+      for (const o of up) o.visible = false;
+      tween(1, (k) => { s.in.intensity = 0.55 - 0.35 * k; });
+    },
+  },
+
+  // ------------------------------------------------ the three boxes
+  boxes: {
+    cam: { pos: [0.02, 1.36, 1.06], look: [0, 0.87, -0.02], fov: 36 }, lamp: 0.24, glow: 2.1, color: 0xffb070, at: [-0.2, 0.42, 0.42], flick: 0.6,
+    build() {
+      const s = S();
+      add(Kit.cloth(0.78, 0.36, 0x1d1712), 0, -0.05);
+      s.boxes = {};
+      for (const [id, x, z, ry] of [["small", -0.25, 0.02, 0.3], ["middle", -0.06, -0.06, -0.12], ["large", 0.21, -0.11, 0.16]]) {
+        const c = crate(id);
+        add(c.g, x, z, ry);
+        s.boxes[id] = { ...c, x, z, ry };
+      }
+      s.g.add(candle("mid", 0.1, -0.38, -0.12), candle("low", 0.07, 0.4, 0.03));
+      // one of them moves, and while it does the others keep still
+      let next = 1.6, busy = null, left = 0;
+      s.offs.push(W.onFrame((dt) => {
+        if (s.open) return;
+        if (busy) {
+          left -= dt;
+          const b = s.boxes[busy], k = Math.max(0, left) * 0.03 * (busy === "large" ? 0.7 : 1);
+          b.g.rotation.z = Math.sin(G.time * 41) * k; b.g.position.y = Math.abs(Math.sin(G.time * 41)) * k * b.w * 0.4;
+          if (left <= 0) { b.g.rotation.z = b.g.position.y = 0; busy = null; next = rnd(1.4, 4.2); }
+        } else if ((next -= dt) < 0) { busy = ["small", "middle", "large"][Math.floor(Math.random() * 3)]; left = rnd(0.35, 0.7); const r = { small: 1.5, middle: 1.05, large: 0.62 }[busy]; A.play("woodhit" + (5 + Math.floor(Math.random() * 3)), { gain: 0.28, rate: r }); if (busy === "large") A.play("creak", { gain: 0.16, rate: 0.5 }); }
+      }));
+    },
+    place: { small: { at: [-0.25, 0.05, 0.02], r: 0.06, h: 0.07 }, middle: { at: [-0.06, 0.08, -0.06], r: 0.085, h: 0.12 }, large: { at: [0.21, 0.13, -0.11], r: 0.12, h: 0.2 } },
+    async open(id) {
+      const s = S(), b = s.boxes[id];
+      s.open = true;
+      for (const x of Object.values(s.boxes)) { x.g.rotation.z = x.g.position.y = 0; }
+      St.view(1.8, { pos: [b.x * 0.75, 1.2 + b.h * 1.35, b.z + 0.66], look: [b.x, 0.8 + b.h * 0.75, b.z], fov: 33 });
+      await wait(0.7);
+      // the nails push themselves out, one after the other
+      for (const [i, q] of b.nails.entries()) { const y = q.position.y; A.play("squeak1", { gain: 0.16, rate: 1.1 - i * 0.06, dur: 0.4 }); await tween(0.24, (k) => { q.position.y = y + 0.022 * k; q.rotation.z = 0.5 * k * (i % 2 ? 1 : -1); }); A.play("wooden_01", { gain: 0.12, rate: 2 }); q.visible = false; }
+      await wait(0.6);
+      b.eyes.visible = true;
+      A.play("creak", { gain: 0.4, rate: 0.55 });
+      await tween(1.5, (k) => { b.lid.rotation.x = -0.42 * k; });
+      A.play("breath", { gain: 0.35, rate: 0.6, dur: 2.4 });
+      await wait(1.3);
+      b.eyes.visible = false; await wait(0.16); b.eyes.visible = true; await wait(0.7);
+      A.play("woodhit9", { gain: 0.6, rate: 0.6 });
+      St.shake(1.6, 0.5);
+      St.burst(V(b.x, b.h + 0.02, b.z), { n: 18, color: 0x3a2818, size: 0.006, spread: 0.12, up: 0.12 });
+      await tween(0.22, (k) => { b.lid.rotation.x = -0.42 - 1.6 * k; });
+      b.eyes.visible = false;
+      await wait(0.7);
+    },
+    small() { return this.open("small"); }, middle() { return this.open("middle"); }, large() { return this.open("large"); },
+    async leave() { S().open = true; A.play("breath", { gain: 0.3, rate: 0.7, dur: 3 }); await wait(1.4); },
+  },
 
   // ------------------------------------------------ the camera
   camera: {
@@ -83,13 +224,15 @@ export const LATER = {
       A.play("paper1", { gain: 0.2 });
       await tween(0.7, (k) => { m.position.lerpVectors(to, V(-0.22 + i * 0.03, 0.004 + i * 0.001, 0.02 + i * 0.02), k); m.rotation.set(-0.5 - (Math.PI / 2 - 0.5) * k, 0, (0.3 - i * 0.25) * k); m.scale.setScalar(1 - 0.5 * k); });
     },
-    async all() {
+    async all(act, ev) {
       const s = S(), men = [...s.men.values()], n = men.length;
       await Promise.all(men.map((m, i) => carry(m.g, V((i - (n - 1) / 2) * 0.062, 0, 0.11 + (i % 2) * 0.03), { turn: Math.PI - (i - (n - 1) / 2) * 0.12, dur: 0.6 + i * 0.05 })));
       // one more than there are, behind them
       const extra = shade("girl", 0.17, 0x0a0807); extra.position.copy(s.g.localToWorld(V(((n % 2 ? 0.5 : 0) + 0.4) * 0.062, 0.0, 0.215))); extra.rotation.y = Math.PI;
       const map = await this.shoot([s.g.localToWorld(V(0, 0.115, -0.09)), s.g.localToWorld(V(0, 0.062, 0.13)), 62, { also: [extra], hide: [s.box], glow: 0.55 }]);
       await this.print(map, { hold: 3 });
+      const pale = ev?.find((e) => e.t === "fade"), m = pale && s.men.get(pale.who);
+      if (m) { A.play("breath", { gain: 0.25, rate: 0.7, dur: 2 }); await tween(0.5, (k) => m.g.userData.glow(0xb8b0a0, 0.8 * k)); tremble(m.g, 0.7, 0.8); await tween(1.3, (k) => m.g.userData.glow(0xb8b0a0, 0.8 * (1 - k))); }
       await each((m) => goHome(m.id));
     },
     async develop() {

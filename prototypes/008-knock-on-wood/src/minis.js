@@ -6,7 +6,7 @@ import { PATHS } from "./paths.js";
 import { drawIcon } from "./icons.js";
 
 const ROOT = new URL("../assets/", import.meta.url).href;
-export const ROLE_MINIS = ["guard", "wizard", "hunter", "priest", "brute", "knight", "gambler", "soldier", "doctor", "shield", "mourner", "you"];
+export const ROLE_MINIS = ["guard", "wizard", "hunter", "priest", "brute", "knight", "gambler", "soldier", "doctor", "shield", "mourner", "minstrel", "spear", "chieftain", "abbess", "headsman", "monk", "you"];
 export const HEAD_MINIS = ["skull", "goatskull", "deerskull", "dollhead"];
 export const FOE_MINIS = ["hare", "boar", "owl", "sheep", "wolf", "effigy", "deer", "hound", "thinker", "antler", "cat", "gargoyle", "nutcracker", "doll", "carving", "daughter", "jackal", "pugs", "flagman", "lady", "saint",
   "horned", "tiki", "clayhorse", "tang", "highlander", "owlpot", "eagle", "lioness", "howl", "urchin", "weaver", "reaper", "mouths", "midwife", "carver", "host", "risen"];
@@ -95,13 +95,13 @@ const WOODS = { // dark and light grain
 export function material({ wood = 1, kind = "oak", tint = 0xffffff, rough = 0.62 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: rough, side: THREE.DoubleSide });
   const u = { uWood: { value: wood }, uA: { value: new THREE.Vector3(...WOODS[kind][0]) }, uB: { value: new THREE.Vector3(...WOODS[kind][1]) }, uTint: { value: new THREE.Color(tint) },
-    uRim: { value: new THREE.Color(0x000000) }, uCut: { value: 0 }, uDust: { value: 0 }, uFoot: { value: 0 }, uTall: { value: 1 }, uEmber: { value: new THREE.Color(0x000000) }, uSeed: { value: Math.random() * 40 } };
+    uRim: { value: new THREE.Color(0x000000) }, uCut: { value: 0 }, uDust: { value: 0 }, uFoot: { value: 0 }, uTall: { value: 1 }, uEmber: { value: new THREE.Color(0x000000) }, uSeed: { value: Math.random() * 40 }, uGrain: { value: 1 }, uSeam: { value: 0 } };
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 _paint; varying vec4 vPaint; varying vec3 vObj; varying float vWY;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaint=_paint; vObj=position; vWY=(modelMatrix*vec4(position,1.)).y;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec4 vPaint; varying vec3 vObj; varying float vWY; uniform float uWood, uCut, uDust, uSeed, uFoot, uTall; uniform vec3 uA, uB, uTint, uRim, uEmber;${GLSL_NOISE}`)
+      varying vec4 vPaint; varying vec3 vObj; varying float vWY; uniform float uWood, uCut, uDust, uSeed, uFoot, uTall, uGrain, uSeam; uniform vec3 uA, uB, uTint, uRim, uEmber;${GLSL_NOISE}`)
       .replace("#include <color_fragment>", `
       float split = vObj.x + (n3(vec3(uSeed, vObj.y * 9., vObj.z * 5.)) - .5) * .11 + (n3(vec3(vObj.z * 26., vObj.y * 34., uSeed)) - .5) * .03;
       if (uCut != 0. && split * uCut < 0.) discard;
@@ -112,12 +112,14 @@ export function material({ wood = 1, kind = "oak", tint = 0xffffff, rough = 0.62
       vec3 wd = mix(uA, uB, g) * (.5 + 1.35 * lum);
       vec3 col = mix(paint, wd, uWood) * uTint;
       float ao = clamp(vPaint.a, 0., 1.); col *= mix(.10, 1.2, pow(ao, 1.6));
+      // it was in two, and has been put together again: the colour has gone, and there is a dark wet line where it split
+      if (uSeam > 0.) { col = mix(col, vec3(dot(col, vec3(.3,.59,.11))) * vec3(.78, .86, .84), .72); float glue = abs(split + .004) + (n3(vObj * 60.) - .5) * .012; col = mix(vec3(.16, .008, .006), col, smoothstep(.007, .017, glue)); }
       if (uCut != 0. && !gl_FrontFacing) col = vec3(.062, .021, .014) * (.6 + .6 * n3(vObj * 40.));
       if (uCut != 0. && abs(split) < .012) col = mix(vec3(.085, .024, .015), col, .25);
       // going to dust: cracks climb from the foot, the colour goes, then it is eaten from the top down
       float ember = 0.;
       if (uDust > 0.) {
-        float hN = (vWY - uFoot) / uTall, grit = n3(vObj * 21. + uSeed) * .65 + n3(vObj * 70.) * .35;
+        float hN = (vWY - uFoot) / uTall, grit = n3(vObj * 21. * uGrain + uSeed) * .65 + n3(vObj * 70. * uGrain) * .35;
         float front = 1.2 - max(0., uDust - .35) * 2.1, hh = hN + (grit - .5) * .34;
         if (hh > front) discard;
         float grey = dot(col, vec3(.3, .59, .11));
@@ -158,14 +160,15 @@ const baseGeo = (k) => { const s = "geo" + k; if (!shared[s]) { shared[s] = BASE
 // ---------- figures ----------
 /**
  * A figure `h` high, standing on a base, facing +z.
- * opts: h, finish "oak" | "pale" | "ebony" | "stone" | "paint", base "round" (yours) | "disc" (elites and bosses) | null (statues), head: "own" | role | loose head | "bare", shadow
+ * back: it was dead and has been brought back. opts: h, finish "oak" | "pale" | "ebony" | "stone" | "paint", base "round" (yours) | "disc" (elites and bosses) | null (statues), head: "own" | role | loose head | "bare", shadow
  */
-export function figure(name, { h = 0.1, finish = "oak", base = "round", head = "own", shadow = true, tint, turned } = {}) {
+export function figure(name, { h = 0.1, finish = "oak", base = "round", head = "own", shadow = true, tint, turned, back } = {}) {
   const e = lib[name], root = new THREE.Group(), fig = new THREE.Group();
   const wooden = finish in WOODS;
   const mat = wooden ? material({ kind: finish, tint }) : finish === "stone" ? material({ wood: 0, tint: tint ?? 0xc9c2b4, rough: 0.8 }) : material({ wood: 0, tint: tint ?? 0xffffff, rough: 0.55 });
   const add = (geo, parent) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
   const mats = [mat];
+  if (back) { mat.userData.u.uSeam.value = 1; mat.userData.u.uSeed.value = 7; }
   // a model made of loose parts (the candles) stands as they lie in it
   const loose = e.body ? null : Object.values(e.parts);
   const box = loose ? loose.reduce((b, p) => b.union(p.geo.boundingBox.clone().translate(p.at)), new THREE.Box3()) : e.body.boundingBox;
@@ -361,12 +364,60 @@ export function tile(kind, act, r = 0.0235) {
   m.receiveShadow = true;
   return m;
 }
+// The wood of the first board: firs out of curled shavings, as they are cut for toys. They stand straight, and off the path.
+const WELL = 4; // which free place has the well
+let firGeo = null;
+function fir() {
+  if (firGeo) return firGeo;
+  const P = [], C = [], I = [], dark = new THREE.Color(0x26331f), pale = new THREE.Color(0xb49a68), c = new THREE.Color(), quad = (a, b, d, e) => I.push(a, b, d, b, e, d);
+  const TIERS = 11;
+  for (let t = 0; t < TIERS; t++) {
+    const u = t / (TIERS - 1), y = 0.13 + 0.78 * u, long = 0.29 * (1 - u) ** 0.85 + 0.035, many = Math.round(17 - 8 * u);
+    for (let j = 0; j < many; j++) {
+      const a = ((j + (t % 2) / 2) / many) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), w = 0.021 - 0.009 * u, S = 22, from = P.length / 3;
+      // out and a little down, and then the tip rolls up
+      let r = 0.012, h = y, dir = -0.42;
+      for (let i = 0; i <= S; i++) {
+        const k = i / S, step = (long / S) * (k > 0.62 ? 0.62 : 1.18);
+        if (i) { dir += k > 0.62 ? 0.62 : 0.028; r += Math.cos(dir) * step; h += Math.sin(dir) * step; }
+        const half = w * (0.55 + 0.45 * Math.sin(Math.min(1, k * 1.6) * Math.PI * 0.5)) * (k > 0.9 ? 0.8 : 1);
+        c.lerpColors(dark, pale, Math.max(0, k * 1.25 - 0.35));
+        for (const q of [-1, 1]) { P.push(ca * r - sa * half * q, h, sa * r + ca * half * q); C.push(c.r, c.g, c.b); }
+        if (i) quad(from + i * 2 - 2, from + i * 2 - 1, from + i * 2, from + i * 2 + 1);
+      }
+    }
+  }
+  // the stick, its point, and the turned foot
+  const prof = [[0.15, 0], [0.15, 0.022], [0.135, 0.034], [0.05, 0.04], [0.026, 0.055], [0.021, 0.1], [0.012, 0.86], [0.009, 0.95], [0.0, 1]], R = 28, first = P.length / 3;
+  prof.forEach(([r, h], i) => { for (let j = 0; j <= R; j++) { const a = (j / R) * Math.PI * 2; P.push(Math.cos(a) * r, h, Math.sin(a) * r); c.set(i < 5 ? 0x4a3420 : 0x2c2216); C.push(c.r, c.g, c.b); } if (i) for (let j = 0; j < R; j++) quad(first + (i - 1) * (R + 1) + j, first + i * (R + 1) + j, first + (i - 1) * (R + 1) + j + 1, first + i * (R + 1) + j + 1); });
+  firGeo = new THREE.BufferGeometry();
+  firGeo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); firGeo.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); firGeo.setIndex(I); firGeo.computeVertexNormals();
+  firGeo.userData.keep = true;
+  return firGeo;
+}
+function woodland(g, side) {
+  const at = [];
+  // a wide place has one tall and two smaller, side by side; a narrow one has one
+  for (const [x, z, r] of PATHS.wood.spots.filter((_, i) => i !== WELL)) {
+    if (r < 0.022 || z > 0.36) continue; // nothing in front of the first squares
+    const h = Math.min(0.074, 0.03 + r * 0.95);
+    if (r > 0.034) at.push([x, z - r * 0.25, h], [x - r * 0.72, z + r * 0.38, h * 0.68], [x + r * 0.72, z + r * 0.38, h * 0.76]);
+    else at.push([x, z, h * 0.86]);
+  }
+  const m = new THREE.InstancedMesh(fir(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide }), at.length), o = new THREE.Object3D();
+  at.forEach(([x, z, h], i) => { o.position.set(x * side, 0.0005, z * side); o.rotation.set(0, i * 1.9, 0); o.scale.setScalar(h * (side / 0.9)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+  m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+  g.add(m);
+  const [x, z] = PATHS.wood.spots[WELL], well = lib.well && figure("well", { h: 0.05 * (side / 0.9), finish: "paint", base: null });
+  if (well) { well.position.set(x * side, 0.001, z * side); g.add(well); }
+}
 /** Statues and trees on the free places of a board: a group in board units (multiply by side). Seeded, so a board always looks the same. */
 export function scenery(act, names, side, seed = 1) {
   const g = new THREE.Group();
   let s = seed * 7919 + 13;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const LOOK = { deadtree: [2.7, "ebony"], oldtree: [1.5, "oak"], stump: [0.8, "oak"], mushroom: [0.75, "paint"], well: [1.25, "paint"], chapel: [2.4, "stone"], angel: [1.7, "stone"], coffin: [0.55, "oak"], bench: [0.55, "oak"], boat: [0.55, "oak"], lighthouse: [2.9, "stone"], drowned: [1.5, "stone"] };
+  if (act === "wood") { woodland(g, side); return g; }
   if (names.length) PATHS[act].spots.forEach(([x, z, r], i) => {
     if (r < 0.017) return;
     const n = i < names.length ? names[i] : names[Math.floor(rnd() * names.length)];

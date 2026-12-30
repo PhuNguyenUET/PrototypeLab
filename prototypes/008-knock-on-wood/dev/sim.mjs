@@ -148,7 +148,7 @@ function report(policies, results, N) {
   }
   // skills learnt by the runs that got to the third board, and every encounter on its own
   const reached = c.learnt.filter((x) => x[0] >= 2);
-  console.log(`skills learnt in a run that reaches act 3: ${avg(reached.map((x) => x[1])).toFixed(1)} (4-6); act 4 fights per clear: ${avg(c.acts.filter((y) => y[0] === 3).map((y) => y[2])).toFixed(1)} (3)`);
+  console.log(`skills learnt in a run that reaches act 3: ${avg(reached.map((x) => x[1])).toFixed(1)} (7-11); act 4 fights per clear: ${avg(c.acts.filter((y) => y[0] === 3).map((y) => y[2])).toFixed(1)} (3)`);
   console.log("encounter  rung  n   HP lost  won   turns");
   const spread = {};
   D.ACTS.forEach((act, a) => act.fights.forEach((x, i) => {

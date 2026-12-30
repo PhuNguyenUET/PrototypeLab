@@ -78,7 +78,7 @@ act 1 or early act 2.
 |---|---|
 | `fight`, `elite`, `boss` | A fight |
 | `event` | One of the seven sets below; they can come back, never the same one twice running |
-| `camp` | Rest, sharpen, or warm a piece. Swapping board and shelf is free there |
+| `camp` | Rest, sharpen, warm a piece, or say who stands where |
 | `saw` | The blade: a new head for a piece |
 | `mouth` | Give a piece or a head |
 | `book` | **The Lectern**, the room where skills are learnt: a book on a stand, open. 1 of 3 skills, or tear the page out for Buttons |
@@ -87,17 +87,19 @@ act 1 or early act 2.
 
 ## Events
 
-About seven, each with one thing it is for. The altar and the tree have pictures of their own on the board (one or two trees a board), because they decide a build.
+Eight and the last one, each with one thing it is for. **An event is worth more than a fight and costs more:** fights give something now and then, so what stands on the
+table has to change a run. Every choice, leaving included, is played out by the figures; none is only text. The altar and the tree have pictures of their own on the board (one or two trees a board), because they decide a build.
 
 | Event | On the table | What it is for |
 |---|---|---|
-| The Altar (`circle`) | A stone hall, steps, torches, a crowd in hoods | Give one piece up; the others are changed for good |
-| The Tray | Somebody's instruments on a cloth | A part of yourself for a relic |
-| The Small Grave | Earth, a spade | Dig, and dig again: a bet |
-| The Dead Tree | A hollow tree with a figure in it | A statue |
-| The Laid Table | A dish under a lid, seats for all | Food for all, or a place for one |
-| The Television | It films you from behind | Skills, and one piece it keeps for a while |
-| The Camera | It takes a picture of all of you | What a photograph takes |
+| The Altar (`circle`) | A stone hall, steps, torches, a crowd in hoods | Give one piece up and another gets Attack +6, Guard +6 and its skill. Or its blood. Or call back one of the dead, whole, for 7 HP from each of the others |
+| The Tray | Somebody's instruments on a cloth | A part of yourself for a relic; or 8 most HP of one piece for two sharpened skills |
+| The Small Grave | Earth, a spade | Dig, and dig again: a bet against a hard fight (30%, then 50%; it leaves a chest). Bury one: it comes back much changed, or 30% not at all. Raise one of the dead |
+| The Dead Tree | Three bundles on red thread | A statue that is carved twice; the others lose 5 |
+| The Laid Table | A dish under a lid, seats for all | A place for one (healed, +14 most HP, the others lose 9), food for all (and Sharp 4 for whoever comes next), the lid (a coin toss for everybody), or new seats: who stands where |
+| The Television | It films you from behind | Sharpened skills, and one piece it keeps for a while |
+| Three Boxes (`boxes`) | Three nailed crates, and something turning over in them | **You choose the fight:** easy, fair or hard, each with a better chest behind it |
+| The Camera | It takes a picture of all of you | The next enemies stand still for a turn, and one of yours fades by 5 most HP. Or look at the film: 3 knocks, and they are Sharper |
 | What They Left | A jacket, an umbrella, a telephone | Only on the last board |
 
 **Sometimes there is no way back** (`BOUND`): the steps you came down aren't there any more.
@@ -111,6 +113,8 @@ happens is played out by the figures (`stage.js`, `sets.js`, `sets2.js`). One li
 | Set | What stands there | What it asks | What stays in the room |
 |---|---|---|---|
 | Camp | A fire with old statues round it | Rest, sharpen, or warm one: stronger each time, and each time more likely that they keep it | |
+| Chest | After some fights: a plain crate, or an iron-bound one that breathes and rattles its lock | Open it, then take one card (and a relic) | |
+| Boxes | Three nailed crates of different size, moving | Pull the nails out of one: easy, fair or hard | |
 | Blade | A guillotine, a basket, a clean cloth | Lay one down and haul the blade up yourself. It loses its head and every skill it knew. Then three strange heads turn to look at you: choose the one it goes on with | Blood on the cloth; its own head |
 | Mouth | The boards of the table, split open along the grain, with splinters for teeth | Choose a piece or a head; it is gone in a second | |
 | Circle | Chalk, five candles, a goat's skull | Give one piece to another (it takes its skill and part of its strength), or its blood | The window turns red |
@@ -128,20 +132,43 @@ over a whole run (`omens`), drips, and makes the lamp waver.
 ## Pieces
 
 - A run starts with the Guard, the Wizard and the Hunter. **Three on the board, up to three on the shelf.** The shelf
-  stands beside the board. A shelf piece can be swapped in at a camp, the pedlar, and after an act; it can be fed, sold or give its
-  head. It doesn't fight and doesn't count.
-- **The run is lost when every piece on the board has fallen in a fight,** whatever stands on the shelf. After a won
-  fight, empty places are filled from the shelf at once. Fallen pieces are gone for the run.
+  stands beside the board. It can be fed, sold or give its head. It doesn't fight and doesn't count.
+- **Who stands where is only asked at certain moments** (`src/team.js`, pending `arrange`): when a new piece is picked up, when one of the dead comes back, and as one of several
+  choices at a camp or the laid table. Nowhere else.
+- **The run is lost when every piece on the board has fallen in a fight,** whatever stands on the shelf. A gap stays a gap: you go on with fewer
+  until you come to a camp or a laid table (the next event is a laid table if there is a gap and somebody to fill it). Only when nobody is left standing after a won fight does one step in from the shelf.
+- **The dead can come back, once each, and not as they were** (`BACK`). At the grave (half its HP) or the altar (whole), always as one choice among others; whoever has lost a piece comes to a grave next.
+  A piece that came back is greyer, with a dark red seam where it split.
+
+  | State | Better | Worse |
+  |---|---|---|
+  | Hollow | Attack +4 | Only half of any healing stays in it |
+  | Cold | Every fight starts with Ward 1 | Guard −2 |
+  | Full of Earth | Its blows leave Rot 2 | Every fight starts with Rot 3 |
+  | Stiff | +12 most HP | Can't change row, and nothing can move it |
+
 - New pieces: after bosses 1 to 3 (1 of 2). Otherwise only very rarely, wrapped up in the tree. With a full shelf one has to be left.
 - A piece holds its head's own skill and up to two learnt ones. Learning a fourth means forgetting one (never its own).
 - Descriptions: `about[stage]`, kept in `meta`: stage 1 after a run together, stage 2 after it was fed, sold or cut,
   or after five runs. In the run after something was done to it, `MARKED[…]` is shown instead.
 
-**Heads.** The head decides the attack number, its reach and the own skill. The body keeps HP, guard number, learnt skills
+**Heads.** The head decides the attack number, its reach, its way of striking (`BASIC`) and the own skill. The body keeps HP, guard number, learnt skills
 and what was carved into it. At the blade it is **loss, then gain** (`sawCut`, `sawTake`): the cut takes the head, its own skill and everything learnt, before
 anything is offered. Then `SAW_HEADS` (3) new heads, and loose ones from the case, each showing what it can do. The new one comes with its own skill already sharpened and
 one more it knows. The old head goes into the case. No swapping between two pieces, and no way back once the rope is let go. Loose heads come from bosses 1 to 3 (`head`), some events and the pedlar. Name: "The Guard", under
 it the head's name.
+
+**Statues.** Eighteen, yours to find. Three are there from the start, some stand on the boards, and eleven in the house (`LOOT`, kind `statue`). The four `great` ones are the strongest and are earned late:
+only one of them can be in a run.
+
+| Found in the house | Where | What it does | Asks for |
+|---|---|---|---|
+| Spear Maiden | Study, in the armchair | Lunge: strikes either row, then can't be hit this turn. Once a fight a hit that would break it leaves 1 HP | |
+| Minstrel | Nursery | Sour Note: takes Guard and wards, then strikes. Every third turn all its numbers +6 | |
+| Abbess, great | Your room | Vigil: Ward 1 for everybody | Back row |
+| Headsman, great | Cellar, once the third boss is beaten | Reap: a row, double to those under half | |
+| Chieftain, great | Garden, after a win | Rally: Sharp 2 and Guard for everybody | Front row |
+| Monk, great | Workshop, after two wins and with the ring | Alms: gives up 5 HP and heals the others | Back row |
 
 ## Fights
 
@@ -165,14 +192,41 @@ small jolt of the view, which follows it for a moment. A six rings the bell by i
 1. Every enemy shows its next move over its head: icon and exact number, already changed by Sharp and Dull. Never whom,
    unless its trait says so.
 2. Each of your pieces may be **moved between your two rows freely until the bell**, and is given **one order**: Attack, Guard, or a
-   skill that is ready. A number on each piece shows its place in the order, a red string what it goes for. Orders can be changed or taken back.
-3. The bell, then the throw. **Your pieces act in the order you chose,** without another pause. A target that has fallen is replaced by the next.
+   skill that is ready. A number on each piece shows its place in the order, a line of moving dots what it goes for: **red** deals damage, **green** heals, **blue** is any other help
+   for one of yours, **purple** only leaves something bad on them. The chosen order and whoever it can reach glow in the same colour; once the pointer moves on, the order's button lets clicks through to whoever stands behind it. Orders can be changed or taken back.
+3. The bell, then the throw. **Your pieces act in the order you chose,** without another pause: name and sum in one, a short step, the blow. A turn with three orders takes about 10 seconds with the enemies' answer. A target that has fallen is replaced by the next.
    Then enemies act front row first, left to right. Then statuses tick, cooldowns go down by one, Guard goes.
 
-**Cooldowns.** Used on turn 1 with cd 3, a skill is ready on turn 4. **No skill is ever ready on the very next turn:** `MIN_CD` is 2, whatever sharpening,
-relics and heirlooms say. Nothing sets a cooldown to 0.
-**Healing in a fight is limited.** Any skill that heals (Bless, Bandage, Drink Deep, Under the Bed) can be used `HEAL_USES` (2) times a fight, shown as drops on its order,
-has cd 4 or more, and is never made ready early. The Wet Trainer works on the first three turns.
+**Every statue has an Attack of its own** (`BASIC`, by head). It never rests, uses the die, and does one small thing besides its damage. Its name and icon stand on the order; relics and
+cards that speak of "Attack" mean this one.
+
+| Statue | Attack | Besides the damage |
+|---|---|---|
+| Guard | Parry | 3 Guard for itself |
+| Wizard | Spark | 2 to the others in that row |
+| Hunter | Second Arrow | +4 if it is Cracked |
+| Priest | Candlelight | 3 Guard for whoever has the least HP |
+| Brute | Haymaker | +5 if it is the last of yours to act |
+| Knight | En Garde | Thorns 3 |
+| Gambler | Sleight of Hand | A hit takes 1 Button |
+| Soldier | Two Rounds | In two shots of half each |
+| Doctor | Needle | Rot 2 |
+| Shieldbearer | Rim of the Shield | 2 Guard for all in its row |
+| Mourner | Counting Them | +3 for each of yours under half its HP |
+| Spear Maiden | Straight Through | 3 to one behind it |
+| Minstrel | On the Beat | +2 for each order before it, up to 4 |
+| Chieftain | Here I Am | Takes the hits meant for the back row |
+| Abbess | Read Aloud | Takes 1 Sharp from it, 2 Guard for itself |
+| Headsman | Chop | +4 if it is under half its HP |
+| Monk | Prayer Beads | Takes 3 Rot off each of yours |
+| You | And Again | +4 if the order before it was an Attack, too |
+| Skull, Goat, Deer, Doll (loose heads) | Chatter, Ram, Bolt, Stare | +4 if it is Dull; if it changed row this turn; if it acts first; if it is Dull or Cracked |
+
+**Cooldowns.** Ordinary skills have cd 2, the strongest cd 3: they rest one or two turns. Used on turn 1 with cd 2, a skill is ready on turn 3. **No skill is ever ready on the very next turn:** `MIN_CD` is 2, whatever sharpening,
+relics and heirlooms say. Nothing sets a cooldown to 0. As most skills are at that limit already, the Whistle and your Little Finger also give skills +2, and the Watch and the
+Servant's Bell give the first skill with a number in a fight +5.
+**Healing is limited by a long rest** (`slow`, an icon of its own on the order). Bless, Bandage, Drink Deep, Alms and other strong ones take 5 to 6 turns of fighting to come back, **a new fight doesn't make them
+ready**, and nothing hurries them. There is no limit on uses. The Wet Trainer works on the first three turns.
 **The lamp burns down.** From turn `LATE` (9) on every enemy gets Sharp 2 each turn, and the lamp sinks a little, so that nobody can hide
 behind Guard for ever.
 
@@ -193,12 +247,12 @@ A plain fight is one entry of `ACTS[i].fights`: `{ foes, rung, tag, rule?, title
   rung min(n, 3).
 - **Never the same encounter twice in a run, never the same tag twice running.** Tags say what kind of problem it is: `brute`, `swarm`, `race`, `hold`,
   `support`, `trick`, `place`.
-- The `title` is shown for a moment as the pieces are set down (one line, italic). A `rule` has an icon with a number in the top middle; hovering says
-  it in one exact sentence.
+- The `title` is shown for a moment as the pieces are set down (one line, italic). A `rule` stands at the top left as a goal in plain words (*Survive until the candle burns out · 5 turns left*,
+  *Defeat every wave · Wave 1 of 2*); pointing at it, or at the candle, says exactly how it works. With `hold` the number of enemies to come is not said.
 
 | `rule` | What it does | What is seen |
 |---|---|---|
-| `waves` | When the last of a group falls the next one comes in, at once, with plans shown from the next turn | The next ones wait at the edge of the table, in the dark |
+| `waves` | When the last of a group falls the next one comes in, at once, with plans shown from the next turn | The next ones wait at the edge of the table, in the dark; a dot for each wave in the goal |
 | `hold` | Still be standing at the end of turn n. Another comes every turn there is room | A candle that burns down, n marks on it |
 | `twins` | Two foes on one string. If one falls the other raises it at 40% HP at the end of the next enemy turn, unless both are down | A red string between them |
 | `captive` | One of yours starts on their side and can do nothing until its keeper has lost a third of its HP | It stands there, turned away, tied |
@@ -280,19 +334,28 @@ Your statues have one each too, tied to a row (`ROLES[..].post`).
 
 Enemies on a side: at most five (three front, three back). `ai: cycle` starts at a random step for plain enemies and at the first for elites and bosses.
 
+**Falling.** An enemy shatters into pieces of its own material, and those crumble to dust. A piece of yours splits down the middle and vanishes; its blood stays on the board.
+
 ### What a fight gives
 
-Every fight used to add a skill or a number to a piece, twelve times a board. Now growing is what **rooms** are for.
+Not every fight gives something. **After some of them there is a chest where the last enemy stood** (`REWARD`, 30%, 20% more after each one without); no chest, no reward. Open it, and take one of the cards in it.
 
 | Won | Given |
 |---|---|
-| Plain fight | Buttons. Nothing else, and no screen: the camera leans over and they drop onto their stacks beside the board |
-| Elite | 1 of 3 relics |
+| Plain fight | Buttons, which drop onto their stacks beside the board. Sometimes a crate: 1 of 3 cards |
+| Elite | Always the iron-bound chest: 1 of 4 better cards (sharpened, one of them rare), 1 of 3 relics, 12 Buttons |
+| Three Boxes | Small: 1 of 3 cards. Middle: and 1 of 2 relics. Large: as an elite, and 25 Buttons |
 | Boss | Its head, a piece (1 of 2), all heal `ACT_HEAL`, then the house |
 
-Skills come from the lectern, the pedlar and the sets that name one. Carvings come from sets, finds and dice, never from fights. A run learns about 4 to 6 skills
-in all. Enemies are weaker than in v0.5 to match, not the player stronger.
-**Sharpen** applies a skill's `up` once: base + n, or cd − 1 (never under `MIN_CD`), or the new ops and text.
+A card is one of three kinds:
+
+- **A new skill** for one of your pieces.
+- **Something added to a skill it has** (`MODS`, one per skill): Rot 4, Cracked 1, 5 Guard or Sharp 1 for itself, +4 to its number, or one turn less rest.
+- **A better Attack** (`EDGES`, one per piece): leaves Rot 2 or Cracked 1, hits the rest of the row for 4, gives 4 Guard, +3, or gives its next skill +5.
+
+Skills also come from the lectern, the pedlar and the television. A run that reaches the third board has learnt about 9.
+
+**Sharpen** applies a skill's `up` once: base + n, or cd − 1 (only where there is a turn to take off), or the new ops and text.
 
 ## Relics and heirlooms
 
@@ -380,7 +443,7 @@ unearned): so at least half of the finds open something, or change a rule, inste
 
 | Place | Opens after | What it is | To be worked out |
 |---|---|---|---|
-| The cabinet | the first game | A round room by the front door, twelve niches. Every statue you own stands in one, the empty ones have a ring in the dust; the things you found lie on the table | Nothing: it is the memory of the house, and the only menu |
+| The cabinet | the first game | A round room by the front door, nineteen niches. Every statue you own stands in one, the empty ones have a ring in the dust; the things you found lie on the table | Nothing: it is the memory of the house, and the only menu |
 | The hall | the first game | Four times as long as it was. Later it turns over once along its length, and you with it | One picture hides a hollow. Later four pictures have to be turned to the wall, in the order of a verse |
 | The dining room | 2 games | You come in on its ceiling. The table is laid overhead, rain falls up the window | Sit in the one chair that is the right way up |
 | The nursery | the first boss, 4 games | A doll's house of this house, with a light on in one room | Look in. Then look at your own window. Later the window has to be wound up |
@@ -442,6 +505,7 @@ always reach (`reachOf`). While you aim, whoever can't be hit is dark and says w
 | `wind` | Draws back; a heavy blow follows. Losing part of its HP in the turn between stops it (`brk`) | Burst it, or Guard |
 | `inf` on a blow | Whoever loses HP to it gets a status as well | Guard enough |
 | `push`, `pull`, `turn` | Knocks back, drags forward, swaps your rows | Guard, nail, move back |
+| `pull` with `lock` | Drags a back piece forward and nails it there for 1 or 2 turns: it can act, but not change row (*Nailed*) | Guard for it, break the one that does it first |
 | `all` | Everybody, wherever they stand. Its own icon; every elite and boss has one | Guard for all, kill it sooner |
 
 **Pointing.** At a figure: its passive, buffs and debuffs. At a sign over it: that intent, with the statuses it brings in full. An intent says what, how hard and with what,
@@ -591,7 +655,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/film.js`, `opening.js`, `loss.js`, `title.js` | Shots, cuts and captions; the opening; the loss scene; the picture behind the menu |
 | `src/make.js`, `box.js`, `things.js`, `keep.js` | Tools for turned, swept and cut shapes; the box, its nails, the doors; every relic, the Buttons, bell and candle; what you carry, on the table |
 | `src/night.js`, `rooms.js`, `hall.js`, `places.js`, `upstairs.js`, `clues.js`, `goods.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
-| `src/altar.js`, `telly.js`, `sets3.js`, `three.js` | The altar's hall; the television; more sets; choosing three at the table |
+| `src/altar.js`, `telly.js`, `sets3.js`, `three.js`, `team.js` | The altar's hall; the television; more sets with the boxes and the chest; choosing three at the table; who stands where |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |
@@ -611,7 +675,7 @@ A careful bot (no feeding or selling, saw rarely), campaigns with the house sear
 | HP lost in a plain fight, of the whole party's | 12–24% on average (half as many fights, each one counts) |
 | Fights per act, with elite and boss | 7–8; act 4: 3–4 |
 | Turns of a plain fight | 3–5; `hold` as written |
-| Skills learnt in a run that reaches act 3 | 4–6 |
+| Skills learnt in a run that reaches act 3 | 7–11 |
 | Spread between encounters of one rung (HP lost) | the hardest at most 2.5 times the easiest |
 
 ## Where the v0.6 ideas come from

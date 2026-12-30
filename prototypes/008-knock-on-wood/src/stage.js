@@ -144,7 +144,7 @@ export function lineUp() {
   ids.forEach((id, i) => {
     const home = (S.set.home || HOME)(i, ids.length, r.shelf.includes(id)), old = S.men.get(id);
     if (old && old.head === r.pieces[id].head) { old.home = home; return; }
-    const g = M.figure(id, { h: 0.112, finish: "oak", head: r.pieces[id].head, turned: r.pieces[id].turned });
+    const g = M.figure(id, { h: 0.112, finish: "oak", head: r.pieces[id].head, turned: r.pieces[id].turned, back: r.pieces[id].back });
     g.position.copy(old ? old.g.position : home);
     g.rotation.y = S.set.facing ?? (home.x > 0.01 ? -0.4 : 0.4);
     S.g.add(g);

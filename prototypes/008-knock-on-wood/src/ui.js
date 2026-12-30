@@ -207,12 +207,13 @@ export function line(text, { cls = "", hold, who } = {}) {
 export function skipLine() { if (hurry()) return true; if (!skip) return false; skip(); return true; }
 export const hint = (text) => line(text, { cls: "hint", hold: 5 });
 
-// ---------- the red thread from a piece to what it is aimed at ----------
-export function thread(from, to) {
+// ---------- the thread (red, green or purple) from a piece to what it is aimed at ----------
+export function thread(from, to, tone = "hit") {
   const t = layers.thread;
   if (!t) return;
   t.style.display = from ? "" : "none";
   if (!from) return;
+  t.dataset.tone = tone;
   const mx = (from.x + to.x) / 2, my = Math.min(from.y, to.y) - 70 - Math.abs(to.x - from.x) * 0.1;
   const d = `M${from.x} ${from.y} Q${mx} ${my} ${to.x} ${to.y}`;
   const [shade, main, dot] = t.firstChild.children;

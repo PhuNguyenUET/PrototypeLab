@@ -124,7 +124,34 @@ export const MORE = {
       this.update(d, true);
     },
     update(d, first) { const s = S(), n = Math.min(3, d.digs || 0); if (first || s.digs === undefined) { s.digs = n; s.mound.userData.shape(n * 0.3, 1 - n * 0.12); } },
-    place: { dig: { at: [0.19, 0.27, 0.06], r: 0.05, h: 0.28 }, bury: { at: [0, 0.075, 0.03], r: 0.11, h: 0.05 } },
+    place: (a) => (a.do === "raise" ? { at: [[0, 0.1, -0.1], [-0.27, 0.11, -0.13], [0.27, 0.12, -0.16]][a.i], r: 0.05, h: 0.12 } : { dig: { at: [0.19, 0.27, 0.06], r: 0.05, h: 0.28 }, bury: { at: [0, 0.075, 0.03], r: 0.11, h: 0.05 } }[a.do]),
+    /** One of yours, from under its own stone. */
+    async raise({ i }, ev) {
+      const s = S(), e = ev.find((q) => q.t === "back"), [sx, sz] = [[0, -0.1], [-0.27, -0.13], [0.27, -0.16]][i], x = sx * 0.8, z = sz + 0.13;
+      const f = M.figure(e.who, { h: 0.112, finish: "oak", head: run().pieces[e.who].head, back: e.as }), stone = s.stones[i], heap = add(Kit.heap(0.07, 0.055, 0.02, 0x2b1d12), x, z);
+      f.visible = false; s.g.add(f);
+      St.view(1.6, { pos: [x * 0.6, 1.16, z + 0.62], look: [x, 0.83, z], fov: 34 });
+      await this.stroke();
+      A.play("heart", { gain: 0.35, dur: 3 });
+      A.knocks(3, { pos: [x, 0.74, z], muffled: true, gain: 0.3, gap: 0.45 });
+      await wait(1.9);
+      tween(0.9, (k) => { stone.rotation.x = 0.16 * k; });
+      // first the earth, then a head, and it stops there for a moment
+      f.visible = true;
+      for (const [to, dur] of [[-0.075, 0.8], [-0.07, 0.7], [0, 1.5]]) {
+        const y = f.position.y || -0.15;
+        A.play("shovel", { gain: 0.25, rate: 1.3, dur: 0.5 }); A.play("creak", { gain: 0.16, rate: 0.55 });
+        burst(V(x, 0.02, z), { n: 16, color: 0x2b1d12, size: 0.006, spread: 0.08, up: 0.05, stay: 60 });
+        await tween(dur, (k) => { f.position.set(x, y + (to - y) * k, z); f.rotation.z = Math.sin(k * 19) * 0.07 * (1 - k); f.rotation.y = 2.6 * (1 - k) * (to ? 1 : 0.4); });
+        await wait(0.25);
+      }
+      heap.userData.shape?.(0.5, 1);
+      await wait(1);
+      St.view(1.2);
+      await carry(f, V(x * 0.5, 0, 0.25), { turn: 0, dur: 0.9 });
+      await wait(0.4);
+      f.removeFromParent();
+    },
     async stroke(n) {
       const s = S(), g = s.spadeG;
       const a = g.position.clone();
@@ -199,6 +226,18 @@ export const MORE = {
       m.g.userData.tint.setScalar(1);
       await goHome(pid);
     },
+    /** The earth is patted flat. Afterwards something below it pats back, once. */
+    async leave() {
+      const s = S(), pat = async (from, to, gain) => { A.play("shovel", { gain, rate: 1.25, dur: 0.3 }); A.play("woodhit9", { gain: gain * 0.5, rate: 0.6, low: 700 }); burst(V(rnd(-0.05, 0.05), 0.05, 0.05), { n: 7, color: 0x2b1d12, size: 0.005, spread: 0.07, up: 0.02 }); await tween(0.16, (k) => (s.mound.scale.y = from + (to - from) * k)); };
+      const x = s.spadeG.position.x, z = s.spadeG.position.z, y = s.spadeG.position.y;
+      await tween(0.6, (k) => { s.spadeG.position.set(x + (0.1 - x) * k, y + 0.1 * k, z + (0.05 - z) * k); s.spadeG.rotation.x = -0.75 * k; });
+      for (let i = 0; i < 3; i++) { await tween(0.18, (k) => (s.spadeG.position.y = y + 0.1 - 0.05 * k)); tween(0.3, (k) => (s.spadeG.position.y = y + 0.05 + 0.05 * k)); await pat(1 - i * 0.2, 0.8 - i * 0.2, 0.4); await wait(0.3); }
+      await tween(0.6, (k) => { s.spadeG.position.set(0.1 + (x - 0.1) * k, y + 0.1 * (1 - k), 0.05 + (z - 0.05) * k); s.spadeG.rotation.x = -0.75 * (1 - k); });
+      await wait(0.9);
+      A.knocks(1, { pos: [0, 0.74, 0.03], muffled: true, gain: 0.4 });
+      await tween(0.2, (k) => (s.mound.scale.y = 0.4 + 0.35 * Math.sin(k * Math.PI)));
+      await wait(0.9);
+    },
   },
 
 
@@ -250,6 +289,8 @@ export const MORE = {
       tween(0.8, (k) => { sh.position.y += 0.01 * k; sh.position.x += 0.02 * k; }).then(() => sh.removeFromParent());
       await tween(0.36, (k) => { b.w.position.y = h0 - (h0 - low - 0.01) * k * k; b.w.rotation.z = 0.4 * k; }, (k) => k);
       A.play("woodhit6", { gain: 0.5, rate: 0.6 }); shake(0.9, 0.3);
+      // and the branch that is free of it comes down across the rest of you
+      A.play("wood_falling_02", { gain: 0.35, rate: 0.8 }); for (const m of s.men.values()) wait(rnd(0.05, 0.25)).then(() => { tremble(m.g, 2, 0.6); burst(m.g.position.clone().setY(0.07), { n: 5, color: 0x3a2a1c, size: 0.004, spread: 0.05, up: 0.04 }); });
       // the tree takes the others back up
       for (const o of s.b) if (o !== b) { tween(2.8, (k) => { const n = 1 - 0.8 * k; o.line.scale.y = n; o.line.position.y = -o.len * n / 2; o.w.position.y = -o.len * n; o.swing = 0.05 + 0.06 * Math.sin(k * Math.PI); }); A.play("creak", { gain: 0.18, rate: 0.7 }); }
       await wait(0.5);
@@ -260,6 +301,16 @@ export const MORE = {
       await wait(0.7);
       if (it) { await tween(0.35, (k) => it.scale.setScalar(1 - k)); it.removeFromParent(); }
       b.w.removeFromParent();
+    },
+    /** All three are drawn up into the branches, one after the other. */
+    async leave() {
+      for (const o of S().b) {
+        A.play("creak", { gain: 0.22, rate: 0.7 + Math.random() * 0.2 });
+        tween(2.2, (k) => { const n = 1 - 0.85 * k; o.line.scale.y = n; o.line.position.y = -o.len * n / 2; o.w.position.y = -o.len * n; o.swing = 0.05 + 0.07 * Math.sin(k * Math.PI); });
+        await wait(0.55);
+      }
+      await light({ glow: 0.5 }, 1.4);
+      await wait(0.9);
     },
   },
 
@@ -282,7 +333,7 @@ export const MORE = {
       for (const x of [-0.09, 0.09]) { const c = candle(x < 0 ? "tall" : "mid", 0.085, x, -0.07); c.position.y = 0.0595; s.g.add(c); }
       s.stool = add(M.figure("stump", { h: 0.035, finish: "oak", base: null }), 0, 0.15);
     },
-    place: { sit: { at: [0, 0.055, 0.15], r: 0.05, h: 0.05, below: true }, all: { at: [-0.2, 0.09, -0.02], r: 0.07, h: 0.04 }, lid: { at: [0, 0.145, -0.045], r: 0.06, h: 0.09, get glow() { return S().lid.userData.glow; } } },
+    place: { sit: { at: [0, 0.055, 0.15], r: 0.05, h: 0.05, below: true }, all: { at: [-0.2, 0.09, -0.02], r: 0.07, h: 0.04 }, swap: { at: [0.24, 0.05, 0.19], r: 0.06, h: 0.04, below: true }, lid: { at: [0, 0.145, -0.045], r: 0.06, h: 0.09, get glow() { return S().lid.userData.glow; } } },
     async look(x, z) { const l = S().dolls.map((d) => [d.f, d.f.rotation.y, Math.atan2(x - d.f.position.x, z - d.f.position.z)]); A.play("creak", { gain: 0.14, rate: 1.4 }); await tween(1.1, (k) => { for (const [f, a, b] of l) f.rotation.y = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k; }); },
     async eat(n) { for (let i = 0; i < n; i++) { const d = S().dolls[i % 5].f, x = d.rotation.x, y = (d.userData.stands ??= d.position.y); A.play(i % 3 ? "dishes" : "wooden_01", { gain: 0.2, low: 1600, rate: 0.9 + 0.1 * (i % 3), dur: 0.5 }); tween(0.4, (k) => { d.rotation.x = x + 0.2 * Math.sin(k * Math.PI); d.position.y = y; keepUp(d, y); }); await wait(0.26); } },
     async sit({ pid }) {
@@ -299,6 +350,12 @@ export const MORE = {
       man(pid).g.userData.glow(0xffb060, 0.8);
       await tween(1.2, (k) => man(pid).g.userData.glow(0xffb060, 0.8 * (1 - k)));
       await wait(0.4);
+    },
+    async swap() {
+      const l = [...S().men.values()];
+      await this.look(0, 0.4);
+      await Promise.all(l.map((m, i) => carry(m.g, l[(i + 1) % l.length].home.clone(), { dur: 0.7, high: 0.05 + 0.02 * i })));
+      await wait(0.5);
     },
     async all() {
       const s = S();
@@ -321,6 +378,7 @@ export const MORE = {
       await tween(bad ? 0.18 : 0.7, (k) => { s.lid.position.y = 0.08 + 0.1 * k; s.lid.position.x = 0.1 * k; s.lid.rotation.z = -0.5 * k; });
       if (bad) {
         const m = man(ev.find((e) => e.t === "hit").who);
+        for (const o of S().men.values()) if (o !== m) wait(rnd(0.2, 0.9)).then(() => tremble(o.g, 1.6, 0.6));
         A.play("squeak1", { gain: 0.5, rate: 0.6 }); shake(1.4, 0.4); stutter(3);
         if (m) { await carry(it, m.g.position.clone().add(V(0, 0.03, -0.035)), { dur: 0.35, high: 0.06, quiet: true }); tremble(m.g, 2, 0.7); await wait(0.5); }
         await carry(it, V(0.64, 0, -0.22), { dur: 0.55, high: 0.03, quiet: true }); await carry(it, V(0.86, -0.4, -0.28), { dur: 0.3, high: 0.02, quiet: true }); // over the edge of the table
