@@ -405,19 +405,20 @@ const fetchOnce = window.fetch.bind(window);
 window.fetch = async (...a) => {
   for (let i = 0; ; i++) {
     try { return await fetchOnce(...a); } catch (e) {
-      if (i > 3 || e.name === "AbortError") throw e;
-      await new Promise((r) => setTimeout(r, 200 * 2 ** i));
+      if (i > 5 || e.name === "AbortError") throw e;
+      await new Promise((r) => setTimeout(r, 200 * 1.6 ** i));
     }
   }
 };
 const texLoader = new THREE.TextureLoader();
-/** A picture that is asked for again (four times) when the server turns it away. */
-export function loadTexture(url) {
-  let left = 4;
-  const again = () => { if (left-- > 0) setTimeout(() => texLoader.load(url, (n) => { t.image = n.image; t.needsUpdate = true; }, undefined, again), 600); };
-  const t = texLoader.load(url, undefined, undefined, again);
-  return t;
-}
+/** The same for pictures: every loader of three goes through this one. */
+const loadOnce = THREE.ImageLoader.prototype.load;
+THREE.ImageLoader.prototype.load = function (url, done, progress, failed) {
+  let i = 0;
+  const go = () => loadOnce.call(this, url, done, progress, (e) => { if (i > 5) failed?.(e); else setTimeout(go, 200 * 1.6 ** i++); });
+  return go();
+};
+export const loadTexture = (url) => texLoader.load(url);
 /** Resolves when these pictures (with their _diff, _nor and _arm) are there. */
 export const texturesReady = (names) => Promise.all(names.flatMap((n) => [tex(n + "_diff", true), tex(n + "_nor"), tex(n + "_arm")]).map((t) => new Promise((done) => { let left = 200; const look = () => (t.image?.width || --left < 0 ? done() : setTimeout(look, 40)); look(); })));
 const texCache = new Map();
