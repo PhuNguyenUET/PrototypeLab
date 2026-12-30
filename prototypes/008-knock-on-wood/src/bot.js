@@ -16,7 +16,9 @@ const everyone = (run) => [...run.party, ...run.shelf];
 // ---------------------------------------------------------------- fights
 const trait = (e) => D.ENEMIES[e.type]?.trait;
 // what a rule of its own is worth stopping
-const OWN = { nest: 11, fuse: 16, tends: 10, thief: 8, bulwark: 9 };
+const OWN = { nest: 11, fuse: 16, tends: 10, thief: 8, bulwark: 9, ritual: 6 };
+const walls = (e) => trait(e) === "bulwark" || (e.st.wall > 0 && !e.st.held);
+const blow = (e) => sum(e.plan.map((m) => (m.k === "strike" ? m.n * (m.x || 1) : m.k === "all" || m.k === "crowd" ? m.n * 2.5 : 0)));
 const threat = (e) => (OWN[trait(e)] || 0) + (e.st.held && !D.ENEMIES[e.type]?.boss ? 0 : sum(e.plan.map((m) => (m.k === "strike" ? m.n * (m.x || 1) : m.k === "all" || m.k === "crowd" ? m.n * 2.5 : m.k === "row" ? m.n * 1.5 : m.n ? 4 : 3))));
 /** The Angel does not move once something has been aimed at it. */
 const still = (e) => trait(e) === "watched" && e.flags.aimed;
@@ -40,7 +42,7 @@ function incoming(run, rows, foes = run.fight.foes) {
       if (m.k === "strike" && named) out[named] += soft(named, m.n) * (m.x || 1);
       else if (m.k === "strike") {
         if (!m.far && e.row === "back" && theirFront && !D.ENEMIES[e.type]?.boss && !D.ENEMIES[e.type]?.elite) continue;
-        const deep = m.deep || trait(e) === "seesBack", weak = trait(e) === "weakest" && ids.reduce((a, b) => (run.pieces[b].hp < run.pieces[a].hp ? b : a), ids[0]);
+        const deep = trait(e) === "seesBack", weak = trait(e) === "weakest" && ids.reduce((a, b) => (run.pieces[b].hp < run.pieces[a].hp ? b : a), ids[0]);
         spread(weak ? [weak] : !m.far ? (front.length ? front : ids) : deep && back.length ? back : ids, m.n, m.x || 1);
       } else if (m.k === "all") for (const id of ids) out[id] += soft(id, m.n);
       else if (m.k === "crowd") for (const id of ids) out[id] += soft(id, m.base * crowded + (e.st.sharp || 0));
@@ -80,6 +82,7 @@ function arrange(run) {
 }
 
 function hitValue(run, e, dmg) {
+  if (e.st.ward > 0) return 2.5 + threat(e) * 0.1; // only takes the ward away
   let n = dmg * (e.st.cracked ? D.CRACK : 1);
   n = Math.max(0, n - e.guard);
   if (n >= e.hp) return e.hp + threat(e) * 1.3 + 8;
@@ -102,7 +105,9 @@ function score(run, view, pid, a, target, inc) {
       if (other && other.hp > 14) v -= e.hp * 0.9 + threat(e);
     }
     // nobody behind a coffin can be reached
-    if (trait(e) === "bulwark") v += foes.filter((o) => o.row === "back").length * 4;
+    // a heavy blow that can still be stopped
+    if (e.brk && n - e.guard >= e.brk && n < e.hp) v += blow(e) * 0.9;
+    if (walls(e)) v += foes.filter((o) => o.row === "back").length * 4;
     return v;
   };
   const foe = foes.find((e) => e.key === target);
@@ -126,6 +131,7 @@ function score(run, view, pid, a, target, inc) {
       }
     } else if (op.guard) for (const id of allies(op.to)) v += guardValue(id, op.guard === "roll" ? avg : op.guard);
     else if (op.heal) for (const id of allies(op.to)) v += Math.min(avg + R.healBonus(run), run.pieces[id].max - view.hp[id]) * 0.85;
+    else if (op.strip) v += (op.strip.includes("wall") && walls(foe) && foe.st.wall ? foes.filter((e) => e.row === "back").length * 4 : 0) + (op.strip.includes("sharp") ? (foe.st.sharp || 0) * 3 : 0);
     else if (op.st) {
       const n = op.n === "roll" ? avg : op.n;
       const list = op.to === "enemies" ? foes : op.to ? [] : [foe];
@@ -154,6 +160,8 @@ function suppose(run, view, o) {
   for (const e of view.foes) if (e.key === o.target || e.row === o.target) e.flags.aimed = true;
   const hit = (e, n) => {
     if (!e || e.hp <= 0) return;
+    if (e.st.ward > 0) { e.st.ward--; return; }
+    if (e.brk && n - e.guard >= e.brk) { delete e.brk; e.plan = []; }
     n *= e.st.cracked ? D.CRACK : 1;
     const blocked = Math.min(e.guard, n);
     e.guard -= blocked;

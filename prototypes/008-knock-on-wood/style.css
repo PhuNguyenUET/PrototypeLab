@@ -399,3 +399,17 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .rowsign--foe { opacity: 0.45; }
 .rowsign:hover, .rowsign:focus-visible { opacity: 1; }
 .rowsign .ic { width: 21px; height: 21px; }
+
+/* ---- what is pointed at, in words: an icon, a name, a sentence ---- */
+.tip p.fact { margin: 4px 0 0; padding: 0 0 0 29px; position: relative; line-height: 1.28; }
+.fact .fact__ico { position: absolute; left: 0; top: 2px; width: 20px; height: 20px; color: #4c2a14; }
+.fact b { font-weight: 400; color: #7c1d12; margin-right: 0.45em; }
+.tip .fact b::after { content: "."; }
+.tip p { margin-block: 0; }
+.intent .chip { pointer-events: auto; cursor: help; }
+.intent--off .chip { pointer-events: none; }
+.intent .chip:hover { filter: brightness(1.25); }
+.chip__with { width: 15px; height: 15px; margin-left: 3px; color: #cfe0b4; }
+.chip--break { color: #ffd98a; border-style: dashed; }
+.pip--safe { color: #b3cbe6; }
+.pin .arc .orb .orb__reach { position: absolute; right: 7px; top: 7px; width: 13px; height: 13px; opacity: 0.8; }

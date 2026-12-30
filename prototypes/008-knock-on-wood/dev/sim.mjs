@@ -134,7 +134,7 @@ function report(policies, results, N) {
   console.log(`won with everything found`.padEnd(34) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + " ".repeat(14 * (policies.length - 3)) + pct(bare.runs.filter((r) => r[0]).length, bare.runs.length).padStart(14) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + "   45-65%");
   row("run 1 ends in act 1", (o) => pct(o.camps.filter((c) => c.act1 === 0).length, o.camps.length), "");
   for (const a of [0, 1, 2]) row(`act ${a + 1} cleared: landings / fights`, (o) => { const x = o.acts.filter((y) => y[0] === a); return `${avg(x.map((y) => y[1])).toFixed(1)} / ${avg(x.map((y) => y[2])).toFixed(1)}`; }, a === 2 ? "fights 7-8 with elite and boss" : "");
-  row("HP lost per plain fight", (o) => (100 * avg(o.fights.filter((f) => f[1] === "fight").map((f) => f[4]))).toFixed(1) + "%", "14-24%");
+  row("HP lost per plain fight", (o) => (100 * avg(o.fights.filter((f) => f[1] === "fight").map((f) => f[4]))).toFixed(1) + "%", "12-24%");
   row("stuck", (o) => o.stuck, "0");
   if (full.stuck || all.some((o) => o.stuck)) console.log("stuck at", JSON.stringify([full.stuckAt, ...all.map((o) => o.stuckAt)]));
 

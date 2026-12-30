@@ -22,7 +22,6 @@ const SIGNS = [
   [new RegExp(NUM + " damage", "g"), "{sword}$1"], [new RegExp("\\bGuards? " + NUM, "g"), "{shield}$1"], [new RegExp(NUM + " Guard\\b", "g"), "{shield}$1"],
   [new RegExp("\\b[Hh]eals? (?:itself |of )?" + NUM, "g"), "{heal}$1"], [/\bHealing\b|\bhealing\b/g, "{heal}"],
   ...Object.entries({ Rot: "rot", Cracked: "cracked", Dull: "dull", Sharp: "sharp", Thorns: "thorns", Nailed: "nail", Held: "held" }).flatMap(([w, i]) => [[new RegExp("\\b" + w + " (\\d+(?:–\\d+)?|die(?: \\+ \\d+)?|the die)", "g"), `{${i}}$1`], [new RegExp("(\\d+) " + w + "\\b", "g"), `{${i}}$1`], [new RegExp("\\b" + w + "\\b", "g"), `{${i}}`]]),
-  [/\b(?:Behind|In the back row):/g, "{row-back}"], [/\bIn front:/g, "{row-front}"], [/\b(?:the |your |their )?back row\b|\bstands? behind\b/g, "{row-back}"], [/\b(?:the |your |their )?front row\b|\b(?:stands? )?in front\b/g, "{row-front}"],
   [/\bAttacks?\b/g, "{sword}"], [/\bGuard\b/g, "{shield}"], [/\bHP\b/g, "{heart}"], [/\bfar blows?\b/gi, "{far}"], [/, twice\b/g, " ×2"], [/\bthe die\b|\byour die\b|\bdie(?= \+)/gi, "{die}"],
 ];
 /** A rule's text with its signs in place, as nodes to append. {name} is an icon wherever it stands. */
@@ -31,7 +30,7 @@ export function signs(text) {
   for (const [a, b] of SIGNS) s = s.replace(a, b);
   return s.split(/(\{[a-z-]+\})/).filter(Boolean).map((p) => { const m = p.match(/^\{([a-z-]+)\}$/); if (!m) return document.createTextNode(p); const i = ico(m[1], "sign sign--" + m[1]); i.setAttribute("aria-label", SAY[m[1]] || m[1]); return i; });
 }
-const SAY = { sword: "damage", shield: "Guard", heal: "heals", "row-back": "back row", "row-front": "front row", heart: "HP", far: "far blow", nail: "Nailed" };
+const SAY = { sword: "damage", shield: "Guard", heal: "heals", ward: "Ward", "shield-wall": "Shielding", heart: "HP", far: "far blow", nail: "Nailed" };
 /** The same for a label that is read out. */
 export const words = (text) => String(text).replace(/\{([a-z-]+)\}/g, (_, n) => ` ${SAY[n] || n} `).replace(/ +/g, " ");
 export const rule = (text, cls = "", tag = "p") => { const p = el(tag, cls); p.append(...signs(text)); return p; };

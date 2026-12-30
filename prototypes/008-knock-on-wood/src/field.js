@@ -230,25 +230,37 @@ function layout(dur = 0.3) {
 }
 
 // ---------- tags ----------
-const CHIP = { crowd: "dmg", clock: "dmg", sword: "dmg", "sword-all": "dmg", "sword-front": "dmg", "sword-back": "dmg", shield: "guard", shields: "guard", rot: "curse", cracked: "curse", dull: "curse", hold: "curse", swallow: "curse", skull: "curse", heal: "heal", sharp: "heal" };
+const CHIP = { crowd: "dmg", clock: "dmg", sword: "dmg", far: "dmg", "sword-all": "dmg", "sword-row": "dmg", shield: "guard", shields: "guard", "shield-wall": "guard", ward: "guard", rot: "curse", cracked: "curse", dull: "curse", nail: "curse", hold: "curse", swallow: "curse", skull: "curse", heal: "heal", sharp: "heal" };
+/** An icon, a name, and what it does, in words. */
+function fact(icon, name, text, n) {
+  const p = U.el("p", "fact"), b = U.el("b", "", name + (n === undefined ? "" : " " + n));
+  p.append(U.ico(icon, "fact__ico"), b, U.el("span", "", text));
+  return p;
+}
+const NO_NUMBER = ["held", "hidden", "focus", "wall"];
+const statusFact = (k, n) => fact(D.STATUS[k].icon, D.STATUS[k].name, D.STATUS[k].text, NO_NUMBER.includes(k) ? undefined : n);
+/** What it means to do. Each sign can be pointed at: what it is, and what the statuses it brings do. */
 function intentNode(u) {
-  const box = U.el("div", "intent");
+  const box = U.el("div", "intent" + (F.aim ? " intent--off" : ""));
   for (const i of u.intent?.icons || []) {
-    const chip = U.el("span", "chip chip--" + (CHIP[i.icon] || "other"));
-    if (i.icon === "sword-front" || i.icon === "sword-back") {
-      chip.append(U.ico("sword"), U.ico(i.icon === "sword-front" ? "row-front" : "row-back", "chip__row"));
-    } else chip.append(U.ico(i.icon));
+    const chip = U.el("span", "chip chip--" + (i.tag === "break" ? "break" : CHIP[i.icon] || "other"));
+    chip.append(U.ico(i.icon));
     if (i.n !== undefined) chip.append(U.el("b", "", i.n));
     if (i.x) chip.append(U.el("small", "", "×" + i.x));
+    // what comes with a blow
+    if (i.st && ["dmg"].includes(CHIP[i.icon])) chip.append(U.ico(D.STATUS[i.st[0]].icon, "chip__with"));
+    if (i.shift) chip.append(U.ico("shift", "chip__with"));
     if (i.tag === "fuse") chip.classList.add("chip--fuse");
-    if (i.tag === "back") { chip.append(U.ico("row-back", "chip__row")); }
+    U.tipped(chip, () => [U.el("strong", "", i.name), U.el("p", "", i.text), i.st ? statusFact(i.st[0], i.st[1]) : null]);
     box.append(chip);
   }
-  // a rule of its own shows as an icon; the Angel's eye brightens while something is aimed at it
-  if (u.intent?.trait) {
+  // its passive shows as an icon; the Angel's eye brightens while something is aimed at it
+  const own = D.PASSIVES[u.def?.trait];
+  if (own) {
     const chip = U.el("span", "chip chip--trait");
-    chip.append(U.ico(u.intent.trait));
-    if (u.intent.trait === "eye" && run().fight?.queue.some((o) => o.target === u.key)) chip.classList.add("chip--on");
+    chip.append(U.ico(own.icon));
+    if (u.def.trait === "watched" && run().fight?.queue.some((o) => o.target === u.key)) chip.classList.add("chip--on");
+    U.tipped(chip, () => [U.el("strong", "", own.name), U.el("p", "tip__flavour", "Passive"), U.el("p", "", own.text)]);
     box.prepend(chip);
   }
   box.setAttribute("aria-label", u.intent?.text || "");
@@ -278,7 +290,7 @@ function barNode(u, preview) {
   // the two base numbers: what is added to the turn's die
   if (u.side === "you" && !u.captive && run().fight?.pieces[u.key]) {
     const acts = R.actionsFor(run(), u.key), base = U.el("div", "unit__base");
-    for (const [i, id, icon] of [[0, "attack", "sword"], [1, "guard", "shield"]]) {
+    for (const [i, id, icon] of [[0, "attack", acts[0].icon], [1, "guard", "shield"]]) {
       const s = U.stat(icon, acts[i].base, "", "base base--" + id);
       U.tipped(s, () => [U.el("strong", "", `${acts[i].name} ${acts[i].base}, plus the die`), ...R.baseParts(run(), u.key, id).map(([what, n]) => `${what} ${n}`)]);
       base.append(s);
@@ -289,13 +301,13 @@ function barNode(u, preview) {
   // what it does of its own where it stands: lit in the right row, dark in the other
   if (u.side === "you" && !u.captive && run().fight?.pieces[u.key]) {
     const post = D.ROLES[u.key]?.post;
-    if (post) marks.append(U.tipped(U.ico(post.icon, "pip pip--post" + (R.posted(run(), u.key) ? "" : " pip--resting")), () => post.text));
+    if (post) marks.append(U.tipped(U.ico(post.icon, "pip pip--post" + (R.posted(run(), u.key) ? "" : " pip--resting")), () => [U.el("strong", "", post.name), U.el("p", "tip__flavour", "Passive"), U.el("p", "", post.text)]));
   }
-  // nothing behind a coffin can be touched
-  if (u.side === "foe" && u.row === "back" && living("foe").some((v) => v.row === "front" && v.def?.trait === "bulwark")) marks.append(U.ico("shield-wall", "pip"));
+  // somebody stands before it: nothing can touch it
+  if (u.side === "foe" && R.untouchable(run(), u.key)) marks.append(U.ico("shield-wall", "pip pip--safe"));
   for (const [k, n] of Object.entries(u.st)) {
     const s = D.STATUS[k];
-    if (s) marks.append(U.stat(s.icon, ["held", "hidden", "focus"].includes(k) ? "" : n, s.name, "mark mark--" + k));
+    if (s) marks.append(U.stat(s.icon, NO_NUMBER.includes(k) ? "" : n, s.name, "mark mark--" + k));
   }
   if (u.side === "you") {
     for (const a of R.actionsFor(run(), u.key).slice(2)) marks.append(U.ico(a.icon, a.left || a.uses === 0 ? "pip pip--resting" : "pip"));
@@ -310,7 +322,7 @@ function tag(u) {
   if (u.dead || u.swallowed || !F) return;
   const head = () => u.g.position.clone().setY(u.g.position.y + u.h * 1.12 + 0.006);
   const base = () => u.g.position.clone().setZ(u.g.position.z + 0.048);
-  const preview = F.preview?.[u.key];
+  const preview = F.preview?.[u.key] ?? barred(u);
   if (u.side === "you") U.pin("b:" + u.key, base, barNode(u, preview), { below: true });
   else {
     const both = U.el("div", "stack");
@@ -318,12 +330,15 @@ function tag(u) {
     U.pin("b:" + u.key, head, both);
   }
 }
+/** While you aim: why this one can't be reached. */
+const outOfReach = (u) => !!F.aim && u.side === "foe" && F.aim.target.startsWith("enemy") && !F.targets?.includes(u.key);
+const barred = (u) => (!outOfReach(u) ? undefined : R.untouchable(run(), u.key) ? "Shielded" : "Out of reach");
 function tags() { for (const u of F.units.values()) tag(u); }
 function mark(u) {
   if (u.dead) return;
   const lifted = F.lifted === u, target = F.targets?.includes(u.key);
   u.fig.userData.glow(target ? 0xb02818 : lifted ? 0xffa850 : 0x000000, target ? (F.over === u.key ? 0.9 : 0.42) : 0.42);
-  u.fig.userData.tint.setScalar(u.side === "you" && u.acted ? 0.62 : u.def?.raised ? 0.8 : u.side === "foe" && u.def?.kind !== "paint" ? 0.82 : 1);
+  u.fig.userData.tint.setScalar((u.side === "you" && u.acted) || outOfReach(u) ? 0.5 : u.def?.raised ? 0.8 : u.side === "foe" && u.def?.kind !== "paint" ? 0.82 : 1);
 }
 function refresh() {
   if (!F) return;
@@ -338,12 +353,15 @@ const describeUnit = (u) => {
     const d = R.describe(run(), u.key);
     out.push(U.el("p", "tip__flavour", d.about));
     out.push(U.rule(`{sword}${d.atk}${d.far ? " {far}" : ""}   {shield}${d.guard}   + {die}`, "tip__line"));
-    if (d.post) out.push(d.post.text);
+    if (d.post) out.push(fact(d.post.icon, d.post.name, d.post.text));
     if (u.captive) out.push("It is held on their side.");
   } else {
-    out.push(U.el("p", "tip__flavour", u.def.text), u.intent?.text || "");
+    out.push(U.el("p", "tip__flavour", u.def.text));
+    const own = D.PASSIVES[u.def.trait];
+    if (own) out.push(fact(own.icon, own.name, own.text));
+    if (R.untouchable(run(), u.key)) out.push(fact("shield-wall", "Shielded", "Nothing can hit it while somebody stands before it."));
   }
-  for (const [k, n] of Object.entries(u.st)) if (D.STATUS[k]) out.push(U.rule(`{${D.STATUS[k].icon}}${["held", "hidden", "focus"].includes(k) ? "" : n} ${D.STATUS[k].text}`));
+  for (const [k, n] of Object.entries(u.st)) if (D.STATUS[k]) out.push(statusFact(k, n));
   return out;
 };
 
@@ -376,8 +394,10 @@ function rowPlanes() {
 }
 /** What a row does for whoever stands in it: a small sign at its end tells. */
 const ROW_TIP = {
-  you: { front: () => [D.UI.rowFront, `{sword}+${D.ROW.front}`, "Near blows land here first"], back: () => [D.UI.rowBack, `{shield}{heal}+${D.ROW.back}`, "{far} only, both ways, while {row-front} is held"] },
-  foe: { front: () => [D.UI.rowFront, "Near blows land here first"], back: () => [D.UI.rowBack, "{far} only, while {row-front} is held"] },
+  you: { front: () => ["Your front row", ["sword", "Attack +" + D.ROW.front, "For whoever stands here."], ["shield-wall", "In the way", "Attacks (not ranged ones) can't get past them."]],
+    back: () => ["Your back row", ["shield", "Guard and healing +" + D.ROW.back, "For whoever stands here."], ["shield-wall", "Covered", "Only ranged attacks reach them while your front row is held."], ["far", "Ranged only", "Swords can't strike from here."]] },
+  foe: { front: () => ["Their front row", ["sword", "In the way", "Your swords have to deal with this row first."]],
+    back: () => ["Their back row", ["far", "Ranged only", "Swords reach it once their front row is empty."]] },
 };
 function rowSigns() {
   for (const side of ["you", "foe"]) for (const row of ["front", "back"]) {
@@ -385,7 +405,7 @@ function rowSigns() {
     b.append(U.ico("row-" + row));
     b.tabIndex = 0;
     b.setAttribute("aria-label", D.UI["row" + (row === "front" ? "Front" : "Back")]);
-    U.tipped(b, () => { const [name, ...lines] = ROW_TIP[side][row](); return [U.el("strong", "", name), ...lines]; });
+    U.tipped(b, () => { const [name, ...lines] = ROW_TIP[side][row](); return [U.el("strong", "", name), ...lines.map((x) => fact(...x))]; });
     U.pin(`row:${side}:${row}`, () => at, b);
   }
 }
@@ -405,11 +425,12 @@ function actionArc(u) {
   const set = R.orderOf(run(), u.key);
   list.forEach((a, i) => {
     const b = U.button("", () => (F.aim?.id === a.id ? unaim() : choose(a)), "orb" + (a.ready ? "" : " orb--off") + (F.aim?.id === a.id ? " orb--on" : F.aim ? " orb--aside" : "") + (set?.id === a.id ? " orb--set" : ""));
+    if (a.reach && a.id !== "attack") b.append(U.ico(a.reach === "far" ? "far" : "sword", "orb__reach"));
     b.append(U.ico(a.icon), a.left ? nails(a.left) : sumNode(a, "orb__sum"), dropsNode(a) || "", U.el("kbd", "", i + 1));
     if (a.left) b.classList.add("orb--resting");
     b.setAttribute("aria-label", U.words(`${a.name}. ${a.text}${a.uses === undefined ? "" : ` ${a.uses} uses left.`} ${a.why}`));
     b.setAttribute("aria-disabled", String(!a.ready));
-    U.tipped(b, () => [U.el("strong", "", a.name), a.text, a.cd ? U.el("p", "tip__flavour", `Rests ${a.cd - 1} ${a.cd === 2 ? "turn" : "turns"} after use.${a.uses === undefined ? "" : ` ${a.uses} of ${D.HEAL_USES} uses left.`}`) : null, a.why]);
+    U.tipped(b, () => [U.el("strong", "", a.name), a.text, a.reach ? fact(...(a.reach === "far" ? D.REACH.far : D.REACH.near)) : null, a.cd ? U.el("p", "tip__flavour", `Rests ${a.cd - 1} ${a.cd === 2 ? "turn" : "turns"} after use.${a.uses === undefined ? "" : ` ${a.uses} of ${D.HEAL_USES} uses left.`}`) : null, a.why]);
     b.addEventListener("pointerdown", () => { if (a.ready && a.target !== "none") { F.pull = a; choose(a); } });
     const angle = (-90 + (i - (n - 1) / 2) * 40) * (Math.PI / 180);
     b.style.transform = `translate(${Math.round(Math.cos(angle) * 108) - 35}px, ${Math.round(Math.sin(angle) * 90) - 35}px)`;
@@ -790,19 +811,22 @@ async function play(events) {
         await beat(0.2);
         break;
       }
-      case "miss": if (u) { U.floater(over(u), "nothing", "guard"); await beat(0.3); } break;
+      case "miss": if (u) { if (e.why === "ward") { await home(); rock(u, 0.2); A.play("knock2", { gain: 0.3, low: 700, pos: u.g.position.toArray() }); } U.floater(over(u), e.why === "ward" ? [U.ico("ward"), "Ward"] : "nothing", "guard"); await beat(0.3); } break;
       case "heal": if (u) { u.hp = e.hp; if (e.n > 0) { U.floater(over(u), [U.ico("heal"), "+" + e.n], "heal"); tag(u); await beat(0.25); } } break;
       case "guard": if (u) { u.guard = e.guard; tag(u); if (e.n > 0) { A.clack(u.g.position.toArray(), 0.2); U.floater(over(u), [U.ico("shield"), "+" + e.n], "guard"); await beat(0.2); } } break;
       case "status": {
         if (!u) break;
         const s = D.STATUS[e.st];
+        const had = u.st[e.st];
         if (e.n > 0) u.st[e.st] = e.n; else delete u.st[e.st];
         tag(u);
         if (e.n > 0 && s) { U.floater(over(u), [U.ico(s.icon), s.name], "curse"); await beat(0.28); }
+        else if (had && s) U.floater(over(u), [U.ico(s.icon), s.name + " gone"], "guard");
         break;
       }
       case "max": if (u) { u.hp = e.hp; u.max = e.max; U.floater(over(u), [U.ico("heart"), e.n], "hurt"); tag(u); await beat(0.3); } break;
       case "plan": if (u) { u.intent = { icons: e.icons, text: e.text }; tag(u); } break;
+      case "broke": if (u) { A.play("woodhit8", { gain: 0.35, rate: 0.7, pos: u.g.position.toArray() }); rock(u, 1.1); U.floater(over(u), [U.ico("focus"), "Stopped"], "name"); await beat(0.4); } break;
       case "use": {
         if (!u) break;
         const skill = D.SKILLS[e.id];
@@ -819,7 +843,17 @@ async function play(events) {
       case "freed": if (u) { setCaptive(u, false); await layout(0.6); refresh(); } break;
       case "flee": if (u && !u.dead) { await home(); await flee(u); } break;
       case "wake": if (u) { U.floater(over(u), "It wakes", "curse"); rock(u, 0.5); await beat(0.35); } break;
-      case "row": await home(); if (u) { u.row = e.row; await layout(0.25); refresh(); } break;
+      case "row": {
+        await home();
+        if (!u) break;
+        // nothing changes row without saying why
+        const why = D.PASSIVES[e.why] && u.side === "foe" ? D.PASSIVES[e.why].name : D.MOVED[e.why];
+        if (why) { U.floater(over(u), [U.ico(e.why === "turn" ? "turn" : "shift"), why], "curse"); await beat(0.3); }
+        u.row = e.row;
+        await layout(0.25);
+        refresh();
+        break;
+      }
       case "call": {
         if (u) break;
         const foe = run().fight?.foes.find((x) => x.key === e.who);

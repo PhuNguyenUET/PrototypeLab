@@ -28,7 +28,8 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
   dark. Twelve enemies change how you play, such as an angel that only moves while nobody aims at it.
 - Fights pay Buttons: they drop onto stacks beside the board, and leave them when you pay. Skills come only from certain rooms, no skill can be used two turns running, and each heal
   works twice a fight.
-- Near blows are struck from the front row and land on it; far ones reach anybody. Enemies break apart, only your own pieces bleed.
+- Swords can't get past a front row; bows and magic can. Enemies shield each other, grow stronger, ward off a blow, draw back for heavy ones you can stop, and push or drag your pieces.
+  Point at a figure for its passive and statuses, at a sign over it for what it means to do. Enemies break apart, only your own pieces bleed.
 - One life: when every piece has fallen the game is lost. Up to three fight; spare ones wait
   on the shelf and can be swapped in at camps.
 - Lay a piece under the blade: it loses its head and all it knew, and goes on with one of three others. Feed a piece to the Mouth for what it carried. Give up your
@@ -101,9 +102,9 @@ jumps to any board, fight, house visit or ending. `node dev/sim.mjs` runs the ba
 - Recorded motion looks awkward when it is watched for long. Short shots that cut on the movement hide that.
 - Coarse models are mostly noticed at the outline. A finer mesh, or showing only a shadow, did more than better textures; outside the window,
   flat silhouettes fit better than anything realistic.
-- The balance bot (40 campaigns, careful player): first boss beaten on run 1 in 25%, never wins on run 1, first win on about run 7,
-  14% health lost in a plain fight, and with everything found it wins 55% of its games. One fight against the One Opposite is won in 63%.
-- Without what the house gives, the same bot has won after 15 runs in only 18% of campaigns.
+- The balance bot (40 campaigns, careful player): first boss beaten on run 1 in 28%, never wins on run 1, first win on about run 9,
+  12% health lost in a plain fight, and with everything found it wins 53% of its games. One fight against the One Opposite is won in 63%.
+- Without what the house gives, the same bot has won after 15 runs in only 10% of campaigns.
 - Speed on an Intel Iris Xe laptop at 1280x720: 57 to 60 fps at the title, on a board, in a fight and in the hall.
 
 ## Next steps

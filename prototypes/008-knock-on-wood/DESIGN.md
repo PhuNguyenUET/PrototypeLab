@@ -176,13 +176,7 @@ has cd 4 or more, and is never made ready early. The Wet Trainer works on the fi
 **The lamp burns down.** From turn `LATE` (9) on every enemy gets Sharp 2 each turn, and the lamp sinks a little, so that nobody can hide
 behind Guard for ever.
 
-**Rows.** An enemy or piece in the back row is *covered* while someone stands in the front row of its side.
-- Your *close* attacks and skills can't target a covered enemy. *Far* ones can, for full damage. (`ROLES.far` for Attack
-  and any skill without `close`; `close: true` skills are always close.)
-- Any enemy move can reach your back row, but hits on a covered piece are halved (`COVER`, rounded up). `row` moves hit
-  the named row in full and say which. `all` counts cover.
-- Targets: random among your living pieces, front twice as likely as back.
-- If the front row is empty, the back row isn't covered.
+**Rows:** see "Rows, reach and what enemies do".
 
 **Order of a hit:** base + die + bonuses, + Sharp, × Dull, × Cracked, × cover, round up, − flat reductions (min 1), − Guard, HP.
 Thorns answer once per hit. Rot ignores Guard. Multi-hit moves pick a target per hit.
@@ -233,40 +227,56 @@ New move for old and new enemies: `crowd` (n for each piece in the fuller of you
 
 | Rung | The Wood | The Parish | The Deep |
 |---|---|---|---|
-| 1 | *It has only just seen you.* hare, owl · `trick`<br>*Something heavy.* boar · `brute`<br>*Two good dogs.* wolf, wolf · `swarm` | *Don't look away.* angel, cat · `trick`<br>*It isn't nuts in there.* nutcracker, candles · `race`<br>*Next door.* neighbour · `trick` | *The light comes round.* lighthouse, tang · `place`<br>*They came up with the net.* drowned ×3 · `swarm`<br>*Dug up twice.* clayhorse, owlpot · `brute` |
-| 2 | *It won't stand much longer.* deadtree, boar · `race`<br>*It keeps finding hares.* stump, hare · `support`<br>*It only wants to hold yours.* hand, owl · `trick`<br>*None of the others will tell it.* sheep, wolf, effigy · `support` | *Nobody is in it.* coffin, doll, cat · `support`<br>*She has picked.* olddoll, jackal · `place`<br>*They were made as a pair.* gargoyle, gargoyle, `twins` · `trick`<br>*Whose dogs are these?* pugs ×2, then pugs, jackal, `waves` · `swarm` | *It is not empty.* well, drowned · `support`<br>*They were on the same boat.* highlander, eagle, `twins` · `trick`<br>*The tide is coming in.* drowned ×2, then drowned ×2, tiki, `waves` · `swarm`<br>*She was thirsty once.* lioness, lioness · `brute` |
-| 3 | *Until the candle is out.* wolves and hares, `hold` 5 · `hold`<br>*Round and round.* mushroom ×2, deer · `swarm`<br>*They hunt in shifts.* wolf ×2, then wolf ×2, boar, `waves` · `swarm`<br>*Who put the lamp out?* owl, deer, effigy, `dark` · `trick` | *It has one of yours.* carving (keeper), pugs ×2, `captive` · `trick`<br>*Evensong.* angel ×2, candles · `trick`<br>*Keep the door shut.* `hold` 5 with nutcrackers and pugs · `hold`<br>*It wasn't her fault.* daughter, coffin, nutcracker · `race` | *It has one of yours, too.* horned (keeper), eagle, `captive` · `trick`<br>*Somebody has let the lamp go out.* howl, lighthouse, drowned, `dark` · `place`<br>*Until the tide turns.* `hold` 6 with drowned and eagles · `hold`<br>*A family portrait.* howl, tang, clayhorse · `support` |
+| 1 | *It has only just seen you.* sheep, owl · `support`<br>*Something heavy.* boar · `brute`<br>*Two good dogs.* wolf, wolf · `swarm` | *Don't look away.* angel, cat · `trick`<br>*It isn't nuts in there.* nutcracker, candles · `race`<br>*Next door.* neighbour · `trick`<br>*The rain comes out at the mouth.* gargoyle, doll · `support` | *The light comes round.* drowned, lighthouse, tang · `place`<br>*They came up with the net.* drowned, drowned, drowned · `swarm`<br>*Dug up twice.* clayhorse, owlpot · `brute` |
+| 2 | *It won't stand much longer.* deadtree, boar · `race`<br>*It keeps finding hares.* stump, hare · `support`<br>*It only wants to hold yours.* hand, owl · `place`<br>*None of the others will tell it.* sheep, effigy, hare · `support` | *Nobody is in it.* coffin, doll, cat · `support`<br>*She has picked.* olddoll, jackal · `place`<br>*They were made as a pair.* gargoyle, gargoyle, `twins` · `trick`<br>*He has the keys.* gargoyle, carving · `support`<br>*Whose dogs are these?* pugs, pugs, `waves` · `swarm` | *It is not empty.* well, drowned · `support`<br>*They were on the same boat.* highlander, eagle, `twins` · `trick`<br>*The tide is coming in.* drowned, drowned, `waves` · `swarm`<br>*She was thirsty once.* lioness, lioness · `brute`<br>*Room for one more.* tiki, highlander · `support` |
+| 3 | *Until the candle is out.* wolf, hare, `hold` · `hold`<br>*Round and round.* mushroom, mushroom, deer · `swarm`<br>*They hunt in shifts.* wolf, wolf, `waves` · `swarm`<br>*Who put the lamp out?* hand, owl, deer, `dark` · `trick` | *It has one of yours.* carving, pugs, pugs, `captive` · `trick`<br>*Evensong.* angel, angel, candles, cat · `trick`<br>*Keep the door shut.* nutcracker, pugs, `hold` · `hold`<br>*It wasn't her fault.* daughter, coffin, nutcracker · `race` | *It has one of yours, too.* horned, eagle, `captive` · `trick`<br>*Somebody has let the lamp go out.* howl, lighthouse, drowned, `dark` · `place`<br>*Until the tide turns.* drowned, eagle, `hold` · `hold`<br>*A family portrait.* howl, tang, clayhorse · `support` |
 
 The House has four, any order, each a mix of what came before: *Everybody is home* (lioness, lighthouse, candles) · *You left the door open* (`hold` 5, everything
 small) · *They have met* (angel, neighbour, olddoll) · *Somebody has kept your place* (tiki, `captive`, howl).
 
 `hold`: enemies that are still there at the end step back into the dark; it counts as won.
 
-### Traits
+### Passives
 
-One line of behaviour, never written out in words in the game, but always visible as an icon or a movement when it happens.
+Every enemy that does something of its own accord has a named passive (`PASSIVES`): an icon over its head, and one sentence when it is pointed at. Nothing it does goes unsaid.
 
-| Trait | Rule (numbers in `TRAITS`) |
-|---|---|
-| `bolts` | Changes row after being hit, if there is room |
-| `furious` | Below half HP: Sharp once |
-| `mourned` | When it falls, every other enemy gets Sharp |
-| `pack` | Hits +2 for each other enemy with the same trait |
-| `shy` | The first hit each turn is halved |
-| `stone` | Its Guard doesn't go away |
-| `alone` | Sharp when any other enemy falls |
-| `weakest` | Always goes for the piece with the least HP |
-| `spills` | When it falls, Rot to all your pieces |
-| `hatesTricks` | The Hound: Sharp each time you use a skill |
-| `asleep` | The Sleeper: does nothing behind Guard for three turns, or until it loses HP. Waking costs it its move |
-| `again` | The Bearer: strikes one more time each turn (×1, ×2, ×3 …) |
-| `seesBack` | Our Lady: hits your back row first and in full |
-| `webs` | The Weaver: at the start of every second turn one of your pieces is Held |
-| `counts` | The Ferryman: puts a count of 3 on a piece; at 0 it dies. `doomBreak` damage since then takes it off; he counts again two turns later |
-| `gamekeeper` | At half HP calls a hare and a boar |
-| `halo` | The Saint: every other turn has Thorns, shown; at half HP the halo stays and she gets Sharp 4 |
-| `swallows` | The Choir: *swallow* takes a piece off the board. It loses HP each turn until `swallowBreak` damage was dealt. If it is the last piece it isn't taken: 20 damage instead |
-| `carver` | *set*: puts up to one of your fallen, fed or sold pieces of this run on his side, half its HP and its own attack (else an urchin); *turn*: your rows change places; *whittle*: −max HP for the piece hit. At half HP he gets Sharp 5 and cracks everyone |
+| Key | Name | What it says |
+|---|---|---|
+| `bolts` | Skittish | When it is hit, it jumps to the other row. |
+| `swoops` | Swoop | After it strikes, it changes row. |
+| `drags` | Undertow | When it hurts a piece, it drags one from your back row to the front. |
+| `ritual` | Harvest | Every turn: Sharp 1. |
+| `angry` | Roused | Each time it is hit: Sharp 1. |
+| `furious` | Temper | Below half its HP: Sharp 3. |
+| `mourned` | Missed | When it falls, all the others get Sharp 3. |
+| `pack` | Pack | Hits 2 harder for each other one with Pack. |
+| `shy` | Half There | The first hit on it each turn does half. |
+| `stone` | Stone | Keeps its Guard from turn to turn, up to 16. |
+| `alone` | Left Behind | Each time another of them falls: Sharp 5. |
+| `weakest` | The Scales | Always goes for the piece with the least HP. |
+| `spills` | Full | When it falls, all your pieces get Rot 5. |
+| `hatesTricks` | No Tricks | Each time you use a skill: Sharp 2. |
+| `asleep` | Asleep | Sleeps for 3 turns, or until it loses HP. Waking costs it a turn. |
+| `again` | One More Step | Strikes once more every turn. |
+| `seesBack` | Looks Past Them | Goes for your back row first. |
+| `webs` | Threads | Every second turn one of your pieces is Held. |
+| `counts` | The Count | Counts one of your pieces down from 3. At nothing it falls. 34 damage to him stops it. |
+| `gamekeeper` | His Animals | At half his HP he calls a hare and a boar. |
+| `halo` | The Light | Every second turn: Thorns 5. Below half her HP always, and Sharp 4. |
+| `swallows` | Hungry | A swallowed piece loses 9 HP a turn. 38 damage gets it back. |
+| `carver` | His Set | At half his HP: Sharp 5, and all your pieces are Cracked 2. |
+| `nest` | Nest | Never strikes. Goes on calling others until it is broken, or the lamp burns down. |
+| `splits` | Splits | When it falls, two small ones are left, unless the blow took a whole row. |
+| `fuse` | Leaning | Counts down, then comes down on everybody and breaks. |
+| `thief` | Light Fingers | Takes 5 Buttons with every hit and is gone after turn 3. Break it and get them back twice over. |
+| `watched` | Don't Look Away | Doesn't move in a turn in which something of yours was aimed at it. |
+| `bulwark` | Closed Lid | While it stands in front, nothing behind it can be hit, not even from afar. |
+| `mirror` | Copies You | Does what your last order does. |
+| `names` | A Favourite | Shows whom it will hit: follow the string. |
+| `tends` | Kept Burning | Heals the others and makes them Sharp, every turn. |
+| `beam` | The Beam | Hits everybody in the row it lights. Your rows take turns. |
+
+Your statues have one each too, tied to a row (`ROLES[..].post`).
 
 Enemies on a side: at most five (three front, three back). `ai: cycle` starts at a random step for plain enemies and at the first for elites and bosses.
 
@@ -414,13 +424,32 @@ the endings each say one more thing, and none says all of it.
 **Somebody sits in the tall chair.** Never seen, only her shadow: on the floor when lightning comes from the window, in the chair behind the menu, across from you in the dice game.
 A girl. In a mirror you see yourself only as a shadow. Stand still for about ten seconds and there is a second one behind you. It flickers for 4 to 6 seconds and goes by itself, or at once if you move; the next time takes longer. Nobody is told. The clock stops, and catches up.
 
-## Rows
-- **Near blows are struck from the front row and land on the front row.** They reach the back row only when nobody stands in front. This
-  holds for both sides: a near piece at the back cannot attack; a near enemy pushed to the back spends its move stepping forward.
-- **Far blows** reach anybody from anywhere. No row makes a hit smaller any more.
-- **In front: blows +2. Behind: Guard and healing +2.**
-- **Every statue does something of its own in one of the rows** (`rowText`).
-- Some enemies go for the back row, some hit whole rows, some nail a piece to where it stands.
+## Rows, reach and what enemies do
+**One rule for both sides: an attack up close (sword) cannot get past a front row; a ranged one (bow) reaches anybody.** A piece with a sword cannot strike from the back
+row while somebody stands before it. A skill that strikes one enemy goes the way its piece strikes; `close` ones are always up close; curses and whole rows
+always reach (`reachOf`). While you aim, whoever can't be hit is dark and says why: *Out of reach* or *Shielded*.
+- In front: Attack +2. Behind: Guard and healing +2. Every statue has a passive that asks for a row.
+- **Nothing changes row without a word.** What moves a piece is said over it (`MOVED`, or the name of the passive), and an enemy that will push, drag or turn your rows
+  shows it on its intent first. Nailed pieces can't be moved. A row that was forced on a piece lasts for that fight only.
+
+**What enemies do besides hitting** (moves in `ENEMIES`):
+
+| Move | What it does | What you can do |
+|---|---|---|
+| `wall` | Until its next turn nothing behind it can be hit, not even from afar. With nobody behind it, it strikes instead | Hit those behind on the turn before, break it, hold it, drag it back, Pry Open |
+| `sharp` | Itself, the others or all hit harder for the rest of the fight | Kill the one that does it, Whisper takes it off |
+| `ward` | The next blow on it does nothing | A weak blow first, or one that hits twice; Pry Open |
+| `wind` | Draws back; a heavy blow follows. Losing part of its HP in the turn between stops it (`brk`) | Burst it, or Guard |
+| `inf` on a blow | Whoever loses HP to it gets a status as well | Guard enough |
+| `push`, `pull`, `turn` | Knocks back, drags forward, swaps your rows | Guard, nail, move back |
+| `all` | Everybody, wherever they stand. Its own icon; every elite and boss has one | Guard for all, kill it sooner |
+
+**Pointing.** At a figure: its passive, buffs and debuffs. At a sign over it: that intent, with the statuses it brings in full. An intent says what, how hard and with what,
+**never whom**. Two exceptions show it on the table instead: the Old Doll's string and the row the Lighthouse lights.
+
+**How an encounter is made,** after Slay the Spire: each asks one question (its `tag`); there are roles (somebody in the way, somebody dangerous behind, somebody who makes
+the others worse); those with a set-up always open with it (`open`), so that the first turn can be learnt; easy ones come first on a board; the same one never twice in a run.
+A protector with nobody left to protect gets angry, like the Centurion; a blow that can be stopped by hurting it enough and a ward that eats a hit are from the second game.
 
 ## Opening
 
@@ -579,7 +608,7 @@ A careful bot (no feeding or selling, saw rarely), campaigns with the house sear
 | Won with everything found | 45–65% |
 | Same with a bot that feeds and takes from itself | first win 1–3 runs sooner |
 | Bot that never uses skills | clearly worse |
-| HP lost in a plain fight, of the whole party's | 14–24% on average (half as many fights, each one counts) |
+| HP lost in a plain fight, of the whole party's | 12–24% on average (half as many fights, each one counts) |
 | Fights per act, with elite and boss | 7–8; act 4: 3–4 |
 | Turns of a plain fight | 3–5; `hold` as written |
 | Skills learnt in a run that reaches act 3 | 4–6 |
