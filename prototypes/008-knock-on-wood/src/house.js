@@ -11,6 +11,7 @@ import * as Opening from "./opening.js";
 import * as T from "./table.js";
 import * as C from "./choices.js";
 import * as Night from "./night.js";
+import * as Feet from "./feet.js";
 import { FROM } from "./girl.js";
 import { haunt } from "./haunt.js";
 
@@ -22,7 +23,7 @@ const SEAT_AT = V(0, 0.8, 1.12);
 let P, held, halo, dom = null, outer = null, outerKey = "", cleanup = [];
 // space: a place of the changed house (night.js) you are in instead of the parlour and the hall:
 // { colliders, eye(x, z), warp(camera), step: a sound, glow: how bright the lantern is }
-export const walk = { on: false, pos: V(0, EYE, 0), yaw: 0, pitch: 0, keys: new Set(), things: [], near: null, step: 0, space: null, moving: 0 };
+export const walk = { on: false, pos: V(0, EYE, 0), yaw: 0, pitch: 0, keys: Feet.down, things: [], near: null, step: 0, space: null, moving: 0 };
 
 export function init(parlour) {
   P = parlour;
@@ -42,15 +43,13 @@ export function init(parlour) {
 
   dom = U.el("div", "walk");
   dom.hidden = true;
-  const dot = U.el("i", "walk__dot"), prompt = U.el("p", "walk__prompt"), keys = U.el("p", "walk__keys", "W A S D to walk · drag to look · E to use");
+  const dot = U.el("i", "walk__dot"), prompt = U.el("p", "walk__prompt"), keys = U.el("p", "walk__keys", "W A S D to walk · click, then the mouse to look · E to use");
   const extra = U.el("div", "walk__extra");
   dom.append(dot, prompt, keys, extra);
   Object.assign(dom, { prompt, keys, extra });
   U.root.append(dom);
 
   W.onFrame(update);
-  addEventListener("keyup", (e) => walk.keys.delete(e.key.toLowerCase()));
-  addEventListener("blur", () => walk.keys.clear());
   let drag = null;
   W.canvas.addEventListener("pointerdown", (e) => {
     if (!walk.on) return;
@@ -71,13 +70,11 @@ export function init(parlour) {
     walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch - dy * 0.0022 * G.sensitivity));
   });
 }
-const busy = () => !!U.layers.over.firstElementChild || !!U.layers.screen.firstElementChild;
+const busy = () => !!U.layers.over.firstElementChild || !!U.layers.screen.firstElementChild || !!document.getElementById("settings")?.open;
 
 export function key(e) {
-  const k = e.key.toLowerCase();
-  if (k === " ") return U.skipLine();
-  walk.keys.add(k);
-  if (k === "e" && !e.repeat && walk.near) use(walk.near);
+  if (e.key === " ") return U.skipLine();
+  if (Feet.press(e) === "e" && walk.near) use(walk.near);
 }
 
 // ---------- walking ----------
@@ -104,7 +101,9 @@ function update(dt) {
   if (!walk.on) { if (dom.prompt.textContent) dom.prompt.textContent = ""; return; }
   const ui = busy();
   if (document.pointerLockElement && ui) document.exitPointerLock();
+  Feet.step();
   const k = walk.keys;
+  if (ui) k.clear(); // whatever is let go of meanwhile
   let f = 0, s = 0;
   if (!ui) {
     f = (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0);
