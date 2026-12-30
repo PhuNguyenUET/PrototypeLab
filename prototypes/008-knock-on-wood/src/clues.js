@@ -221,9 +221,9 @@ export function mirrorGlass(w, h, { signs = [], oval = true } = {}) {
   const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m), to = V(0, 0, 0);
   const eye = V(0, 0, 0), at = V(0, 0, 0), dir = V(0, 0, 0), turned = new THREE.Quaternion(), up = V(0, 0, 0);
   const last = V(0, 0, 0);
-  const patience = () => 8 + Math.random() * 4, visit = () => 4 + Math.random() * 2; // seconds until she comes, and how long she is there
+  const patience = () => 27 + Math.random() * 6, visit = () => 4 + Math.random() * 2; // seconds until she comes, and how long she is there
   let looked = 0, wait_ = patience(), stays = visit(), seen = 0, gap = 0;
-  const gone = () => { if (seen > 0.4) { wait_ = 1.6 * patience(); stays = visit(); } u.it.value = u.awake.value = 0; looked = seen = gap = 0; if (she?.of === o && she.p) she.p.look = null; return 0; };
+  const gone = () => { if (seen > 0.4) { wait_ = patience(); stays = visit(); } u.it.value = u.awake.value = 0; looked = seen = gap = 0; if (she?.of === o && she.p) she.p.look = null; return 0; };
   o.userData = { u, step(dt, on = true) {
     u.t.value += dt;
     o.worldToLocal(eye.copy(W.camera.position));
