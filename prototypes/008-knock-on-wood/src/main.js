@@ -462,7 +462,9 @@ function listen() {
       e.preventDefault();
       return toggleBox();
     }
-    if (e.key === "Escape" && over) { over.querySelector("[data-back]")?.click(); return; }
+    // what a square asks of you is answered with its buttons: Esc never leaves it, skips a reward or takes a step back. It only closes the box of pieces
+    const asked = !!run?.pending.length && !run.fight && !run.house;
+    if (e.key === "Escape" && over) { if (!asked || over.classList.contains("box")) over.querySelector("[data-back]")?.click(); return; }
     const onControl = e.target.closest?.("button, a, input, select, textarea, summary");
     if (onControl && (e.key === " " || e.key === "Enter")) return;
     if (over) return;
@@ -475,7 +477,7 @@ function listen() {
       T.T.settleNow?.();
     }
     if (forkPick && /^[1-9]$/.test(e.key)) forkPick(+e.key - 1);
-    if (e.key === "Escape") U.layers.screen.querySelector("[data-back]")?.click();
+    if (e.key === "Escape" && !asked) U.layers.screen.querySelector("[data-back]")?.click();
   });
 }
 

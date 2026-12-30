@@ -655,6 +655,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 |---|---|
 | Board | Click the die or Space: roll · K: knock · B, Tab or the case: pieces and what you carry · wheel: lean in and out |
 | Fight | Drag a piece to a row, or click it (it lifts) and click a row · click it for its actions · click a target · 1–5 actions · Esc puts it down · X takes its order back · Space or the bell: they act · click while they act: faster · hover anything in the fight for what it does |
+| Events, rewards, shops | Click what you want. Esc does nothing here, so nothing is left or skipped by accident; it only closes the box of pieces |
 | On foot | WASD, mouse, E or click, Esc: free the mouse, then settings. The keys go by their place, not their letter (`src/feet.js`), so typing programs such as UniKey don't get in the way |
 | Everywhere | Settings has full screen and the way back to the lab; there is no bar over the game |
 
