@@ -497,11 +497,11 @@ function setupSettings() {
   });
   dialog.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); dialog.close(); } });
   fullScreen(document.getElementById("set-full"));
-  const saved = { volume: 0.8, music: 0.8, voice: 1, sensitivity: 1, flicker: false, thinView: false, ...S.flag.get("settings") };
-  const vol = document.getElementById("set-volume"), mus = document.getElementById("set-music"), voc = document.getElementById("set-voice"), sens = document.getElementById("set-sens");
+  const saved = { volume: 0.8, music: 0.8, sensitivity: 1, flicker: false, thinView: false, ...S.flag.get("settings") };
+  const vol = document.getElementById("set-volume"), mus = document.getElementById("set-music"), sens = document.getElementById("set-sens");
   const flick = document.getElementById("set-flicker"), view = document.getElementById("set-view");
-  vol.value = saved.volume; mus.value = saved.music; voc.value = saved.voice; sens.value = saved.sensitivity; flick.checked = saved.flicker; view.checked = saved.thinView;
-  for (const i of [vol, mus, voc, sens, flick, view]) i.addEventListener("input", () => { applySettings(); S.flag.set("settings", { volume: +vol.value, music: +mus.value, voice: +voc.value, sensitivity: +sens.value, flicker: flick.checked, thinView: view.checked }); });
+  vol.value = saved.volume; mus.value = saved.music; sens.value = saved.sensitivity; flick.checked = saved.flicker; view.checked = saved.thinView;
+  for (const i of [vol, mus, sens, flick, view]) i.addEventListener("input", () => { applySettings(); S.flag.set("settings", { volume: +vol.value, music: +mus.value, sensitivity: +sens.value, flicker: flick.checked, thinView: view.checked }); });
   return dialog;
 }
 /** Full screen, remembered. Browsers only allow it on a click or a key, so on the next visit the first one brings it back. */
@@ -531,7 +531,6 @@ function fullScreen(box) {
 function applySettings() {
   A.setVolume(+document.getElementById("set-volume").value);
   A.setMusic(+document.getElementById("set-music").value);
-  A.setVoice(+document.getElementById("set-voice").value);
   G.sensitivity = +document.getElementById("set-sens").value;
   G.reducedFlicker = document.getElementById("set-flicker").checked;
   G.thinView = document.getElementById("set-view").checked;

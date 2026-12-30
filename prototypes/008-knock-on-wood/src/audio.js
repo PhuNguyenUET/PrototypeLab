@@ -24,7 +24,7 @@ export function start() {
   master = ctx.createGain();
   master.gain.value = volume;
   master.connect(ctx.destination);
-  for (const n of ["dice1", "dice2", "dice3", "dice4", "knock1", "knock2", "woodhit1", "woodhit2", "woodhit3", "woodhit4", "woodhit7", "woodhit9", "wooden_01", "wooden_02", "creak", "tick1", "tick2", "bell1", "toll", "switch"]) load(n);
+  for (const n of ["dice1", "dice2", "dice3", "dice4", "knock1", "knock2", "woodhit1", "woodhit2", "woodhit3", "woodhit4", "wooden_01", "wooden_02", "creak", "tick1", "tick2", "bell1", "toll", "switch", ...[1, 2, 3, 4, 5, 6, 7, 8].map((k) => "murmur" + k)]) load(n);
   // what was asked for before there was any sound
   const t = tune;
   tune = null;
@@ -197,7 +197,7 @@ const PIECES = {
   walk: ["m_walk", 0.34], loss: ["m_loss", 0.44], end: ["m_end", 0.51],
 };
 let song = null, tune = null, musicVolume = 0.8;
-export function setMusic(v) { musicVolume = v; if (ctx && song) glide(song.g, PIECES[tune][1] * v * under, 0.2); }
+export function setMusic(v) { musicVolume = v; if (ctx && song) glide(song.g, PIECES[tune][1] * v, 0.2); }
 /** Changes the piece; the old one goes under while the new one comes up. null: nothing is played. */
 export function music(name, { out = 1.8, up = 2.4 } = {}) {
   if (name === tune) return;
@@ -219,45 +219,16 @@ export function music(name, { out = 1.8, up = 2.4 } = {}) {
     el.addEventListener("ended", () => { left.set(file, 0); if (!me.off) me.again = setTimeout(() => { if (!me.off) el.play().catch(() => {}); }, 3500); });
     song = me;
     el.play().catch(() => {});
-    glide(g, gain * musicVolume * under, up);
+    glide(g, gain * musicVolume, up);
   });
 }
 const left = new Map([["m_title", 10.4]]); // it takes that long to be heard at all
 
-/** A line of the story begins: something small is set down on wood, somewhere close. Always the same sound, never quite the same height. */
-let told = 0;
-export function tell(gain = 1) {
-  if (!ctx || ctx.currentTime < told + 0.25) return;
-  told = ctx.currentTime;
-  const rate = 0.97 + Math.random() * 0.06;
-  play("woodhit7", { gain: 0.25 * gain, rate: 0.72 * rate, low: 1100 });
-  play("woodhit9", { gain: 0.28 * gain, rate: 0.55 * rate, low: 420, delay: 0.012 });
-}
-
-// ---------- voices ----------
-let voiceVolume = 1, under = 1, saying = 0;
-export function setVoice(v) { voiceVolume = v; }
-const voiceFile = (id) => { const k = "voice/" + id; if (!buffers.has(k)) buffers.set(k, fetch(asset(`voice/${id}.ogg`)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).catch(() => null)); return buffers.get(k); };
-export const fetchVoice = (id) => { if (ctx) voiceFile(id); };
-/** The music steps back while somebody speaks, and comes forward again when they have done. */
-const makeRoom = (k) => { under = k; if (ctx && song) glide(song.g, PIECES[tune][1] * musicVolume * under, k < 1 ? 0.35 : 1.6); };
-/** far: it comes from another room. Resolves, once it has begun, to what stops it. */
-export async function speak(id, { far = false, pos } = {}) {
-  if (!ctx || G.auto || !voiceVolume) return null;
-  const gen = G.gen, asked = ctx.currentTime, b = await voiceFile(id);
-  if (!b || gen !== G.gen || ctx.currentTime > asked + 1) return null;
-  const s = ctx.createBufferSource(), g = ctx.createGain(), me = ++saying;
-  let node = s;
-  s.buffer = b;
-  if (far) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1500; f.Q.value = 0.4; node.connect(f); node = f; }
-  g.gain.value = voiceVolume * (far ? 1.9 : 1);
-  node.connect(g); node = g;
-  if (pos) { const p = panner(pos); node.connect(p); node = p; }
-  node.connect(master);
-  makeRoom(0.5);
-  s.onended = () => { g.disconnect(); if (me === saying) makeRoom(1); };
-  s.start();
-  return () => { const t = ctx.currentTime; g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.12); try { s.stop(t + 0.14); } catch { /* it was over */ } };
+/** One of the few low croaks a line begins with: no words, never the same one twice running. fall: how far the voice has sunk (0..1), last: the last of them. */
+let croak = 0;
+export function murmur({ gain = 1, fall = 0, last = false } = {}) {
+  croak = (croak + 1 + Math.floor(Math.random() * 7)) % 8;
+  play("murmur" + (croak + 1), { gain: (last ? 0.4 : 0.32 + Math.random() * 0.08) * gain, rate: (last ? 0.84 : 1.06 - 0.1 * fall) * (0.95 + Math.random() * 0.1) });
 }
 
 /** What is heard here: {rain 0..1 (default: a little), dull (it is heard through walls), music (a name of PIECES, or null; left out: as it was)}. */

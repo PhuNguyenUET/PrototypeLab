@@ -70,3 +70,7 @@
 .closeup__title { margin: 0; font-size: 25px; font-style: italic; color: #f0e0bc; text-shadow: 0 1px 5px #000, 0 0 14px #000; }
 .closeup__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .closeup .tagbtn { pointer-events: auto; }
+
+/* Lines appear a syllable at a time. The room for it is there from the start, so nothing moves. */
+.syl { opacity: 0; transition: opacity 0.07s; white-space: pre-wrap; }
+.syl--on { opacity: 1; }

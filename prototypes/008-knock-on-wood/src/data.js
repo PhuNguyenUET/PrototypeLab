@@ -664,12 +664,12 @@ export const FINAL = {
   turn: "The board isn't finished. The last square fits into the back of it, and it turns over by itself.", turned: "There are names on the other side. Yours has been started.", one: "It comes up one. On this side it always comes up one.",
   low: "You get up to go. The chair doesn't move. You look down, and there is no chair.",
 };
-/** The captions of the opening, in the order of its shots. far: heard from another room. id: its voice (voice.js). */
+/** The captions of the opening, in the order of its shots. far: heard from another room. */
 export const OPENING = [
   { text: "We were sixteen, and there was nothing to do." }, { text: "There's a house at the end of Alder Lane that nobody has ever bought." },
-  { text: "They'd only left one thing. Somebody had nailed it shut. Somebody had taken the nails out again." }, { id: "op4", who: "Ines", text: "There are names inside the lid." }, { id: "op5", who: "Tobias", text: "So we add ours." },
-  { id: "op6", who: "Ines", text: "People don't nail a thing shut for nothing." }, { id: "op7", who: "Tobias", text: "It's a board game." }, { id: "op8", who: "Ines", text: "I'm going home." },
-  { id: "op9", who: "Ines", text: "Who locked the door?", far: true }, { id: "op10", who: "Tobias", text: "One go. Then we'll see her home." }, { id: "op11", who: "Ines", text: "Don't. Tobias, don't—", far: true },
+  { text: "They'd only left one thing. Somebody had nailed it shut. Somebody had taken the nails out again." }, { who: "Ines", text: "There are names inside the lid." }, { who: "Tobias", text: "So we add ours." },
+  { who: "Ines", text: "People don't nail a thing shut for nothing." }, { who: "Tobias", text: "It's a board game." }, { who: "Ines", text: "I'm going home." },
+  { who: "Ines", text: "Who locked the door?", far: true }, { who: "Tobias", text: "One go. Then we'll see her home." }, { who: "Ines", text: "Don't. Tobias, don't—", far: true },
 ];
 export const AFTER = ["Tobias?", "Ines?", "The rain has stopped. So has everything else.", "There are three pieces on the board. There weren't any in the box."];
 export const BELONGINGS = { tobias: "Tobias's jacket. The sleeves have been tied in a knot.", ines: "Her chair is still pulled out, the way she left it.", wren: "Wren's phone. It is ringing. It says it's you." };

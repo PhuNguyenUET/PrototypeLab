@@ -1,7 +1,7 @@
 // The paper layer: elements, icons, tags that follow 3D points, lines of print, cards. Text only ever by textContent.
 import { G, wait, onFrame, project, THREE } from "./world.js";
 import { icon } from "./icons.js";
-import { tell } from "./audio.js";
+import { murmur } from "./audio.js";
 
 export const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -151,6 +151,38 @@ export function tipped(node, content) {
   return node;
 }
 
+// ---------- lines that are told ----------
+// A line appears a syllable at a time; the first few come with a low sound without words (audio.js, murmur), the rest in silence.
+const CROAKS = 4;
+const syllables = (text) => text.match(/\S+\s*/g)?.flatMap((w) => w.match(/[^aeiouy]*[aeiouy]+(?:[^aeiouy]*$)?/gi)?.length ? w.match(/[^aeiouy]*[aeiouy]+(?:[^aeiouy]*$)?|[^aeiouy]+$/gi) : [w]) || [];
+const rest = (s) => 0.058 + 0.018 * s.trim().length + (/[.?!]["”']?\s*$/.test(s) ? 0.3 : /[,;:—]\s*$/.test(s) ? 0.14 : 0);
+/** How long a line takes to appear, in seconds. */
+export const typeSecs = (text) => syllables(text).reduce((n, s) => n + rest(s), 0);
+const typing = new Set();
+/** Puts a line in an element, a syllable at a time. now: all of it at once, without a sound. */
+export function type(at, text, { gain = 1, now = false } = {}) {
+  at.textContent = "";
+  const list = syllables(text), few = Math.min(CROAKS, list.length), all = list.map((s) => { const e = el("span", "syl"); e.textContent = s; return e; });
+  at.append(...all);
+  const show = () => all.forEach((e) => e.classList.add("syl--on"));
+  if (now || G.auto || /[?&]capture/.test(location.search)) return show();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) show();
+  let i = 0, next = 0, t = 0;
+  const me = { at, done() { show(); off(); typing.delete(me); } };
+  typing.add(me);
+  const off = onFrame((dt) => {
+    if (!at.isConnected || all[0]?.parentNode !== at) return me.done();
+    t += dt;
+    if (t < next) return;
+    if (i >= list.length) return me.done();
+    all[i].classList.add("syl--on");
+    if (i < few) murmur({ gain, fall: i / few, last: i === few - 1 });
+    next = Math.max(next, t - 0.05) + rest(list[i++]);
+  });
+}
+/** Shows the rest of a line that is still appearing. False: there was none. */
+export function hurry() { const some = [...typing].filter((m) => m.at.isConnected); some.forEach((m) => m.done()); return some.length > 0; }
+
 // ---------- lines of print at the bottom ----------
 const lineQueue = [];
 let skip = null;
@@ -159,19 +191,21 @@ export function line(text, { cls = "", hold, who } = {}) {
   if (!text) return Promise.resolve();
   const p = el("p", "print " + cls);
   if (who) p.append(el("strong", "", who + ". "));
-  p.append(el("span", "", text));
+  const said = el("span"), narrated = cls !== "hint";
+  if (!narrated) said.textContent = text;
+  p.append(said);
   layers.lines.querySelectorAll(cls === "hint" ? ".hint" : ".print:not(.hint)").forEach((x) => x.remove());
   layers.lines.append(p);
-  if (cls !== "hint" && !who) tell(cls === "talk" ? 1 : 0.55); // quieter while playing
+  if (narrated) type(said, text, { gain: cls === "talk" ? 1 : 0.6 }); // quieter while playing
   return new Promise((resolve) => {
     const gen = G.gen;
     const end = () => { if (gen !== G.gen) return; p.remove(); if (skip === end) skip = null; resolve(); };
     if (cls !== "hint") skip = end;
-    p.addEventListener("click", end);
-    wait(G.auto ? 0.01 : hold ?? 1.8 + text.length * 0.04).then(end);
+    p.addEventListener("click", () => hurry() || end());
+    wait(G.auto ? 0.01 : Math.max(hold ?? 1.8 + text.length * 0.04, narrated ? typeSecs(text) + 1.3 : 0)).then(end);
   });
 }
-export function skipLine() { if (!skip) return false; skip(); return true; }
+export function skipLine() { if (hurry()) return true; if (!skip) return false; skip(); return true; }
 export const hint = (text) => line(text, { cls: "hint", hold: 5 });
 
 // ---------- the red thread from a piece to what it is aimed at ----------

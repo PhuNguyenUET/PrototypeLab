@@ -6,6 +6,7 @@ import * as M from "./minis.js";
 import * as D from "./data.js";
 import * as People from "./people.js";
 import * as Film from "./film.js";
+import * as U from "./ui.js";
 import { lightning } from "./screens.js";
 import * as T from "./table.js";
 import { chest, nail, BOX } from "./box.js";
@@ -321,14 +322,14 @@ export async function play(ctx) {
         W.lights.cold.intensity = 3 * (1 - sink);
         W.uniforms().black.value = span(t, 5.2, 5.9);
       } },
-    { id: "black", dur: 13.5, shake: 0,
+    { id: "black", dur: 16, shake: 0,
       enter() { W.uniforms().black.value = 1; },
       cam: () => ({ pos: V(0, 1.4, 1.2), look: V(0, 0.9, 0), fov: 50 }),
       cues: [0, 1, 2].map((i) => [0.5 + i * 1.6, sound(i % 2 ? "noise_02" : "noise_01", { gain: 0.3 + i * 0.18, rate: 0.55, low: 800 + i * 350, pos: [-5.5 + i * 2, 0.1, -0.3], dur: 1.4 })]),
       frame(t) {
         W.uniforms().black.value = 1;
-        const at = [5.2, 6.8, 8.4, 10.8], i = at.findLastIndex((s) => t >= s), cap = document.querySelector(".film__cap");
-        if (cap && i >= 0 && cap.textContent !== D.AFTER[i]) { cap.className = "film__cap"; cap.textContent = D.AFTER[i]; A.tell(); }
+        const at = [5.2, 6.8, 8.4, 11.4], i = at.findLastIndex((s) => t >= s), cap = document.querySelector(".film__cap");
+        if (cap && i >= 0 && cap.textContent !== D.AFTER[i]) { cap.className = "film__cap"; const said = U.el("span"); cap.textContent = ""; cap.append(said); U.type(said, D.AFTER[i]); }
       } },
   ];
 

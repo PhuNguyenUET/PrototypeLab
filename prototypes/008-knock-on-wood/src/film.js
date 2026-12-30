@@ -2,9 +2,7 @@
 // no buttons. Everything in a shot is set when it starts and driven by the time into it, so any shot can be jumped to,
 // skipped or left without leaving something half done.
 import * as W from "./world.js";
-import * as A from "./audio.js";
 import * as U from "./ui.js";
-import * as Voice from "./voice.js";
 
 const { THREE, G } = W;
 const V = (p) => (p.isVector3 ? p.clone() : new THREE.Vector3(...p));
@@ -21,7 +19,7 @@ export const setJump = (j) => (jump = j);
 export function end() { live?.stop(); }
 
 /**
- * shots: [{ id, dur, rate? (its clock runs this many times faster), line?: { who, text, far, at, id (its voice) }, enter?(), cam(): { pos, look, fov, to?, lookTo?, fovTo? }, frame?(t, dt), cues?: [[t, fn]], shake? }]
+ * shots: [{ id, dur, rate? (its clock runs this many times faster), line?: { who, text, far, at }, enter?(), cam(): { pos, look, fov, to?, lookTo?, fovTo? }, frame?(t, dt), cues?: [[t, fn]], shake? }]
  * reset() is run before every shot. click(i): the shot to go to on a click (null: nothing happens).
  * clicks(): whether a click does anything now; the hint and the cursor only promise what is true.
  * Resolves when the last shot is over or the whole thing is skipped. Never resolves if the game was left.
@@ -29,10 +27,9 @@ export function end() { live?.stop(); }
 export function play(shots, { reset, click, next, clicks = () => true } = {}) {
   end();
   if (G.auto) return Promise.resolve();
-  // a shot lasts at least as long as it takes to say its line, or to read it
-  const need = (l) => (l.at ?? 0.35) + Math.max(Voice.secs(l.id) + 0.7, 1.4 + l.text.length * 0.05);
+  // a shot lasts at least as long as it takes to read its line
+  const need = (l) => (l.at ?? 0.35) + Math.max(U.typeSecs(l.text) + 1.6, 1.4 + l.text.length * 0.05);
   shots = shots.map((s) => (s.line ? { ...s, dur: Math.max(s.dur, need(s.line) * (s.rate || 1)) } : s));
-  Voice.need(shots.map((s) => s.line?.id));
   const gen = G.gen;
   const after = next || ((i) => i + 1), onClick = click || after;
   return new Promise((resolve) => {
@@ -54,7 +51,6 @@ export function play(shots, { reset, click, next, clicks = () => true } = {}) {
       i = n; shot = shots[n]; t = 0; cue = 0;
       root.dataset.shot = String(n + 1);
       cap.textContent = "";
-      Voice.hush();
       const can = clicks();
       says.textContent = (can ? "Click: next · " : "") + "Esc: skip";
       root.classList.toggle("film--runs", !can);
@@ -81,21 +77,20 @@ export function play(shots, { reset, click, next, clicks = () => true } = {}) {
       if (l && t >= (l.at ?? 0.35) && !cap.childNodes.length) {
         cap.className = "film__cap" + (l.far ? " film__cap--far" : "");
         if (l.who) cap.append(U.el("strong", "", l.who + (l.far ? " (far)" : "") + ". "));
-        cap.append(U.el("span", "", l.text));
-        if (!l.who) A.tell();
-        else if (hold === null) Voice.say(l.id, { far: l.far, pos: l.far ? [-3.2, 1.3, -0.4] : undefined });
+        const said = U.el("span");
+        cap.append(said);
+        U.type(said, l.text, { now: hold !== null, gain: l.far ? 0.6 : 1 });
       }
     };
     const stop = () => {
       off();
-      Voice.hush();
       for (const [type, fn] of keys) removeEventListener(type, fn, true);
       root.remove();
       if (live === me) live = null;
     };
     const finish = () => { stop(); if (gen === G.gen) resolve(); };
     const advance = () => {
-      if (!shot || t < 0.25) return;
+      if (!shot || t < 0.25 || U.hurry()) return;
       const n = onClick(i);
       if (n !== null && n !== undefined) enter(n);
     };

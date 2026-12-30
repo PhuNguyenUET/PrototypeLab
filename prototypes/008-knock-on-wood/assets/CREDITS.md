@@ -168,8 +168,8 @@ in handwriting fonts) and `textures/metal_*`. The relics, Buttons, box and door 
 `boards/last_*` (the last board, with the names) and `textures/outside.webp` (what is seen through the windows) are drawings of our own; the house
 in them is traced from a model listed above.
 
-`audio/toll.ogg` (a low bell) is synthesized. `voice/*.ogg`: AI-generated speech, no real person's voice. The voices were designed from written descriptions and the lines
-spoken with Qwen3-TTS (VoiceDesign and Base, 1.7B), Apache 2.0, <https://github.com/QwenLM/Qwen3-TTS>.
+`audio/toll.ogg` (a low bell) is synthesized. `audio/murmur1-8.ogg` (the low croaks a line begins with) are single vowels of AI-generated speech, no real person's
+voice, made with Qwen3-TTS (Apache 2.0, <https://github.com/QwenLM/Qwen3-TTS>), lowered and roughened.
 
 ## Paintings, public domain
 

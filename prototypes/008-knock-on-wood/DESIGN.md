@@ -412,7 +412,7 @@ die), and the line under the first shot of the table: there are three pieces on 
 the endings each say one more thing, and none says all of it.
 
 **Somebody sits in the tall chair.** Never seen, only her shadow: on the floor when lightning comes from the window, in the chair behind the menu, across from you in the dice game.
-A girl. In a mirror you see yourself only as a shadow. Stand still for a moment and there is a second one behind you, flickering; move, and it is gone. The clock stops, and catches up.
+A girl. In a mirror you see yourself only as a shadow. Stand still for a very long time (25 to 40 seconds) and there is a second one behind you, flickering; move, and it is gone. Nobody is told. The clock stops, and catches up.
 
 ## Rows
 - **Near blows are struck from the front row and land on the front row.** They reach the back row only when nobody stands in front. This
@@ -526,9 +526,9 @@ lets grain show. Hands are never shown closing on something: an arm between the 
 **The house is heard** (`haunt.js`): somebody crosses the floor above you and stops, a door closes far away, three knocks inside a wall, a step that
 comes after your last one. The lantern sinks for a moment when they pass. At the table the same, much more rarely. Nothing rings, twinkles or shimmers.
 
-**Voices** (`voice.js`): only people speak. Ines and Tobias do, eight lines in the opening, with generated voices (see `assets/CREDITS.md`). A shot waits until its
-line has been said, the music steps back under it, and Settings has a slider for them. **The narrator has no voice:** each new line, in the films and while
-playing, begins with one low, muffled tap on wood (`tell` in `audio.js`), quieter while playing. Hints have none.
+**Lines** (`type` in `ui.js`): nobody speaks. A line, whoever says it, appears a syllable at a time and begins with up to four low croaks without words (`murmur` in
+`audio.js`: eight sounds, never the same twice running, the last of a line the lowest); the rest comes in silence. Quieter while playing, and from another room. A click
+shows the rest of the line, the next one goes on. Hints appear at once, without a sound.
 
 Rain never stops while the game runs, it only gets nearer or duller. Over it lies one piece of music at a time (`audio.js`, `PIECES`): one for each
 board, one for each act's fights, one for elites and one for each boss, and one each for the camp, the Pedlar, the blade, the events, the walk through the house, losing and the end. A piece that comes back goes
@@ -565,7 +565,6 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/altar.js`, `telly.js`, `sets3.js`, `three.js` | The altar's hall; the television; more sets; choosing three at the table |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
-| `src/voice.js`, `voices.js` | Spoken lines and how long each one is |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |
 
 ## Balance targets
