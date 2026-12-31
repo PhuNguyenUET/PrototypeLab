@@ -339,7 +339,7 @@ export async function flight(die, value, target, { from, power = 1, shake = 1, o
   const sides = die.sides || 6, half = die.size / 2, to = target.isVector3 ? target : new THREE.Vector3(target[0], 0, target[1]);
   const start = from || new THREE.Vector3(0.1 + (Math.random() - 0.5) * 0.12, 1.05, 0.62);
   const s = Dice.plan({ sides, half, from: start, target: to, floor: over || ground, posts: posts(), power, ideal: secs, walls: [[0, -0.52, 1], [0, 0.56, -1], [1, -0.46, 1]] });
-  if (G.auto || !s) { die.show(value); die.position.set(to.x, ground(to.x, to.z) + half, to.z); return; }
+  if (G.auto || !s) { die.show(value); if (die.flat) die.quaternion.copy(die.flat); die.position.set(to.x, ground(to.x, to.z) + (die.high || half), to.z); return; }
   die.show(value, s.top);
   const F = s.frames, n = F.length - 1, a = new THREE.Quaternion(), b = new THREE.Quaternion(), flat = new THREE.Quaternion();
   // the last breath of the roll lays it down exactly
@@ -453,25 +453,25 @@ export async function throwDie(value, { aim, extra = [] } = {}) {
   await Promise.all([flight(die, value, at, { secs: 1.15 }), ...small.map(([d, v], i) => flight(d, v, [at[0] + 0.1 + 0.05 * i, at[1] + 0.03], { from: lift.clone().add(new THREE.Vector3(0.05, 0, 0.02 * i)), secs: 1.05, shake: 0.5 }))]);
 }
 /** Where the turn's die lies once it has been read: beside the bell, not among the figures. */
-const TURN_AT = [0.505, 0.22], smallAt = (i) => [TURN_AT[0] + 0.012 * (i + 1), TURN_AT[1] + 0.066 * (i + 1)];
+const TURN_AT = [0.505, 0.22], smallAt = (i) => [TURN_AT[0] + 0.012 * (i + 1), TURN_AT[1] + 0.02 + 0.068 * (i + 1) - (i ? 0.008 : 0)];
 export const turnDieAt = () => T.die.position.clone().setY(T.die.position.y + 0.055);
 /** Carries the thrown dice of this turn to their place beside the bell. at once: after a reload. */
 export async function keepDie(value, extra = [], now = false) {
   const die = T.die, shown = Object.values(T.extra || {}).filter((d) => d.visible);
   const all = [[die, value, TURN_AT], ...extra.map((x, i) => [shown[i] || bonusDie(x.die), x.value, smallAt(i)])];
-  const to = all.map(([d, , [x, z]]) => new THREE.Vector3(x, low() + d.size / 2, z));
-  if (now || G.auto) { all.forEach(([d, v], i) => { d.show(v); d.position.copy(to[i]); }); return; }
+  const to = all.map(([d, , [x, z]]) => new THREE.Vector3(x, low() + (d.high || d.size / 2), z));
+  if (now || G.auto) { all.forEach(([d, v], i) => { d.show(v); if (d.flat) d.quaternion.copy(d.flat); d.position.copy(to[i]); }); return; }
   const was = all.map(([d]) => d.position.clone());
   await tween(0.42 * (T.pace || 1), (k) => all.forEach(([d], i) => { d.position.lerpVectors(was[i], to[i], k); d.position.y += Math.sin(k * Math.PI) * 0.08; }));
 }
-/** The small extra die: four or six sides, bone. */
+/** The small extra die, bone: a pyramid with four sides, or a cube. */
 function bonusDie(sides) {
   T.extra ??= {};
   // two heirloom dice of one size need two of them
   let n = 0;
   while (T.extra[sides + "_" + n]?.visible) n++;
   const key = sides + "_" + n;
-  if (!T.extra[key]) { T.extra[key] = makeDie(sides === 6 ? 0.032 : 0.036, sides, 0xe8dcc4); T.root.add(T.extra[key]); }
+  if (!T.extra[key]) { T.extra[key] = makeDie(sides === 6 ? 0.032 : 0.05, sides, 0xe8dcc4); T.root.add(T.extra[key]); }
   T.extra[key].visible = true;
   return T.extra[key];
 }

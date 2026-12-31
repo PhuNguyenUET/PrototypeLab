@@ -20,15 +20,43 @@ function face(n) {
   }));
   return faces.get(n);
 }
-/** Number pictures on a four-sided die: the side it stands on is the result, so its number is set along every lower edge. */
+/** A side of a four-sided die: a number at each of its corners, upright towards it. The corner that points up is the result. */
 const signs = new Map();
-function sign(n, bone) {
-  const key = n + bone;
-  if (!signs.has(key)) signs.set(key, canvasTex(128, 128, (g) => {
-    g.fillStyle = bone; g.fillRect(0, 0, 128, 128);
-    g.fillStyle = "#3b0d08"; g.font = "bold 46px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n), 64, 82);
+const CORNER = [[0.5, 0.94], [0.05, 0.16], [0.95, 0.16]];
+function sign(three) {
+  const key = three.join();
+  if (!signs.has(key)) signs.set(key, canvasTex(256, 256, (g) => {
+    g.fillStyle = "#d8ccb0"; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${i % 3 ? "92,62,30" : "255,246,220"},${0.02 + 0.05 * ((i * 37) % 11) / 11})`; g.fillRect((i * 83) % 256, (i * 47) % 256, 1 + (i % 3), 10 + (i * 13) % 40); }
+    g.font = "bold 62px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    three.forEach((n, i) => {
+      const [u, v] = CORNER[i], x = 128 + (u * 256 - 128) * 0.5, y = 150 + ((1 - v) * 256 - 150) * 0.5;
+      g.save(); g.translate(x, y); g.rotate([0, (-Math.PI * 2) / 3, (Math.PI * 2) / 3][i]);
+      g.fillStyle = "rgba(255,248,226,.7)"; g.fillText(String(n), 1.5, 2.5);
+      g.fillStyle = "#33100a"; g.fillText(String(n), 0, 0);
+      g.restore();
+    });
   }));
   return signs.get(key);
+}
+/** A pyramid of four equal sides with worn edges. k: the corners are at (±k, ±k, ±k). */
+function pyramid(k, corner, order, worn = 0.13, seg = 12) {
+  const pos = [], nor = [], uv = [], g = new THREE.BufferGeometry(), s = 1 - worn, r = (k / Math.sqrt(3)) * worn, C = corner.map((c) => new THREE.Vector3(...c)), p = new THREE.Vector3(), c = new THREE.Vector3();
+  order.forEach((f, side) => {
+    const at = (i, j) => {
+      const w = [1 - (i + j) / seg, i / seg, j / seg], t = w.map((x) => Math.max(0, x - worn / 3)), sum = t[0] + t[1] + t[2];
+      p.set(0, 0, 0); c.set(0, 0, 0);
+      f.forEach((n, m) => { p.addScaledVector(C[n], w[m]); c.addScaledVector(C[n], (s * t[m]) / sum); });
+      p.sub(c).normalize();
+      nor.push(p.x, p.y, p.z); pos.push(c.x + p.x * r, c.y + p.y * r, c.z + p.z * r);
+      uv.push(CORNER.reduce((a, q, m) => a + q[0] * w[m], 0), CORNER.reduce((a, q, m) => a + q[1] * w[m], 0));
+    };
+    const first = pos.length / 3;
+    for (let i = 0; i < seg; i++) for (let j = 0; j < seg - i; j++) { at(i, j); at(i + 1, j); at(i, j + 1); if (i + j < seg - 1) { at(i + 1, j); at(i + 1, j + 1); at(i, j + 1); } }
+    g.addGroup(first, pos.length / 3 - first, side);
+  });
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  return g;
 }
 /** A box with worn corners. */
 function rounded(size, r, seg = 4) {
@@ -46,18 +74,15 @@ function rounded(size, r, seg = 4) {
 const OPPOSITE = [1, 0, 3, 2, 5, 4];
 export function makeDie(size = 0.05, sides = 6, tone = 0xffffff) {
   if (sides === 4) {
-    const k = (size / 2) * (1.55 / Math.sqrt(3)), corner = [[k, k, k], [k, -k, -k], [-k, k, -k], [-k, -k, k]], pos = [], uv = [], g = new THREE.BufferGeometry();
-    // face i lies opposite corner i; each of its corners j carries number j
-    const order = [[1, 3, 2], [0, 2, 3], [0, 3, 1], [0, 1, 2]];
-    order.forEach((f, i) => { f.forEach((j, m) => { pos.push(...corner[j]); uv.push(...[[0.5, 1], [0.07, 0.12], [0.93, 0.12]][m]); }); g.addGroup(i * 3, 3, i); });
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    g.computeVertexNormals();
-    const mats = [0, 1, 2, 3].map((i) => new THREE.MeshStandardMaterial({ map: sign(i + 1, "#d8ccb0"), roughness: 0.5, side: THREE.DoubleSide }));
-    const die = mesh(g, mats);
-    die.size = size; die.sides = 4;
-    // the three sides that can be seen show the result; the hidden one shows what is left
-    die.show = (value, down = 1) => mats.forEach((m, i) => { m.map = sign(i === down ? (value % 4) + 1 : value, "#d8ccb0"); });
+    const k = (size / 2) * (1.55 / Math.sqrt(3)), corner = [[k, k, k], [k, -k, -k], [-k, k, -k], [-k, -k, k]], order = [[1, 3, 2], [0, 2, 3], [0, 3, 1], [0, 1, 2]];
+    // side i lies opposite corner i: the one it stands on has the result opposite, at the top
+    const mats = [0, 1, 2, 3].map(() => new THREE.MeshStandardMaterial({ roughness: 0.46 })), die = mesh(pyramid(k, corner, order), mats);
+    Object.assign(die, { size, sides: 4, high: k / Math.sqrt(3), flat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...corner[1]).normalize(), new THREE.Vector3(0, 1, 0)) });
+    die.show = (value, down = 1) => {
+      const rest = [1, 2, 3, 4].filter((n) => n !== value), on = [0, 1, 2, 3].map((i) => (i === down ? value : rest.shift()));
+      order.forEach((f, i) => { mats[i].map = sign(f.map((n) => on[n])); });
+    };
+    die.show(4);
     return die;
   }
   const mats = [1, 2, 3, 4, 5, 6].map((n) => new THREE.MeshStandardMaterial({ map: face(n), roughness: 0.42, color: tone }));
