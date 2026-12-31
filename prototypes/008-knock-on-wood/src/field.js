@@ -641,30 +641,10 @@ function marker(key, tone) {
 }
 function clearMarkers() { for (const m of F.markers) F.group.remove(m); F.markers = []; }
 const targetValue = (key) => (F.aim.target === "enemyRow" ? unit(key).row : key);
-/** What the blow would take off each thing it lands on: {key: "−7…−12"} */
+/** What is said under one of your own while you aim at it. Over an enemy nothing is said: the blow shows what it does. */
 function previewFor(key) {
-  const a = F.aim, me = F.lifted, t = unit(key);
-  if (!a || !t) return null;
-  if (t.side !== "foe") return { [key]: a.needs ? a.name + " " + shownOf(a) : a.name };
-  if (!a.needs) return { [key]: a.name };
-  const skill = a.id === "attack" ? null : R.defOf(run().pieces[me.key], a.id);
-  const way = skill ? null : R.basicOf(run().pieces[me.key]), shots = way?.shots || 0, ops = skill ? skill.ops.filter((o) => o.dmg) : [{ hits: shots }];
-  if (!ops.length) return { [key]: a.name };
-  const hit = a.target === "enemyRow" || way?.sweep ? living("foe").filter((v) => v.row === t.row) : [t];
-  const out = {};
-  for (const e of hit) {
-    const op = ops[0];
-    const after = (v) => {
-      let n = Math.ceil((v - a.sharp) * (way?.part || 1 / (shots || 1))) * (op.times || 1) + (skill ? 0 : R.foeBonus(run(), me.key, e.key).n) + (skill ? R.opMore(run(), me.key, op, e, me.guard) : 0) + a.sharp + (e.st.loose || 0);
-      if (me.st.dull) n *= D.DULL;
-      if (e.st.cracked) n *= D.CRACK;
-      if (D.ENEMIES[e.type]?.trait === "shy" && !run().fight.foes.find((x) => x.key === e.key)?.flags.shy) n *= 0.5;
-      return Math.max(0, Math.ceil(n - 1e-9) - e.guard);
-    };
-    const least = after(a.min), most = after(a.max);
-    out[e.key] = `−${least === most ? least : `${least}…${most}`}${op.hits ? ` ×${op.hits}` : ""}`;
-  }
-  return out;
+  const a = F.aim, t = unit(key);
+  return a && t && t.side !== "foe" ? { [key]: a.needs ? a.name + " " + shownOf(a) : a.name } : null;
 }
 function aimAt(key) {
   if (F.over === key) return;
