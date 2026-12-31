@@ -17,7 +17,8 @@ export const PROPS = ["instruments", "candles", "campfire", "ironpliers", "olddo
 const PARTS = ["blade", "logs", "low", "mid", "tall", "clamp", "clamp2", "scalpel", "shears", "snips", "tweezers", "tweezers2"];
 export const ALL = [...ROLE_MINIS, ...HEAD_MINIS, ...FOE_MINIS, ...SCENERY, ...PEOPLE, ...PROPS];
 // Models that look sideways, turned to face +z.
-const YAW = { boar: -0.9, sheep: -0.5, deer: -0.9, hare: 0.7, horned: 0.9, flagman: 0.4 };
+const ON_FEET = ["monk", "gambler", "knight", "abbess", "mourner"];
+const YAW = { sheep: -0.5, deer: -0.9, hare: 0.7, horned: 0.9, flagman: 0.4 };
 
 const lib = {}; // name -> { body: geometry, head?: geometry, neck?, r?, h? }
 export async function load(names = ALL, onProgress) {
@@ -41,6 +42,14 @@ export async function load(names = ALL, onProgress) {
     });
     // whatever has its middle at 0 is set on its foot, so that nothing stands half in the table
     if (e.body && !e.neck && !e.head && !e.parts && e.body.boundingBox.min.y < -0.012) { e.body.translate(0, -e.body.boundingBox.min.y, 0); e.body.computeBoundingBox(); e.body.computeBoundingSphere(); }
+    // what a cape or a staff draws to one side stands on its feet, in the middle of its base
+    if (ON_FEET.includes(n)) {
+      const p = e.body.attributes.position, b = new THREE.Box3(), v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) if (v.fromBufferAttribute(p, i).y < 0.06) b.expandByPoint(v);
+      b.getCenter(v);
+      e.body.translate(-v.x, 0, -v.z); e.body.computeBoundingBox(); e.body.computeBoundingSphere();
+      e.neck.x -= v.x; e.neck.z -= v.z;
+    }
     const q = e.body?.attributes.position, d = [];
     if (q) for (let i = 0; i < q.count; i += 3) if (q.getY(i) < 0.12) d.push(Math.hypot(q.getX(i), q.getZ(i)));
     d.sort((a, b) => a - b);

@@ -77,7 +77,7 @@ const drum = (g = 0.5, d = 0) => { A.play("woodhit5", { gain: g, rate: 0.26, low
 const whoosh = (g = 0.3, rate = 0.6) => A.play("wind", { gain: g, rate, dur: 1.1 });
 
 export const altar = {
-  noTable: true, goods: ["slab", "coltorch", "torch"], minis: ["idol", "mourner"], textures: ["medieval_blocks_03", "monastery_stone_floor"],
+  noTable: true, goods: ["slab", "coltorch", "torch"], minis: ["idol", "weeper"], textures: ["medieval_blocks_03", "monastery_stone_floor"],
   cam: VIEW, lamp: 1, glow: 26, color: 0xffa256, flick: 1.1, at: [0, 0, 0],
   home: (i, n, shelf) => at((i - (n - 1) / 2) * 1.16, 0, 3.9 + (shelf ? 0.35 : 0)), facing: Math.PI,
   build() {
@@ -125,7 +125,7 @@ export const altar = {
     // ---- those who came to watch, with their backs to you
     s.crowd = [];
     for (let r = 0; r < 4; r++) for (const [x, k] of [[-3.95, 0], [-2.85, 1], [2.85, 1], [3.95, 0]]) {
-      const m = M.figure("mourner", { h: 1.84 + 0.12 * Math.sin(r * 5 + x * 3), finish: "stone", base: null, tint: 0xb0a490, shadow: false });
+      const m = M.figure("weeper", { h: 1.84 + 0.12 * Math.sin(r * 5 + x * 3), finish: "stone", base: null, tint: 0xb0a490, shadow: false });
       m.position.set(x + 0.12 * Math.sin(r * 7 + x), 0, 2.4 + r * 1.35 + (k ? 0 : 0.5)); m.rotation.y = Math.PI + Math.sin(r * 3 + x * 2) * 0.05; w.add(m); s.crowd.push(m);
     }
     // ---- sparks
