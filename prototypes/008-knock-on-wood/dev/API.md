@@ -90,6 +90,26 @@ An act's sub-choice (reward, sharpen, keepsake, carve, piece) is pushed BEFORE t
 | `scales` | blood (piece), head (one act per loose head: `i` in run.heads, `head` id), buttons, leave | `used{blood,head,buttons}` | leave |
 | `tv` | watch, off, leave | `step` 0..4 | off, leave, the fourth watch, or being caught |
 
+| `tray` (more) | open (piece, then a skill): a skill out, 1 of 3 sharpened ones with a mod in | | every act |
+| `dinner` (more) | pocket: 2 consumables | | every act |
+| `camera` (more) | both (two): they swap their own skills, sharpened | | every act |
+
+`grave` bury: 50/50, the piece always comes back (`changes` or `worse`).
+
+## Consumables, bosses' relics, visits
+- `items(run)` -> ids (at most 3), `itemTargets(run, i)` -> keys or `[null]`, `useItem(run, i, target?)` -> events (`used{id,target}` first). Only in a fight and before the bell; costs no order.
+- Pending `{type:"trophy", boss, options}`: three of `TROPHIES` with that `boss`, one is taken. None after the Carver.
+- `STALK[boss]`: what a boss does on its own board (`stalk.js` shows it); it is kept for the next fight like `foesNext`.
+- `lastCamp(run, nodeId)`: the one camp where everybody stops. `STRIPS`: the statuses a boss can take away.
+- `__kow.trophy(boss, options?)`, `__kow.stalk(i)`, `__kow.encounter(act, i)` in the dev panel's API.
+
+## Balance
+- HP and damage of an enemy: `ENEMIES[id]` × `ACTS[act].hp|dmg` × the encounter's own `k|d` (`fight.k`, `fight.d`).
+- `run.refit`: saved runs from before the numbers were set anew are scaled once when they are loaded (`refit` in `meta.js`, `REFIT`).
+- `dev/sim.mjs CAMPAIGNS careful`: progress, turns, HP lost, "how it feels", every encounter. `THREADS` limits it, `TUNE='D.ACTS[0].dmg=0.9'` tries a number.
+- `dev/worth.mjs GAMES relics|skills|statues`: what each one is worth when it is there from the start.
+- `dev/check.mjs SECONDS [first game]`: random play; every rule, save and load.
+
 ## Events (`{t, ...}`)
 Fight: `turn{n}` `plan{who,icons,text}` `use{who,id,die,n,target,rep?}` `again{who,by}` (who will act twice; by pid or "spareKey")
 `act{who}` `skip{who}` `toll{id,who}` (what a part of you costs, by relic) `hit{who,by,n,hp,guard}` `block` `miss{who,by}` `heal{who,n,hp}` `guard{who,n,guard}` `status{who,st,n}`

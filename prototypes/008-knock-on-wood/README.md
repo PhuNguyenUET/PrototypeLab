@@ -2,8 +2,8 @@
 
 **Status:** exploring · **Author:** AugustAurelien · **Started:** 2026-12-29
 
-First-person horror board-game roguelite. Four teenagers take a nailed-up board game home on the night of a
-storm. One of them rolls. When you find the lantern the house is empty, and there are three wooden pieces
+First-person horror board-game roguelite. Four teenagers are caught in a storm and shelter in an abandoned
+house, where they find a nailed-up board game. One of them rolls. When you find the lantern the house is empty, and there are three wooden pieces
 beside the board. The full design is in [DESIGN.md](DESIGN.md).
 
 ## Question
@@ -33,6 +33,8 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
 - Swords can't get past a front row; bows and magic can. Enemies shield each other, grow stronger, ward off a blow, draw back for heavy ones you can stop, and push or drag your pieces.
   Point at a figure for its passive and statuses, at a sign over it for what it means to do. Enemies break apart, only your own pieces bleed.
 - One life: when every piece has fallen the game is lost. Up to three fight; spare ones wait on the shelf. A gap stays open until a camp or a laid table lets you say who stands where.
+- Up to three consumables can be carried and used in a fight before the bell. Bosses lay out three relics of their own, and you take one.
+- The bosses of the later boards don't wait: their shadow comes up over the board, very large, and something is different in the next fight.
 - The dead can be called back once each, at a grave or an altar. They come back stronger in one way and worse in another.
 - Eighteen statues to play with. Eleven stand somewhere in the house, the strongest behind late rooms and wins.
 - Lay a piece under the blade: it loses its head and all it knew, and goes on with one of three others. Feed a piece to the Mouth for what it carried. Give up your
@@ -107,14 +109,15 @@ jumps to any board, fight, house visit or ending. `node dev/sim.mjs` runs the ba
 - Recorded motion looks awkward when it is watched for long. Short shots that cut on the movement hide that.
 - Coarse models are mostly noticed at the outline. A finer mesh, or showing only a shadow, did more than better textures; outside the window,
   flat silhouettes fit better than anything realistic.
-- The balance bot (40 campaigns, careful player): first boss beaten on run 1 in 40%, never wins on run 1, first win on about run 9,
-  13% health lost in a plain fight, and with everything found it wins 61% of its games.
+- **Fights used to be over before the enemies had done anything, or one blow took a piece.** Both had one cause: little HP and large numbers on both sides. Everything was measured and set again: pieces have about 1.7 times
+  the HP, enemies act every turn, heavy blows are announced. Fights that end unhurt fell from 15–35% to 3–7%, and a piece in good health almost never falls within one turn. Whether it is also more fun has to be played.
+- The balance bot (60 campaigns, careful player): first boss beaten on run 1 in 32%, first win on about run 8,
+  12% health lost in a plain fight on the first board and 21% on the last, and with everything found it wins 53% of its games.
 - **About half of all orders are still an Attack:** 60% before there were cards from chests, 55% with them, 52% since skills rest one turn less. A piece has no skill ready in 18% of its turns (28% before).
   Shorter rests alone don't change that much, so every statue now has an Attack of its own, with an effect that depends on who acts when and who is hit. Whether that makes fights feel different has to be played.
 - **The walking keys failed next to UniKey.** In Telex it swaps W, A, S, D for ư, ă, á, đ, so presses were lost and a key could stay down for good. Keys are now read by their place.
 - **Fights were slow because of pauses, not animation.** A turn with three orders took 15.9 seconds from the bell to the next turn; at 10.5 the attacks felt rushed when it was
   played, so most of the pauses are back (about 14 seconds), and a click still speeds it up.
-- Without what the house gives, the same bot has won after 15 runs in only 10% of campaigns.
 - Speed on an Intel Iris Xe laptop at 1280x720: 57 to 60 fps at the title, on a board, in a fight and in the hall.
 
 ## Next steps
