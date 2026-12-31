@@ -66,7 +66,7 @@ export function cut(draw, thick, bevel = 0.0008, { seg = 32, steps = 3 } = {}) {
   g.translate(0, 0, bevel);
   return g;
 }
-/** A moulding run round a rectangle w × d, its corners mitred. profile: [out, up] from below to the top. */
+/** A moulding run round a rectangle w × d, its corners mitred. profile: [out, up], from either side to the other: its outside is found out here. */
 export function moulding(w, d, profile) {
   const pts = new THREE.SplineCurve(profile.map((p) => new THREE.Vector2(...p))).getPoints(profile.length * 5), pos = [], uv = [], idx = [];
   const corner = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
@@ -80,7 +80,10 @@ export function moulding(w, d, profile) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
+  // the outside is what looks away from the profile's middle
+  let area = 0;
+  pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; area += p.x * q.y - q.x * p.y; });
+  g.setIndex(area < 0 ? idx.reverse() : idx);
   g.computeVertexNormals();
   return g;
 }

@@ -317,6 +317,8 @@ export function render() {
     return;
   }
   postMat.uniforms.time.value = G.time;
+  // the mirrors and the water turn the shadows off for their own pictures: whatever goes wrong there, here they always follow their lights
+  renderer.shadowMap.autoUpdate = true;
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);
   postMat.uniforms.airy.value = Air.air.k;

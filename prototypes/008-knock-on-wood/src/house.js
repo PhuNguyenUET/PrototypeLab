@@ -57,11 +57,14 @@ export function init(parlour) {
   let drag = null;
   W.canvas.addEventListener("pointerdown", (e) => {
     if (!walk.on) return;
-    drag = { x: e.clientX, y: e.clientY, moved: 0 };
-    if (!document.pointerLockElement) { try { W.canvas.requestPointerLock?.()?.catch?.(() => {}); } catch {} }
+    // the click that only takes hold of the mouse doesn't also use what you look at
+    drag = { x: e.clientX, y: e.clientY, moved: 0, takes: e.pointerType === "mouse" && !mouse.never && !document.pointerLockElement };
+    take(true);
   });
+  // let go of by Esc: it stays free until a click. Let go of for something to read or press: it comes back by itself
+  document.addEventListener("pointerlockchange", watch);
   addEventListener("pointerup", (e) => {
-    if (walk.on && drag && drag.moved < 6 && e.target === W.canvas && walk.near && !walk.near.mute) use(walk.near);
+    if (walk.on && drag && !drag.takes && drag.moved < 6 && e.target === W.canvas && walk.near && !walk.near.mute) use(walk.near);
     drag = null;
   });
   addEventListener("pointermove", (e) => {
@@ -74,24 +77,50 @@ export function init(parlour) {
     walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch - dy * 0.0022 * G.sensitivity));
   });
 }
+// the mouse while you walk. held: you had it for looking around when it was last let go of, never: this browser didn't give it when you clicked
+const mouse = { held: false, asked: false, never: false, had: false };
+/** Sees that it was given or let go of, whoever notices first: the browser's word for it or the next frame. */
+function watch() {
+  const has = document.pointerLockElement === W.canvas;
+  if (has === mouse.had) return;
+  mouse.had = has; mouse.asked = false;
+  if (has) Object.assign(mouse, { held: true, never: false });
+  else if (walk.on && !busy()) mouse.held = false;
+}
+function take(click = false) {
+  if (document.pointerLockElement) return;
+  mouse.asked = true;
+  try { W.canvas.requestPointerLock?.()?.catch?.(() => { if (click) mouse.never = true; }); } catch {}
+}
 const busy = () => !!U.layers.over.firstElementChild || !!U.layers.screen.firstElementChild || !!document.getElementById("settings")?.open;
 
 export function key(e) {
   if (e.key === " ") return U.skipLine();
+  if (walk.on && mouse.held && !busy()) take(); // a browser that only gives it for a key or a click
   if (Feet.press(e) === "e" && walk.near && !walk.near.mute) use(walk.near);
 }
 
 // ---------- walking ----------
 const solids = () => (walk.space ? [walk.space.colliders] : [P.colliders, outer.colliders]);
+const inWall = (p, r) => solids().some((list) => list.some((c) => !c.off && (c.r !== undefined ? Math.hypot(p.x - c.x, p.z - c.z) < c.r + r : p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r)));
+let drawn = 1; // how far out you hold the lantern: 1, or less where there is no room
 /** After the camera is where it should be: the lantern in your hand, and its light. */
 function carry(cam) {
   if (!held.visible) return;
   const q = cam.quaternion, swing = walk.moving ? Math.sin(G.time * 5.5) * 0.012 : 0;
-  held.position.copy(cam.position).add(V(0.23 + swing, -0.29 + Math.abs(swing) * 0.5, -0.47).applyQuaternion(q));
+  // close to a wall it is drawn in to you, and as much smaller as it is nearer: it looks the same, and its light stays on this side
+  const lamp = walk.space ? V(0.19 + swing, -0.13, -0.36) : V(0.12, -0.08, -0.3), spot = V(0, 0, 0);
+  let near = 0.35; // from you outwards, up to the first thing in the way: some walls are thinner than your arm is long
+  while (near < 1 && !inWall(spot.copy(lamp).multiplyScalar(near + 0.05).applyQuaternion(q).add(cam.position), 0.08)) near = Math.min(1, near + 0.05);
+  drawn = near < drawn ? near : Math.min(near, drawn + 0.03);
+  held.userData.full ??= held.scale.x;
+  held.scale.setScalar(held.userData.full * drawn);
+  held.position.copy(cam.position).add(V(0.23 + swing, -0.29 + Math.abs(swing) * 0.5, -0.47).multiplyScalar(drawn).applyQuaternion(q));
   held.quaternion.copy(q);
   const light = walk.space ? W.lights.stage : W.lights.lantern;
   light.userData.air = 0.3; // so near your eyes, its smoke would be all you see
-  light.position.copy(cam.position).add((walk.space ? V(0.19 + swing, -0.13, -0.36) : V(0.12, -0.08, -0.3)).applyQuaternion(q));
+  light.position.copy(cam.position).add(lamp.multiplyScalar(drawn).applyQuaternion(q));
+  light.intensity *= drawn ** 1.5;
 }
 function blocked(x, z) {
   const r = 0.2;
@@ -101,10 +130,12 @@ function blocked(x, z) {
   return false;
 }
 function update(dt) {
+  watch();
   dom.extra.hidden = !walk.on; // no way out in the middle of a scene
   if (!walk.on) { prompt(null); return; }
   const ui = busy();
   if (document.pointerLockElement && ui) document.exitPointerLock();
+  else if (mouse.held && !mouse.asked && !ui) take();
   Feet.step();
   const k = walk.keys;
   if (ui) k.clear(); // whatever is let go of meanwhile

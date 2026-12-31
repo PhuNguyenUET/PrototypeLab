@@ -34,7 +34,14 @@ function outdoors() {
   resizeShadow(S, 1024);
   L.flick = 0.5; L.level = 0;
 }
-function resizeShadow(l, n) { l.shadow.mapSize.set(n, n); l.shadow.map?.dispose(); l.shadow.map = null; }
+/** Each size has a map of its own that is kept: thrown away and made anew every time, a graphics card may still show what was in it before. */
+const maps = new Map();
+function resizeShadow(l, n) {
+  if (l.shadow.map) maps.set(l.shadow.mapSize.x, l.shadow.map);
+  l.shadow.mapSize.set(n, n);
+  l.shadow.map = maps.get(n) || null;
+  l.shadow.camera.updateProjectionMatrix();
+}
 /** Everything the night put up goes, and the lights are as they were. */
 export function leave() {
   if (!before) return;
@@ -266,14 +273,14 @@ async function lift(obj, { name, icon, effect, note, text, statue = false, take:
     k = Math.min(1, k + dt / 0.75);
     const e = 1 - (1 - k) ** 3;
     holder.position.lerpVectors(from, at(), e);
-    // kept: it is drawn in to you, past your shoulder, and is out of the light before it is out of sight
-    if (gone) holder.position.lerp(V(0.17, -0.02, -0.06).applyQuaternion(q).add(cam.position), gone);
-    holder.scale.setScalar((1 + (want - 1) * e) * (1 - gone * 0.72));
-    base.setFromEuler(new THREE.Euler((flat ? 0.95 : 0.12) + tip, Math.sin(G.time * 0.35) * 0.35 + turn, 0));
+    // kept: put away. Lifted a little, then down and in to you in a bow, tipping over, as into a pocket
+    const d = Math.max(0, (gone - 0.12) / 0.88), down = d * d * (1.6 - 0.6 * d);
+    if (gone) holder.position.add(V(-0.05 * down * d, 0.012 * Math.sin(Math.min(1, gone / 0.35) * Math.PI) - 0.42 * down, 0.3 * Math.sin((down * Math.PI) / 2)).applyQuaternion(q));
+    holder.scale.setScalar((1 + (want - 1) * e) * (1 - gone * 0.4));
+    base.setFromEuler(new THREE.Euler((flat ? 0.95 : 0.12) + tip + 0.8 * down, Math.sin(G.time * 0.35) * 0.35 + turn, 0));
     holder.quaternion.slerpQuaternions(start, level.clone().multiply(base).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -was.rot.y, 0))), e);
     L.glow = glow * (1 - 0.72 * e * (1 - gone));
     L.stage.position.lerpVectors(L.stage.position, V(0.2, 0.24, -0.16).applyQuaternion(q).add(cam.position), e);
-    if (gone) turn += dt * 1.5 * gone;
   });
   const lamp = api.held.visible;
   api.held.visible = false;
@@ -286,7 +293,7 @@ async function lift(obj, { name, icon, effect, note, text, statue = false, take:
   removeEventListener("pointermove", move);
   dim.remove();
   if (gen !== G.gen) { off(); holder.removeFromParent(); return; }
-  if (keep) { A.play("paper2", { gain: 0.25, rate: 0.8 }); await tween(0.85, (x) => (gone = x * x * (3 - 2 * x)), (x) => x); }
+  if (keep) { A.play("paper2", { gain: 0.25, rate: 0.8 }); await tween(0.9, (x) => (gone = x), (x) => x); }
   off();
   L.glow = glow;
   W.rig.after = after;
