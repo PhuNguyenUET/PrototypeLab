@@ -294,7 +294,7 @@ export const STATUS = {
   thorns:  { name: "Thorns", icon: "thorns", text: "Whoever hits it this turn loses that much HP." },
   held:    { name: "Held", icon: "held", text: "Skips its turn." },
   nailed:  { name: "Nailed", icon: "nail", text: "For that many turns it can't change row, and nothing can move it." },
-  hidden:  { name: "Hidden", icon: "hide", text: "Can't be hit this turn." },
+  hidden:  { name: "Hidden", icon: "hide", text: "Enemies act as if it weren't there this turn. If a whole front row is Hidden, they reach the back row." },
   focus:   { name: "Breath held", icon: "focus", text: "Its next order counts double." },
   steady:  { name: "Steady", icon: "hand", text: "The number of its next order is that much higher. Then it is gone." },
   loose:   { name: "Loose", icon: "split", text: "Each hit on it this turn deals that much more damage." },

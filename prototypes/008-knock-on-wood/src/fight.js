@@ -13,8 +13,11 @@ const pids = (run) => Object.keys(run.fight.pieces);
 // swallowed pieces and the one the other side is holding are out of it
 const free = (run) => pids(run).filter((id) => !run.fight.pieces[id].swallowed && !run.fight.pieces[id].captive);
 const piecesIn = (run, row) => free(run).filter((id) => run.fight.pieces[id].row === row);
+/** For the other side a Hidden piece isn't there: it is never chosen, never hit, and nobody stands behind it. */
+const there = (run, id) => !run.fight.pieces[id].st.hidden;
+const seen = (run, row) => (row ? piecesIn(run, row) : free(run)).filter((id) => there(run, id));
 /** Somebody of yours stands in front of it. */
-const covered = (run, pid) => run.fight.pieces[pid].row === "back" && piecesIn(run, "front").length > 0;
+const covered = (run, pid) => run.fight.pieces[pid].row === "back" && seen(run, "front").length > 0;
 /** Does this statue's own rule hold where it stands now? (D.ROLES[..].post) */
 export function posted(run, pid) {
   const q = run.fight?.pieces[pid], post = D.ROLES[pid].post;
@@ -41,7 +44,7 @@ export function reachOf(run, pid, id, skill) {
   if (skill.close) return "near";
   return skill.far || skill.target === "enemyRow" || !skill.ops.some((o) => o.dmg) ? "far" : own;
 }
-const fuller = (run) => Math.max(piecesIn(run, "front").length, piecesIn(run, "back").length);
+const fuller = (run) => Math.max(seen(run, "front").length, seen(run, "back").length);
 
 // ---------- setting up ----------
 function addFoe(run, type, extra = {}, events) {
@@ -582,7 +585,7 @@ function wardOff(q, who, by, events) {
 function hitPiece(run, e, pid, n, events, m = {}) {
   const f = run.fight;
   if (f.over) return;
-  const tank = free(run).find((id) => f.pieces[id].st.taunt);
+  const tank = seen(run).find((id) => f.pieces[id].st.taunt);
   if (tank && f.pieces[pid]?.row === "back") pid = tank;
   const q = f.pieces[pid], p = run.pieces[pid];
   if (!q || q.swallowed || q.captive) return;
@@ -595,7 +598,7 @@ function hitPiece(run, e, pid, n, events, m = {}) {
   n = Math.ceil(n - 1e-9);
   if (relic(run, "tags")) n -= 2;
   // who stands in front, and what is tied to the back row
-  if (covered(run, pid)) n -= (f.pieces.guard && posted(run, "guard") ? D.POST.guard : 0) + (relic(run, "nightlight") ? D.RELIC_N.nightlight : 0);
+  if (covered(run, pid)) n -= (f.pieces.guard && there(run, "guard") && posted(run, "guard") ? D.POST.guard : 0) + (relic(run, "nightlight") ? D.RELIC_N.nightlight : 0);
   if (q.row === "back" && has(run, "thread")) n -= 2;
   if (has(run, "thimble") && p.hp <= D.KEEP_N.thimble) n = Math.ceil(n / 2);
   if (C.heir(run, "thimble") && !q.thimbled) { q.thimbled = true; n -= D.HEIR_N.thimble; }
@@ -619,7 +622,7 @@ function hitPiece(run, e, pid, n, events, m = {}) {
   }
   // the Drowned drag whoever they reach, or somebody behind, to the front
   if (traitOf(e) === "drags" && n > 0 && !f.over) {
-    const back = piecesIn(run, "back"), t = back.includes(pid) ? pid : back.length ? pick(run, back) : null;
+    const back = seen(run, "back"), t = back.includes(pid) ? pid : back.length ? pick(run, back) : null;
     if (t) shove(run, t, "front", events, "drags", by);
   }
   // knocked over backwards, and whoever stood behind it is in front now
@@ -630,12 +633,10 @@ function hitPiece(run, e, pid, n, events, m = {}) {
 }
 
 /** Whom a move can reach: near blows only the first row with anybody in it. */
-const reach = (run, m) => (m && m.k === "strike" && !m.far && piecesIn(run, "front").length ? piecesIn(run, "front") : free(run));
+const reach = (run, m) => (m && m.k === "strike" && !m.far && seen(run, "front").length ? seen(run, "front") : seen(run));
 function aimAt(run, e, m) {
-  const all = reach(run, m);
-  let list = all.filter((id) => !run.fight.pieces[id].st.hidden);
-  if (!list.length) list = all;
-  if (!list.length) return null;
+  const list = reach(run, m);
+  if (!list.length) return m?.k === "strike" && free(run).length ? pick(run, free(run)) : null; // all of them Hidden: it strikes, and hits nothing
   if (traitOf(e) === "weakest") return list.reduce((a, b) => (run.pieces[b].hp < run.pieces[a].hp ? b : a));
   if (traitOf(e) === "seesBack") {
     const back = list.filter((id) => run.fight.pieces[id].row === "back");
@@ -664,9 +665,9 @@ function foeMove(run, e, m, events, ctx) {
       if (traitOf(e) === "swoops" && f.foes.includes(e) && !f.over && inRow(run, other(e.row)).length < D.ROW_SIZE) foeRow(run, e, other(e.row), events, "swoops");
       break;
     }
-    case "all": case "crowd": for (const id of free(run)) if (e.hp > 0) hitPiece(run, e, id, m.n, events, m); break;
+    case "all": case "crowd": for (const id of seen(run)) if (e.hp > 0) hitPiece(run, e, id, m.n, events, m); break;
     case "break": killFoe(run, e, events); break;
-    case "row": for (const id of piecesIn(run, m.row)) if (e.hp > 0) hitPiece(run, e, id, m.n, events); break;
+    case "row": for (const id of seen(run, m.row)) if (e.hp > 0) hitPiece(run, e, id, m.n, events); break;
     case "guard": for (const o of all) guardUp(run, o.key, m.n, events); break;
     case "sharp": for (const o of all) status(run, o.key, "sharp", m.n, events); break;
     case "mend":
@@ -681,13 +682,13 @@ function foeMove(run, e, m, events, ctx) {
     case "wind": e.flags.wound = m.n; break;
     case "curse": {
       if (m.st === "rot" && has(run, "soap")) break;
-      const list = m.all ? free(run) : [aimAt(run, e)].filter(Boolean);
+      const list = m.all ? seen(run) : [aimAt(run, e)].filter(Boolean);
       for (const id of list) status(run, id, m.st, m.n, events);
       break;
     }
     case "strip": {
       let had = 0;
-      for (const id of free(run)) {
+      for (const id of seen(run)) {
         const q = f.pieces[id], gone = m.guard ? [] : D.STRIPS.filter((k) => q.st[k]);
         if (!gone.length && !(m.guard && q.guard)) continue;
         events.push({ t: "strip", who: id, by: e.key });
@@ -701,7 +702,7 @@ function foeMove(run, e, m, events, ctx) {
     case "hold": { const t = aimAt(run, e); if (t) status(run, t, "held", 1, events, true); break; }
     case "call": planNew(run, addFoe(run, m.id, {}, events), events); break;
     case "turn":
-      for (const id of free(run)) {
+      for (const id of seen(run)) {
         const q = f.pieces[id];
         if (stiff(run, id)) continue;
         q.row = other(q.row);
@@ -719,7 +720,7 @@ function foeMove(run, e, m, events, ctx) {
       break;
     }
     case "swallow": {
-      const list = free(run);
+      const list = seen(run);
       if (list.length > 1 && !pids(run).some((id) => f.pieces[id].swallowed)) {
         const t = pick(run, list);
         f.pieces[t].swallowed = { dmg: 0 };
@@ -1358,7 +1359,7 @@ function doOp(run, pid, op, skill, id, target, value, events) {
       if (op.st === "held") { refresh(run); events.push({ t: "plan", who: e.key, ...intentOf(run, e) }); }
     }
   } else if (op.taunt) status(run, pid, "taunt", 1, events, true);
-  else if (op.hide) for (const id of allies(op.to)) status(run, id, "hidden", 1, events, true);
+  else if (op.hide) { for (const id of allies(op.to)) status(run, id, "hidden", 1, events, true); refresh(run); }
   else if (op.shift) {
     const e = foe(run, target);
     if (e && inRow(run, other(e.row)).length < D.ROW_SIZE) foeRow(run, e, other(e.row), events, "shift");

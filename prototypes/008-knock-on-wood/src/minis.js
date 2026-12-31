@@ -1,5 +1,5 @@
 // Figures, heads and boards: loading, wood and paint, turned bases, splitting in two.
-import { loadTexture } from "./world.js";
+import { loadTexture, G } from "./world.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { PATHS } from "./paths.js";
@@ -61,16 +61,17 @@ const GLSL_NOISE = `
 const WOODS = { // dark and light grain
   oak: [[0.27, 0.135, 0.06], [0.46, 0.26, 0.125]], pale: [[0.4, 0.25, 0.13], [0.62, 0.43, 0.25]], ebony: [[0.035, 0.026, 0.022], [0.1, 0.075, 0.06]],
 };
+const DRIFT = { value: 0 };
 export function material({ wood = 1, kind = "oak", tint = 0xffffff, rough = 0.62 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: rough, side: THREE.DoubleSide });
   const u = { uWood: { value: wood }, uA: { value: new THREE.Vector3(...WOODS[kind][0]) }, uB: { value: new THREE.Vector3(...WOODS[kind][1]) }, uTint: { value: new THREE.Color(tint) },
-    uRim: { value: new THREE.Color(0x000000) }, uCut: { value: 0 }, uDust: { value: 0 }, uFoot: { value: 0 }, uTall: { value: 1 }, uEmber: { value: new THREE.Color(0x000000) }, uSeed: { value: Math.random() * 40 }, uGrain: { value: 1 }, uSeam: { value: 0 } };
+    uRim: { value: new THREE.Color(0x000000) }, uCut: { value: 0 }, uDust: { value: 0 }, uFoot: { value: 0 }, uTall: { value: 1 }, uEmber: { value: new THREE.Color(0x000000) }, uSeed: { value: Math.random() * 40 }, uGrain: { value: 1 }, uSeam: { value: 0 }, uGhost: { value: 0 }, uDrift: DRIFT };
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 _paint; varying vec4 vPaint; varying vec3 vObj; varying float vWY;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaint=_paint; vObj=position; vWY=(modelMatrix*vec4(position,1.)).y;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec4 vPaint; varying vec3 vObj; varying float vWY; uniform float uWood, uCut, uDust, uSeed, uFoot, uTall, uGrain, uSeam; uniform vec3 uA, uB, uTint, uRim, uEmber;${GLSL_NOISE}`)
+      varying vec4 vPaint; varying vec3 vObj; varying float vWY; uniform float uWood, uCut, uDust, uSeed, uFoot, uTall, uGrain, uSeam, uGhost, uDrift; uniform vec3 uA, uB, uTint, uRim, uEmber;${GLSL_NOISE}`)
       .replace("#include <color_fragment>", `
       float split = vObj.x + (n3(vec3(uSeed, vObj.y * 9., vObj.z * 5.)) - .5) * .11 + (n3(vec3(vObj.z * 26., vObj.y * 34., uSeed)) - .5) * .03;
       if (uCut != 0. && split * uCut < 0.) discard;
@@ -97,7 +98,16 @@ export function material({ wood = 1, kind = "oak", tint = 0xffffff, rough = 0.62
         if (hN < uDust * 3.2 + (grit - .5) * .2 && crack < .055) col *= .08;
         ember = smoothstep(front - .12, front, hh) * step(.36, uDust);
       }
+      // Hidden: hardly any colour of its own left
+      if (uGhost > 0.) col = mix(col, vec3(dot(col, vec3(.3,.59,.11)) * 1.5 + .02) * vec3(.74, .92, 1.08), uGhost * .85);
       diffuseColor.rgb = col;`)
+      // and thin, but for its edge; what is left of it drifts a little, like breath on glass
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>
+      if (uGhost > 0.) {
+        float edge = pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 1.7), mist = n3(vec3(vObj.x * 3.4, vObj.y * 2.6 - uDrift, vObj.z * 3.4) + uSeed);
+        gl_FragColor.rgb += vec3(.10, .16, .20) * edge * uGhost;
+        gl_FragColor.a = mix(1., clamp(.12 + .3 * mist + .62 * edge, 0., 1.), uGhost);
+      }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (uCut != 0. && !gl_FrontFacing) roughnessFactor = .07;")
       // the thin parts of some scans have no normal; without one the pixel would come out as noise
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
@@ -229,8 +239,38 @@ export function looseHead(src, { h = 0.04, finish = "oak" } = {}) {
   g.userData = { h, glow: (hex, k = 1) => mat.userData.u.uRim.value.set(hex).multiplyScalar(k) };
   return g;
 }
+/**
+ * Hidden (k 0..1): the figure can be seen through and throws no shadow. Its nearest surface is laid down first without a colour, so
+ * that what shows through it is the room and not its own back.
+ */
+const VEIL = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide });
+export function ghost(root, k) {
+  let g = root.userData.ghost;
+  if (!g && k <= 0) return;
+  if (k <= 0) {
+    for (const { o, veil, was, order, shadow } of g) { veil.removeFromParent(); if (o.material !== was) { o.material.dispose(); o.material = was; } else if (was.userData.u) { was.userData.u.uGhost.value = 0; was.transparent = false; } o.renderOrder = order; o.castShadow = shadow; }
+    root.userData.ghost = null;
+    return;
+  }
+  if (!g) {
+    g = root.userData.ghost = [];
+    root.userData.fig.traverse((o) => { if (o.isMesh) g.push({ o, was: o.material, order: o.renderOrder, shadow: o.castShadow }); });
+    for (const x of g) {
+      const { o, was } = x, own = root.userData.mats.includes(was);
+      if (!own) { // the stand and the like are shared with the others
+        if (was.userData.u) { const u = was.userData.u; o.material = material({ wood: u.uWood.value, rough: was.roughness }); for (const n of ["uA", "uB", "uTint"]) o.material.userData.u[n].value.copy(u[n].value); o.material.userData.u.uSeed.value = u.uSeed.value; }
+        else o.material = was.clone();
+      }
+      o.material.transparent = true; o.renderOrder = 6; o.castShadow = false;
+      x.veil = new THREE.Mesh(o.geometry, VEIL); x.veil.renderOrder = 5; x.veil.raycast = () => {}; o.add(x.veil);
+    }
+  }
+  DRIFT.value = G.reducedFlicker ? 0 : G.time * 0.22;
+  for (const { o } of g) if (o.material.userData.u) o.material.userData.u.uGhost.value = k; else o.material.opacity = 1 - 0.7 * k;
+}
 /** Two halves that can fall apart: returns { left, right } groups to add where the figure stood. The figure is hidden. */
 export function split(fig) {
+  if (fig.userData.fig) ghost(fig, 0);
   const seed = Math.random() * 40;
   const half = (sign) => {
     const g = fig.clone(true);

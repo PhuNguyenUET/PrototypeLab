@@ -1185,6 +1185,7 @@ export function forget() { F = null; Mood.end(0); }
 function frame() {
   if (!F) return;
   for (const m of F.markers) m.rotation.y = G.time * 2;
+  for (const u of F.units.values()) if (u.side === "you") { const to = u.st.hidden && !u.dead ? 1 : 0; if (to || u.pale) { u.pale = to > (u.pale || 0) ? Math.min(1, (u.pale || 0) + 0.03) : Math.max(to, u.pale - 0.03); M.ghost(u.fig, u.pale); } }
   for (const m of F.threads) m.userData.run?.(G.time);
   for (const m of Object.values(F.lit)) m.material.opacity = G.reducedFlicker ? 0.2 : 0.17 + 0.07 * Math.sin(G.time * 2.4);
   Pocket.state(canOrder(), F.using?.i ?? -1);

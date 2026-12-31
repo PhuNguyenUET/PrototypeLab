@@ -254,6 +254,8 @@ Thorns answer once per hit. Rot ignores Guard. Multi-hit moves pick a target per
 
 **Statuses** (`STATUS`). Rot ticks at the end of its owner's turn. Cracked and Dull count down at the end of the owner's side's
 turn. Sharp lasts the fight. Thorns, hidden and taunt last until your next turn (enemies: until theirs).
+**Hidden** means not there for the other side: never aimed at, never hit, no cover for the back row. A front row that is all Hidden leaves the back row open;
+if everybody is Hidden, a blow hits nothing. The figure turns see-through and throws no shadow (`minis.ghost`).
 Held: an enemy loses its next move and shows it at once (a boss's hits are halved instead); a piece can't act or change row this turn.
 
 ### What goes together
