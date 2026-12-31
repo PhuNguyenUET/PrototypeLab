@@ -293,6 +293,7 @@ export function syncSide() {
   r.party.forEach((id, i) => place(id, 0.54 + i * 0.012, -0.02 + i * 0.085));
   r.shelf.forEach((id, i) => place(id, 0.56 + i * 0.012, -0.34 + i * 0.085));
   leavings(meta()?.deaths || 0);
+  T.parlour.tally?.userData.show(meta() ? R.gamesPlayed(meta()) : 0);
 }
 /** What whoever made a piece of you left on the table: pale curls off the knife and an offcut, more after more losses. */
 let scrap = null;

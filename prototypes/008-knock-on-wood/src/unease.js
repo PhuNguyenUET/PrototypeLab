@@ -12,7 +12,7 @@ import * as D from "./data.js";
 import * as Mood from "./mood.js";
 import { sitting, onTheFloor, FROM, flicker, END, pace } from "./girl.js";
 import { mirrorGlass, painting } from "./clues.js";
-import { marks } from "./marks.js";
+import { marks, tally } from "./marks.js";
 import { haunt } from "./haunt.js";
 
 const { THREE, G, mesh, plain, tween } = W;
@@ -37,7 +37,7 @@ export function init(parlour, run) {
     const r = getRun();
     if (!r || !R.relic(r, "finger") || e.button !== 0) return;
     const p = T.onPlane(e, T.TOP + 0.0015);
-    if (p && Math.hypot(p.x, p.z) < 0.66) { print.position.copy(p); print.visible = true; }
+    if (p && Math.max(Math.abs(p.x), Math.abs(p.z)) < 0.61) { print.position.copy(p); print.visible = true; }
   });
   W.onFrame(update);
   beam = new THREE.SpotLight(0xa9c0ea, 0, 6, 0.62, 0.7, 1.3); beam.position.copy(FROM); beam.target.position.set(0.95, 0, -0.75); W.scene.add(beam, beam.target); W.lights.beam = beam;
@@ -51,7 +51,8 @@ export function init(parlour, run) {
   hung.position.set(-2.53, 1.62, 1.28); hung.rotation.y = Math.PI / 2;
   fid.position.set(P.picture.position.x - 0.03, 1.55, P.picture.position.z); fid.rotation.y = Math.PI / 2;
   P.picture.visible = false;
-  P.group.add(hung, fid, marks(T.TOP));
+  P.tally = tally(T.TOP, 0.53);
+  P.group.add(hung, fid, marks(T.TOP), P.tally);
 }
 
 // ---------- the storm, and what it shows ----------

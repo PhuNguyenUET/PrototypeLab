@@ -4,7 +4,7 @@ import * as C from "./core.js";
 import { posted } from "./fight.js";
 
 export function freshMeta() {
-  return { v: 6, heirlooms: {}, tally: C.freshTally(), found: {}, rooms: [], drift: [], hung: [], guests: [], runs: 0, deaths: 0, puzzles: {}, endings: {}, pages: {},
+  return { v: 6, heirlooms: {}, tally: C.freshTally(), found: {}, rooms: [], drift: [], hung: [], guests: [], runs: 0, wonAt: null, deaths: 0, puzzles: {}, endings: {}, pages: {},
     about: {}, runsWith: {}, marked: {}, greet: "none", seen: { kinds: {}, verses: {}, hints: {}, keepsakes: {} }, youUnlocked: false };
 }
 // what the marks on the doorframe used to buy, as things found in the house
@@ -22,6 +22,7 @@ export function refit(run) {
 }
 export function migrate(old) {
   const meta = { ...freshMeta(), ...old };
+  if (meta.wonAt == null && Object.keys(meta.endings).length) meta.wonAt = meta.runs; // finished before anybody counted
   if (!old || old.v >= 6) return meta;
   meta.v = 6;
   meta.tally = { ...C.freshTally(), ...old.milestones, runs: meta.runs };
@@ -48,6 +49,8 @@ export const reachable = (meta, id) => { const w = D.LOOT[id].when; return !w ||
 export const complete = (meta) => nailsLeft(meta) === 0 && !!meta.found.tile;
 /** What still lies in a place. */
 export const lootIn = (meta, place) => [...Object.keys(D.LOOT).filter((id) => D.LOOT[id].place === place && reachable(meta, id)), ...meta.drift.filter((d) => d.place === place).map((d) => d.id)].filter((id) => !meta.found[id]);
+/** How many games it has taken: all of them, up to the first that had an ending. The scratches in the table. */
+export const gamesPlayed = (meta) => meta.wonAt ?? meta.runs;
 /** The letters of her name that have been found. */
 export const letters = (meta) => D.HER.filter((_, i) => meta.found[D.HER_LETTERS[i]]);
 /** She has been beaten, and nobody has called her by her name yet: what is said about that. "" if there is nothing to say. */
@@ -103,6 +106,7 @@ export function endRun(meta, run) {
   if (!run.over?.won) meta.deaths++;
   else if (run.over.ending) {
     meta.endings[run.over.ending] = true;
+    meta.wonAt ??= meta.runs;
     if (run.over.ending === "D") meta.youUnlocked = true;
   }
   if (run.tally) meta.tally = { ...run.tally, runs: meta.runs };

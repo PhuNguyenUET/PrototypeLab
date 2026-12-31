@@ -503,7 +503,7 @@ export function box(w, h, d, mat, x = 0, y = 0, z = 0, tile = 1.6) {
 }
 
 // ---------- models ----------
-export const MODELS = ["round_wooden_table_01", "dining_chair_02", "WoodenChair_01", "Lantern_01", "GothicCabinet_01", "vintage_grandfather_clock_01", "Shelf_01", "fancy_picture_frame_01", "hanging_picture_frame_01", "GothicCommode_01", "handsaw_wood", "Television_01", "ClassicNightstand_01", "Rockingchair_01", "cassette_player", "GothicBed_01", "old_bed_frame", "ornate_mirror_01", "standing_picture_frame_01", "wooden_bookshelf_worn", "korean_public_payphone_01", "rusted_spade_01", "carved_wooden_plate", "brass_goblets", "ornate_medieval_dagger", "small_oil_can_01", "fancy_picture_frame_02", "round_spectacles", "vintage_pocket_watch", "magnifying_glass_01"];
+export const MODELS = ["gothic_table", "round_wooden_table_01", "dining_chair_02", "WoodenChair_01", "Lantern_01", "GothicCabinet_01", "vintage_grandfather_clock_01", "Shelf_01", "fancy_picture_frame_01", "hanging_picture_frame_01", "GothicCommode_01", "handsaw_wood", "Television_01", "ClassicNightstand_01", "Rockingchair_01", "cassette_player", "GothicBed_01", "old_bed_frame", "ornate_mirror_01", "standing_picture_frame_01", "wooden_bookshelf_worn", "korean_public_payphone_01", "rusted_spade_01", "carved_wooden_plate", "brass_goblets", "ornate_medieval_dagger", "small_oil_can_01", "fancy_picture_frame_02", "round_spectacles", "vintage_pocket_watch", "magnifying_glass_01"];
 const gltf = {};
 
 /** ids: only these, if they aren't there yet (a room of the house asks for its own). */
@@ -727,11 +727,9 @@ export function buildParlour() {
   const P = { group, colliders };
   P.door = b.door("z", -2.6, -0.4, 1.0, 2.15, -1);
 
-  const table = model("round_wooden_table_01", { max: 1.4 });
+  const table = model("gothic_table"); // made to size: 0.768 to the panel, inside a rim 34 mm high
   // Worn varnish: without this the lamp shows as a bright blob in the middle of the table.
-  table.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.roughnessMap = null; o.material.metalnessMap = null; o.material.metalness = 0; o.material.roughness = 0.82; o.material.color.set(0x8f7f74); } });
-  const sy = 0.768 / table.userData.size.y;
-  table.scale.y = sy;
+  table.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.metalnessMap = null; o.material.metalness = 0; o.material.roughnessMap = null; o.material.roughness = 0.74; if (o.name.endsWith("top")) { o.material.color.setRGB(1.42, 1.5, 1.42); o.material.normalScale.setScalar(1.8); } else o.material.color.setScalar(1.5); for (const t of [o.material.map, o.material.normalMap]) if (t) t.anisotropy = 16; } });
   P.table = b.put(table, 0, 0, 0, 0, false);
   b.solid(-0.62, 0.62, -0.62, 0.62);
 
