@@ -74,8 +74,8 @@ act 1 or early act 2.
 - **The later bosses are about before you reach them** (`stalk.js`, `STALK`; boards two to four). Up to three times on a board a very large shadow comes up over it from below, one line is
   said, which also hints at how that boss fights, and something is changed: a buff for the next enemies, a debuff for yours, a knock or some HP gone.
 - From the last camp the die always lands exactly on the boss. Never shown, never explained, same after a knock.
-- **Laying squares** (`rules.layBoard`): no empty square, never more than two fights in a row, nor more than two quiet rooms (three on the first board). Three gates (fights) and the last camp
-  are fixed; every other fight is chance (`BOARD.fights`, by board), and has to stay so. After six fights on a board (`BOARD.plenty`) no event brings another. Forks have a *hard* side (an elite) and a *kind* side (events, a pedlar, a book). Every route
+- **Laying squares** (`rules.layBoard`): no empty square, never more than two fights in a row, nor more than two quiet rooms. Three gates (fights) and the last camp
+  are fixed; every other fight is chance (`BOARD.fights`, by board), and has to stay so. After eight fights on a board (`BOARD.plenty`) no event brings another. Forks have a *hard* side (an elite) and a *kind* side (events, a pedlar, a book). Every route
   passes at least one `book`.
 - Squares show a carved, inlaid picture and never their name. A kind that has never been landed on shows nothing
   on hover; after that, its one-word name. The first landing on a kind ever shows its `VERSES` line; behind a door, every event has a line of its own (`DOORS`) that says what can be done there.
@@ -779,18 +779,18 @@ on where it was left. It is cut off dead when the blade falls and when the first
 **What a fight should feel like,** after what the makers of Slay the Spire say about theirs: nobody falls out of the blue, and nobody stands about. Your pieces have about 1.7 times the HP
 they had, enemies about 1.4 times. Every enemy does something on every turn, mostly a blow and one thing besides; the heavy blows are few, and are shown a turn before.
 
-A careful bot (no feeding or selling, saw rarely), campaigns with the house searched between games: The last column is the last measurement (60 campaigns; first four rows, plain fights and fights per act: 40 campaigns after board 1 got fewer fights).
+A careful bot (no feeding or selling, saw rarely), campaigns with the house searched between games: The last column is the last measurement (40 campaigns, after board 1 got a few more fights again and Hidden came to mean not there; rows with "before": 60 campaigns, earlier).
 
 | Measure | Target | Measured |
 |---|---|---|
-| Boss 1 beaten on run 1 | 25–40% | 28% |
+| Boss 1 beaten on run 1 | 25–40% | 25% |
 | Won on run 1 | about 2% at most | 0% |
 | Median run of the first win | 6–9 | 7 |
-| Won with everything found | 45–65% | 53% |
+| Won with everything found | 45–65% | 62% |
 | Same with a bot that feeds and takes from itself | first win 1–3 runs sooner | 4 |
 | Bot that never uses skills | clearly worse | 28% of campaigns ever win |
-| HP lost in a plain fight, by board | rises with every board, 12–24% | 11, 18, 16, 18% |
-| HP lost to a boss, by board | | 35, 62, 63, 68% |
+| HP lost in a plain fight, by board | rises with every board, 12–24% | 11, 18, 17, 17% |
+| HP lost to a boss, by board | | 37, 60, 66, 62% |
 | Plain fights in which nothing of yours is hurt | under 10% | 3, 4, 6, 7% (15–35% before) |
 | Plain fights over by turn 2 | under 5% | 4, 2, 2, 0% (21% before) |
 | A piece with 60% of its HP or more falls within one turn | almost never | 0–2 in 100 plain fights, at most 4 against the last boss |

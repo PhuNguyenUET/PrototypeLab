@@ -479,11 +479,11 @@ export const ACTS = [
 // never the same tag twice running. rule: waves (more come when a group falls) | hold (stand until turn n; more come) |
 // twins | captive (one of yours, until the first foe has lost a third) | dark. What each does is in DESIGN.md.
 // hp and dmg above scale every enemy of that board: its HP, and what its hits show.
-// Acts 1 to 3: the share of squares that are fights, by board (6 to 8 fights before the boss, mostly), where the gates stand (parts of the way;
+// Acts 1 to 3: the share of squares that are fights, by board (6 to 9 fights before the boss, mostly), where the gates stand (parts of the way;
 // everybody stops there once), and what else is on a board. Everything left over is an event. Only the gates are certain fights: the die finds
 // the others. maxQuiet: quiet squares in a row, by board. plenty: after that many fights no event starts another.
 // step: how many points of the carved trail lie between one square and the next, by board. side: squares on each side of a fork.
-export const BOARD = { step: { wood: 2, chapel: 2, deep: 1.5, house: 1.6 }, side: 3, fights: [0.22, 0.38, 0.38], plenty: 6, gates: [1 / 6, 0.44, 0.72], mouth: 1, pedlar: 1, saw2: 0.3, chair: 0.5, tree2: 0.4, maxFights: 2, maxQuiet: [3, 2, 2] };
+export const BOARD = { step: { wood: 2, chapel: 2, deep: 1.5, house: 1.6 }, side: 3, fights: [0.38, 0.38, 0.38], plenty: 8, gates: [1 / 6, 0.44, 0.72], mouth: 1, pedlar: 1, saw2: 0.3, chair: 0.5, tree2: 0.4, maxFights: 2, maxQuiet: [2, 2, 2] };
 export const FIRST_SQUARES = ["fight", "event", "book", "fight"]; // the very first run, squares 1 to 4. The fourth is the first gate
 export const CAMP_BEFORE = 3;   // the last camp stands this many squares from the end. Everybody stops there
 export const KNOCKS = 3;        // free knocks on every board
