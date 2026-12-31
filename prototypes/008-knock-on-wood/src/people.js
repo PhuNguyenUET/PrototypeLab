@@ -118,6 +118,8 @@ function fist(bones) {
   const joint = (n, next, axis, j, share) => { const b = bones[n], inv = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); out.push({ bone: b, rest: b.quaternion.clone(), axis: axis.applyQuaternion(inv).normalize(), joint: j, share }); };
   F.forEach((f, k) => { for (let i = 1; i <= 3; i++) { const d = i < 3 ? at(H + f + (i + 1)).sub(at(H + f + i)) : at(H + f + 3).sub(at(H + f + 2)); joint(H + f + i, null, d.normalize().cross(palm), i - 1, 0.92 + 0.06 * k); } });
   for (let i = 1; i <= 3; i++) { const p = at(H + "Thumb" + i), d = (i < 3 ? at(H + "Thumb" + (i + 1)).sub(p) : p.clone().sub(at(H + "Thumb2"))).normalize(); joint(H + "Thumb" + i, null, d.cross(heart.clone().sub(p).normalize()), 3, i === 1 ? 0.5 : 0.8); }
+  const inv = bones[H].getWorldQuaternion(new THREE.Quaternion()).invert();
+  out.palm = palm.clone().applyQuaternion(inv); // which way the palm looks, in the hand's own space
   return out;
 }
 /** await load() first. A figure standing at the origin of its group, facing +z. */
@@ -152,6 +154,11 @@ export async function person(name, clip = "sit", at = 0) {
   const reachAt = V(0, 0, 0);
   let known = false;
 
+  const m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4();
+  /** Where the fingers point and the palm looks now, square to each other. */
+  const facing = () => { const w = arm[2], at = w.getWorldPosition(new THREE.Vector3()), f = bones.RightHandMiddle1.getWorldPosition(new THREE.Vector3()).sub(at).normalize(), n = hand.palm.clone().applyQuaternion(w.getWorldQuaternion(q1)); return [f, n.addScaledVector(f, -f.dot(n)).normalize()]; };
+  /** hold: { fingers, palm }, directions in the world, while it reaches. carries(wrist, fingers, palm): told where the hand is, once it is there. */
+  p.hold = p.carries = null;
   p.update = (dt, snap = false) => {
     const damp = snap ? () => 1 : (rate, d) => 1 - Math.exp(-rate * d);
     p.energy += (p.calm - p.energy) * damp(2.2, dt);
@@ -200,11 +207,19 @@ export async function person(name, clip = "sit", at = 0) {
         setWorld(arm[i], q1.slerp(q0, k));
       }
     }
+    // how the hand itself is held: which way the fingers point, and which way the palm looks
+    if (p.hold && known) {
+      const w = arm[2], [f, n] = facing(), s = new THREE.Vector3().crossVectors(f, n), F = p.hold.fingers.clone().normalize(), M = p.hold.palm.clone().addScaledVector(F, -F.dot(p.hold.palm)).normalize();
+      const now = m0.makeBasis(f, n, s).invert(), to = m1.makeBasis(F, M, new THREE.Vector3().crossVectors(F, M)).multiply(now);
+      w.getWorldQuaternion(q1); q0.setFromRotationMatrix(to).multiply(q1);
+      setWorld(w, q1.slerp(q0, p.reachK * p.reachK * (3 - 2 * p.reachK)));
+    }
     p.grip += (p.gripTo - p.grip) * damp(7, dt);
     if (p.grip > 0.01) for (const f of hand) f.bone.quaternion.slerp(hq.setFromAxisAngle(f.axis, p.curl[f.joint] * f.share).multiply(f.rest), Math.min(1, p.grip));
     // breath, whatever else they do
     const t = G.time * 1.5 + name.length;
     bones.Spine1.quaternion.multiply(q0.setFromAxisAngle(a.set(1, 0, 0), Math.sin(t) * 0.012));
+    if (p.carries) { root.updateWorldMatrix(true, true); const [f, n] = facing(); arm[2].getWorldPosition(d); p.carries(d, f, n); }
   };
   /** For a cut: that clip at that moment, and everything already where it is told to be. */
   p.pose = (clip, at = 0) => {

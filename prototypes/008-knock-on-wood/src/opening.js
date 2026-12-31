@@ -63,7 +63,7 @@ export async function play(ctx) {
     p.root.position.set(s.pos[0] - Math.sin(s.turn) * 0.02, 0, s.pos[2] - Math.cos(s.turn) * 0.02);
     p.root.rotation.y = s.turn;
     p.root.visible = true;
-    Object.assign(p, { calm: 0.06, look, reach: null, gripTo: 0 });
+    Object.assign(p, { calm: 0.06, look, reach: null, gripTo: 0, hold: null, carries: null });
     p.pose("sit", at);
     p.snap();
   };
@@ -74,6 +74,19 @@ export async function play(ctx) {
     return { pos: h.clone().add(V(Math.sin(a) * far, up, Math.cos(a) * far)), look: h.clone().add(V(0, -0.035, 0)) };
   };
   const middle = V(0, 0.82, 0.02);
+  // Tobias takes the die: where it lies, how his hand comes over it and how he holds it up. taken: where it sits in his hand
+  const LIES = V(-0.5, TOP + half, 0.2), TAKES = { fingers: V(0.8, -0.55, 0.2), palm: V(-0.5, -0.84, -0.1) }, SHOWS = { fingers: V(0.45, 0.85, 0.25), palm: V(0.75, -0.45, 0.45) };
+  const FIRM = { at: [0.095, 0.045, 0], q: new THREE.Quaternion() };
+  const OVER = (() => { const f = TAKES.fingers.clone().normalize(), n = TAKES.palm.clone().addScaledVector(f, -f.dot(TAKES.palm)).normalize(); return LIES.clone().addScaledVector(f, -FIRM.at[0]).addScaledVector(n, -FIRM.at[1]); })();
+  let taken = null;
+  const square = new THREE.Matrix4(), turnOf = new THREE.Quaternion();
+  const carry = (wrist, f, n) => {
+    const s = V(0, 0, 0).crossVectors(f, n);
+    turnOf.setFromRotationMatrix(square.makeBasis(f, n, s));
+    if (!taken) { const d = die.position.clone().sub(wrist); taken = d.length() < 0.2 ? { at: [d.dot(f), d.dot(n), d.dot(s)], q: turnOf.clone().invert().multiply(die.quaternion) } : FIRM; }
+    die.position.copy(wrist).addScaledVector(f, taken.at[0]).addScaledVector(n, taken.at[1]).addScaledVector(s, taken.at[2]);
+    die.quaternion.copy(turnOf).multiply(taken.q);
+  };
 
   const box = new THREE.Group(), kist = chest();
   box.lid = kist.lid;
@@ -283,20 +296,27 @@ export async function play(ctx) {
         lantern(at.add(V(0.25, 0.16, 0.18)), 1.9, 0x9fb0cc);
       } },
     // his arm comes between it and the light
-    { id: "hand", dur: 1.5, shake: 0.5,
-      enter() { slab.visible = true; die.visible = true; die.position.set(-0.5, TOP + half, 0.2); tobias.look = die.position.clone(); tobias.curl = [0.6, 0.8, 0.5, 0.4]; tobias.gripTo = tobias.grip = 1; W.lights.hemi.intensity = 0.2; },
-      cam: () => ({ pos: V(-0.36, TOP + 0.2, 0.55), to: V(-0.375, TOP + 0.18, 0.52), look: V(-0.545, TOP + 0.05, 0.17), fov: 34 }),
-      cues: [[1.3, sound("woodhit1", { gain: 0.2, rate: 0.8 })]],
-      frame(t) { tobias.haste = 30; tobias.reach = V(-0.575, TOP + 0.25 - 0.135 * span(t, 0.1, 1.2), 0.17); } },
-    // and shakes it below the picture: only his face, and the sound
+    { id: "hand", dur: 2.5, shake: 0.5,
+      enter() { slab.visible = true; die.visible = true; die.position.copy(LIES); tobias.look = LIES.clone(); tobias.curl = [0.62, 0.95, 0.6, 0.75]; tobias.hold = TAKES; W.lights.hemi.intensity = 0.3; taken = null; },
+      cam: () => ({ pos: V(-0.12, TOP + 0.17, 0.62), to: V(-0.14, TOP + 0.2, 0.6), look: V(-0.5, TOP + 0.075, 0.17), fov: 34 }),
+      cues: [[1.05, sound("dice1", { gain: 0.3, rate: 0.9, dur: 0.16 })], [1.2, sound("wooden_02", { gain: 0.12, rate: 1.5 })]],
+      frame(t) {
+        // down over it, the fingers close, and up it goes
+        const down = span(t, 0.05, 0.95), up = span(t, 1.35, 2.5);
+        tobias.haste = 40;
+        tobias.grip = tobias.gripTo = 0.12 + 0.88 * span(t, 0.8, 1.2);
+        tobias.reach = OVER.clone().add(V(-0.05 * (1 - down) - 0.05 * up, 0.17 * (1 - down) + 0.2 * up, 0.03 * (1 - down)));
+        tobias.carries = t < 1.2 ? null : carry;
+      } },
+    // and shakes it, beside his face
     { id: "fist", dur: 3.4, line: { ...l15, at: 0.35 }, shake: 0.7,
-      enter() { slab.visible = true; die.visible = false; tobias.look = V(0, TOP + 0.02, 0.05); tobias.curl = [1.25, 1.55, 1.0, 0.95]; tobias.gripTo = tobias.grip = 1; ines.root.visible = false; W.lights.hemi.intensity = 0.34; },
-      cam: () => { const h = headOf(tobias); return { pos: h.clone().add(V(0.62, -0.06, 0.27)), to: h.clone().add(V(0.5, -0.06, 0.21)), look: h.clone().add(V(0.02, -0.07, 0.03)), fov: 32 }; },
+      enter() { slab.visible = true; die.visible = true; tobias.look = V(0, TOP + 0.02, 0.05); tobias.curl = [0.62, 0.95, 0.6, 0.75]; tobias.gripTo = tobias.grip = 1; tobias.hold = SHOWS; taken ??= FIRM; tobias.carries = carry; ines.root.visible = false; W.lights.hemi.intensity = 0.34; },
+      cam: () => { const h = headOf(tobias); return { pos: h.clone().add(V(0.78, -0.06, 0.36)), to: h.clone().add(V(0.7, -0.06, 0.32)), look: h.clone().add(V(0.03, -0.09, 0.07)), fov: 36 }; },
       cues: [0.5, 0.72, 0.95, 1.16, 1.4, 1.62, 1.86, 2.1].map((t, i) => [t, sound("dice" + (1 + (i % 4)), { gain: 0.24, rate: 1.4 + 0.05 * i, dur: 0.16 })]),
       frame(t) {
         const h = headOf(tobias), s = span(t, 0.35, 0.8) * (1 - span(t, 2.2, 2.7)), w = Math.sin(t * 27);
         tobias.haste = 30;
-        tobias.reach = V(h.x + 0.2, h.y - 0.4 + 0.016 * w * s, h.z + 0.13 + 0.012 * Math.cos(t * 23) * s);
+        tobias.reach = V(h.x + 0.2, h.y - 0.21 + 0.016 * w * s, h.z + 0.2 + 0.012 * Math.cos(t * 23) * s);
       } },
     { id: "dont", dur: 3.8, line: { ...l16, at: 0.3 }, shake: 0.8,
       enter() { slab.visible = true; ines.root.visible = false; tobias.root.visible = false; W.lights.hemi.intensity = 0.6; wren.calm = 0.25; wren.root.rotation.y -= 0.8; },
