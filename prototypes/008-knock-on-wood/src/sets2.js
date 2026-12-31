@@ -196,7 +196,7 @@ export const MORE = {
       it.removeFromParent();
     },
     async bury({ pid }, ev) {
-      const s = S(), m = man(pid), worse = ev.some((e) => e.t === "carve" && e.who === pid && e.n < 0);
+      const s = S(), m = man(pid), gone = ev.some((e) => e.t === "lose" && e.who === pid);
       if (s.digs < 1) { await this.stroke(); }
       await carry(m.g, V(0, 0.03, 0.03), { turn: 0 });
       St.view(5, { pos: [0.02, 1.2, 0.62], look: [0, 0.83, 0.01], fov: 38 });
@@ -208,19 +208,24 @@ export const MORE = {
       await dark(3.6, async () => {
         await wait(0.9); A.play("heart", { gain: 0.35, dur: 2.6 });
         for (let i = 0; i < 6; i++) A.play("noise_0" + (1 + (i % 2)), { gain: 0.14, rate: 1.7, dur: 0.16, delay: 1 + i * 0.27, pos: [0, 0.75, 0.03] });
-        A.knocks(3, { pos: [0, 0.74, 0.03], muffled: true, gain: 0.3, gap: 0.4, delay: 2 });
+        if (!gone) A.knocks(3, { pos: [0, 0.74, 0.03], muffled: true, gain: 0.3, gap: 0.4, delay: 2 }); // it wants to be let out
       }, { out: 1.2, back: 1.2 });
-      if (worse) { // nothing knocks any more, and it has to be dug out
-        for (let i = 0; i < 2; i++) { A.play("shovel", { gain: 0.4, rate: 0.8, dur: 0.9 }); await tween(0.7, (k) => s.mound.userData.shape(0.1 * (i + k), 1 - 0.1 * (i + k))); }
+      if (gone) { // nothing knocks. You dig, all the way down, and there is nobody
+        await wait(0.8);
+        for (let i = 0; i < 3; i++) { A.play("shovel", { gain: 0.42, rate: 0.8, dur: 0.9 }); burst(V(0, 0.05, 0.04), { n: 14, color: 0x1c130c, size: 0.008, spread: 0.15, up: 0.1, stay: 60 }); await tween(0.7, (k) => s.mound.userData.shape(0.32 * (i + k), 1 - 0.28 * (i + k))); }
+        A.play("woodhit9", { gain: 0.5, rate: 0.6, low: 900 }); // the spade meets the table
+        await wait(1.1);
         A.play("breath", { gain: 0.16, rate: 0.5, dur: 2.4 });
-      } else A.play("shovel", { gain: 0.3, rate: 1.2, dur: 0.5 });
+        await wait(1.3);
+        return;
+      }
+      A.play("shovel", { gain: 0.3, rate: 1.2, dur: 0.5 });
       m.g.visible = true; m.g.rotation.x = 0; m.g.userData.tint.setScalar(0.55);
       burst(V(0, 0.05, 0.03), { n: 26, color: 0x2b1d12, size: 0.007, spread: 0.13, up: 0.09, stay: 60 });
       await tween(1.7, (k) => { m.g.position.set(0, -0.13 + 0.17 * k, 0.03); m.g.rotation.z = Math.sin(k * 21) * 0.09 * (1 - k); m.g.rotation.y = 0.6 * (1 - k); s.mound.userData.shape(0.12 * k, 1); });
       burst(V(0, 0.12, 0.04), { n: 12, color: 0x2b1d12, size: 0.004, spread: 0.05, up: 0.01 });
-      if (worse) { const z = m.g.rotation.z; await tween(1.1, (k) => { m.g.rotation.z = z + 0.16 * Math.sin(k * Math.PI) - 0.05 * k; }); m.g.rotation.z = 0; }
       await wait(0.6);
-      m.g.userData.tint.setScalar(worse ? 0.7 : 1);
+      m.g.userData.tint.setScalar(1);
       await goHome(pid);
     },
     /** The earth is patted flat. Afterwards something below it pats back, once. */

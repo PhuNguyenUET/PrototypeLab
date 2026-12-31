@@ -40,7 +40,7 @@ Board roll: `{kind:"board", die, value, fixed}`.
 - `pieces[pid]`: as before; a `learnt` entry may be `{id, up, extra:true}` (from the circle: over the slot limit, never forgotten).
 - `fight`: `{kind,types,id,k,rule,title,die,extra,hold?,more?,waves?,twins?,captive?,keeper?,raise?,turn,over,ringing,queue:[{pid,id,target,rep?}],foes[],pieces{pid:{row,guard,st,cds,acted,attacked,done?,twice?,repeated?,swallowed?,captive?,heals?}},doom,spare}`.
   `acted`: has carried out an order this turn. `twice`: an "Again" is waiting on it.
-- `meta`: as before plus `heirlooms{id:level}`, `milestones{elites,runs,boss1,boss2,boss3,wins}`.
+- `meta`: as before plus `heirlooms{id:level}`, `milestones{elites,runs,boss1,boss2,boss3,wins}`. `wonAt`: `runs` at the first ending, null before it; `gamesPlayed(meta)` is what the table counts.
 
 ## Exports (changed or new)
 - Fight: `setOrder clearOrder orderOf ringBell nextOrder applyAction endTurn startFight setRow canMove actionsFor targetsFor intentOf foeDef finishFight`.
@@ -54,7 +54,7 @@ Board roll: `{kind:"board", die, value, fixed}`.
 - Rewards: every fight gives Buttons, and `finishFight` puts `{type:"chest", kind: plain|elite|boss|small|middle|large}` first in line (`REWARD`, `CHESTS`);
   `openChest(run, open=true)` turns it into card and relic choices. Cards add a skill, `p.mods[skillId]` (`MODS`) or `p.edge` (`EDGES`); `skillDef(id, up, mod)`, `defOf(p, id)`.
 - `startDare(run, "small"|"middle"|"large")`: the fight behind one of the three boxes; sets `fight.prize`.
-- Gaps and the dead: pending `{type:"arrange"}`; `campSwap(run)`; `p.back` is one of `BACK`, set by `grave.raise` and `circle.call`.
+- Gaps and the dead: pending `{type:"arrange"}`; `campSwap(run)`; `p.back` is one of `BACK`, set by `grave.raise`, `circle.call` and `grave.bury`; `p.tv` = {max, atk, guard} the television took from it (always `TURNED`; what a look gives is `EVENTS.tv.watch.gives`). `describe().backs` lists both.
 - Skills are learnt at the lectern: pending
   `{type:"book",options}`, `bookLearn(run,i,pid,forget?)`, `bookTear(run)`.
 - Skill `echo` ("Again"): target another free piece; its order is carried out twice this turn (right after, if already done).
@@ -94,7 +94,7 @@ An act's sub-choice (reward, sharpen, keepsake, carve, piece) is pushed BEFORE t
 | `dinner` (more) | pocket: 2 consumables | | every act |
 | `camera` (more) | both (two): they swap their own skills, sharpened | | every act |
 
-`grave` bury: 50/50, the piece always comes back (`changes` or `worse`).
+`grave` bury: 70% `p.back` becomes one of the `BACK` marked `buried`, 30% the piece is lost ("fed"). Not the only piece, and once each (`canBury(run, pid)`).
 
 ## Consumables, bosses' relics, visits
 - `items(run)` -> ids (at most 3), `itemTargets(run, i)` -> keys or `[null]`, `useItem(run, i, target?)` -> events (`used{id,target}` first). Only in a fight and before the bell; costs no order.

@@ -376,7 +376,7 @@ const describeUnit = (u) => {
     out.push(U.el("p", "tip__flavour", d.about));
     out.push(U.rule(`{sword}${d.atk}${d.far ? " {far}" : ""}   {shield}${d.guard}   + {die}`, "tip__line"));
     if (d.post) out.push(fact(d.post.icon, d.post.name, d.post.text));
-    if (d.back) out.push(fact(d.back.icon, d.back.name, `${d.back.good} ${d.back.bad}`));
+    for (const b of d.backs) out.push(fact(b.icon, b.name, `${b.good} ${b.bad}`.trim()));
     if (u.captive) out.push("It is held on their side.");
   } else {
     out.push(U.el("p", "tip__flavour", u.def.text));

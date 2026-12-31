@@ -73,7 +73,7 @@ function startsWith(run, p) {
   return { ...(ward && { ward }), ...(has(run, "knife") && { sharp: D.TROPHY_N.edge }), ...(b.own && { rot: b.own }) };
 }
 /** It came back stiff: it stays in the row it was put in. */
-const stiff = (run, pid) => run.pieces[pid]?.back === "stiff";
+const stiff = (run, pid) => !!D.BACK[run.pieces[pid]?.back]?.stuck;
 /** Something moves one of yours, for this fight only: where you put it is where it starts the next one. */
 function shove(run, pid, row, events, why, by) {
   const f = run.fight, q = f.pieces[pid];
@@ -1156,7 +1156,7 @@ function strike(run, pid, e, value, events, more) {
     return 0;
   }
   const lost = hurtFoe(run, e, Math.ceil(n - 1e-9), pid, events, false, { mul });
-  if (run.pieces[pid].back === "earthy" && e.hp > 0) status(run, e.key, "rot", D.BACK.earthy.rot, events);
+  if (D.BACK[run.pieces[pid].back]?.rot && e.hp > 0) status(run, e.key, "rot", D.BACK[run.pieces[pid].back].rot, events);
   if (thorns && run.fight.pieces[pid]) {
     const blocked = Math.min(q.guard, thorns);
     q.guard -= blocked;

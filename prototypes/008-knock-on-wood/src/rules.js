@@ -425,16 +425,23 @@ function addBack(run, p, e, act, add) {
 }
 const canReturn = (run) => Object.values(run.pieces).filter((p) => p.status === "dead" && !p.back && !(D.ROLES[p.id].great && C.greatHeld(run)));
 function theDead(run, n) {
-  const states = shuffle(run, Object.keys(D.BACK));
+  const states = shuffle(run, Object.keys(D.BACK).filter((k) => !D.BACK[k].buried));
   return shuffle(run, canReturn(run)).slice(0, n).map((p, i) => { p.offered = true; return { id: p.id, as: states[i] }; });
 }
-/** One of the dead stands with you again, changed for good. It can only be done once to each. */
-function bringBack(run, { id, as }, share, events) {
-  const p = run.pieces[id], b = D.BACK[as];
+/** What a piece comes back as stays with it: its numbers here, the rest is asked for in the fight. */
+function change(p, as) {
+  const b = D.BACK[as];
   p.back = as;
-  p.max += b.max || 0;
+  p.max = Math.max(1, p.max + (b.max || 0));
   p.atk += b.atk || 0;
   p.guard += b.guard || 0;
+}
+/** Who can be put in the ground: whoever hasn't come back from it before. */
+export const canBury = (run, pid) => !run.pieces[pid].back;
+/** One of the dead stands with you again, changed for good. It can only be done once to each. */
+function bringBack(run, { id, as }, share, events) {
+  const p = run.pieces[id];
+  change(p, as);
   p.hp = Math.max(1, Math.ceil(p.max * share));
   p.status = run.party.length < D.PARTY_MAX ? "party" : "shelf";
   (p.status === "party" ? run.party : run.shelf).push(id);
@@ -461,7 +468,7 @@ const ACTS_OF = {
     const n = Math.min(p.digs, 2), risk = e.dig.risk[n];
     const note = fillIn(e.dig.notes[n], e.dig) + (risk ? fillIn(e.dig.riskNote, { p: Math.round(risk * 100) }) : "");
     add("dig", e.dig.label, note, undefined, p.digs >= e.dig.notes.length && "done");
-    add("bury", e.bury.label, fillIn(e.bury.note, { back: Math.round((1 - e.bury.bad) * 100), bad: Math.round(e.bury.bad * 100), less: Math.round(e.bury.worse.share * 100), atk: e.bury.worse.atk, guard: e.bury.worse.guard }), "piece");
+    add("bury", e.bury.label, fillIn(e.bury.note, { back: Math.round((1 - e.bury.bad) * 100), bad: Math.round(e.bury.bad * 100) }), "piece", C.held(run).length < 2 ? "two" : !C.held(run).some((q) => canBury(run, q.id)) && "again");
   },
   tree(run, p, e, add) {
     p.bundles.forEach((id, i) => { const post = id && D.ROLES[id].post; add("cut", e.cut.label, id ? fillIn(e.cut.note, { row: e.cut.rows[post.row || "any"], skill: D.SKILLS[D.ROLES[id].skill].name, hurt: e.hurt }) : fillIn(e.cut.empty, e), "bundle", false, { i, ...(id && { icon: D.SKILLS[D.ROLES[id].skill].icon }) }); });
@@ -484,7 +491,7 @@ const ACTS_OF = {
   friends(run, p, e, add) { for (const id of ["tobias", "ines", "wren"]) add(id, e[id].label, fillIn(e[id].note, e[id])); },
   tv(run, p, e, add) {
     const n = Math.min(p.step, e.watch.notes.length - 1), risk = e.watch.risk[n];
-    add("watch", e.watch.label, fillIn(e.watch.notes[n], e.watch) + (risk ? fillIn(e.watch.riskNote, { p: Math.round(risk * 100) }) : ""));
+    add("watch", e.watch.label, fillIn(e.watch.notes[n], { ...e.watch, ...e.watch.gives[n] }) + (risk ? fillIn(e.watch.riskNote, { p: Math.round(risk * 100), less: Math.round(D.TURNED.share * 100), atk: D.TURNED.atk, guard: D.TURNED.guard }) : ""));
   },
 };
 /** The event on top: {id, name, text, acts:[{do, label, note, need?, i?, off?, why?}], + what its set shows} */
@@ -518,7 +525,7 @@ function give(run, pid, events) {
 
 /** Each returns true when the event is over. */
 /** What was on the screen has reached the chair. It takes one of yours in with it; if there is only one, it takes your hand. */
-function arrive(run, e, events) {
+function arrive(run, events) {
   if (C.held(run).length > 1) {
     const pid = pick(run, run.party), p = run.pieces[pid];
     run.party = run.party.filter((x) => x !== pid);
@@ -538,14 +545,16 @@ function comeBack(run, events) {
   if (!pid || run.party.length + run.shelf.length >= D.PARTY_MAX + D.SHELF_MAX) return;
   run.taken = null;
   p.turned = true;
-  p.max = Math.max(1, p.max + D.TURNED.max);
+  const w = D.TURNED, less = Math.min(p.max - 1, Math.round(p.max * w.share)), was = p.tv || { max: 0, atk: 0, guard: 0 };
+  p.tv = { max: was.max + less, atk: was.atk + w.atk, guard: was.guard + w.guard }; // its card says so
+  p.max -= less;
   p.hp = Math.min(p.max, p.hp);
-  p.atk += D.TURNED.atk;
-  p.guard += D.TURNED.guard;
+  p.atk -= w.atk;
+  p.guard -= w.guard;
   p.status = run.party.length < D.PARTY_MAX ? "party" : "shelf";
   (p.status === "party" ? run.party : run.shelf).push(pid);
   C.deed(run, pid, "hurt");
-  events.push({ t: "back", who: pid, hp: p.hp, max: p.max });
+  events.push({ t: "back", who: pid, hp: p.hp, max: p.max, lost: p.tv });
   toArrange(run);
 }
 const DO = {
@@ -650,15 +659,15 @@ const DO = {
       C.addSanity(run, e.bury.sanity);
       C.omen(run, "soil", events);
       if (rand(run) < e.bury.bad) {
-        const w = e.bury.worse;
-        say(events, w.say);
-        C.addMax(run, act.pid, -Math.round(run.pieces[act.pid].max * w.share), events);
-        for (const stat of ["atk", "guard"]) raise(run, act.pid, stat, -w[stat], events);
+        say(events, e.bury.gone);
+        C.losePiece(run, act.pid, "fed", events);
+        C.standIn(run, events);
       } else {
-        const c = pick(run, e.bury.changes);
-        say(events, c.say);
-        if (c.max) C.addMax(run, act.pid, c.max, events);
-        for (const stat of ["atk", "guard"]) if (c[stat]) raise(run, act.pid, stat, c[stat], events);
+        const as = pick(run, Object.keys(D.BACK).filter((k) => D.BACK[k].buried)), q = run.pieces[act.pid], was = q.max;
+        change(q, as);
+        q.hp = Math.min(q.max, q.hp + Math.max(0, q.max - was));
+        say(events, D.BACK[as].say);
+        events.push({ t: "back", who: act.pid, as, hp: q.hp, max: q.max, tell: true });
       }
       return true;
     },
@@ -740,13 +749,17 @@ const DO = {
       const risk = e.watch.risk[p.step];
       C.addSanity(run, e.watch.sanity);
       if (risk && rand(run) < risk) {
-        arrive(run, e, events);
+        arrive(run, events);
         return true;
       }
       say(events, e.watch.say[p.step]);
       p.step++;
-      if (!unknownSkills(run).length) C.addButtons(run, 15, events);
-      else { const rare = [undefined, "one", undefined, "all"][p.step - 1]; for (let i = p.step > 2 ? 2 : 1; i--;) freeSkill(run, e.watch.options, rare); }
+      const g = e.watch.gives[p.step - 1];
+      if (g.max || g.atk) {
+        for (const x of C.held(run)) { if (g.max) C.addMax(run, x.id, g.max); x.atk += g.atk || 0; }
+        events.push({ t: "allUp", max: g.max || 0, atk: g.atk || 0 });
+      }
+      if (g.skill) { if (!unknownSkills(run).length) C.addButtons(run, 15, events); else freeSkill(run, e.watch.options, g.skill === "all" ? "all" : undefined); }
       return p.step >= e.watch.notes.length;
     },
   },
@@ -757,7 +770,7 @@ export function eventAct(run, act) {
   if (!p) return events;
   const found = eventInfo(run).acts.find((x) => x.do === act?.do && (x.i === undefined || x.i === act.i));
   if (!found || found.off) return events;
-  if (found.need === "piece" && !own(run, act.pid)) return events;
+  if (found.need === "piece" && !(own(run, act.pid) && (act.do !== "bury" || canBury(run, act.pid)))) return events;
   if (found.need === "skill" && !(own(run, act.pid) && canOpen(run, act.pid) && C.knows(run.pieces[act.pid], act.out))) return events;
   if (found.need === "cross" && !(own(run, act.a) && own(run, act.b) && C.canCross(run.pieces[act.a], run.pieces[act.b]))) return events;
   if (found.need === "two" && !(own(run, act.a) && own(run, act.b) && act.a !== act.b)) return events;

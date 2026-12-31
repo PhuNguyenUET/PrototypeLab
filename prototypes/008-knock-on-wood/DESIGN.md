@@ -59,8 +59,10 @@ act 1 or early act 2.
 
 ## The board
 
-- `PATHS[act]` (made with the board art) holds the carved trail. **Only about every third point of it is a square** (`BOARD.step`): about 20 from
-  start to boss, two on each side of a fork, about 9 on the last board. Tiles are larger (r about 0.031) with bare trail between them.
+- `PATHS[act]` (made with the board art) holds the carved trail. **There is about one square for every second point of it** (`BOARD.step`), three on each side of a fork.
+  Squares may lie anywhere along the carving: `rules.squares` moves them apart until each has as much room as its neighbours leave (77 mm or
+  more from middle to middle, tiles are 58 mm wide). Nothing that stands on the board hides a square: elites keep to their own, the bosses of
+  boards two and three are smaller, and scenery in the way is made smaller or left out (`table.clearOf`).
   The points in between stay as `via` on each edge, so that the statue walks along the carving and never across it.
 - **One die.** Roll, move that many squares one hop at a time, land. At a fork the player picks a side when the move
   reaches it. **The board shows where a throw leads** (`ahead.js`) while it can still be knocked, and again at a fork: dots along the carving, a ring on the
@@ -68,7 +70,7 @@ act 1 or early act 2.
   Never in a fight. The very first throw of all has to be knocked (`HINTS.knock`): two lines, and nothing else can be done. That one is free, and it is shown once.
 - **One statue**, a hooded figure with a small real light, stands for you. Nothing else of yours is on the path.
 - **Everybody stops** on an elite, at the gates of a board, at its last camp and at the boss, and **whatever stops you has something standing on it**: a sword stuck in a
-  mound of earth at the gates (they are fights), a small fire with somebody sitting by it at the last camp. No other camp stops anybody.
+  mound of earth at the gates (they are fights), a burning campfire at the last camp, inside its square. No other camp stops anybody.
 - **The later bosses are about before you reach them** (`stalk.js`, `STALK`; boards two to four). Up to three times on a board a very large shadow comes up over it from below, one line is
   said, which also hints at how that boss fights, and something is changed: a buff for the next enemies, a debuff for yours, a knock or some HP gone.
 - From the last camp the die always lands exactly on the boss. Never shown, never explained, same after a knock.
@@ -98,10 +100,10 @@ table has to change a run. Every choice, leaving included, is played out by the 
 |---|---|---|
 | The Altar (`circle`) | A stone hall, steps, torches, a crowd in hoods | Give one piece up and another gets Attack +6, Guard +6, its skill and half its HP. Or its blood (−16 HP, −8 most HP, Attack +5, Guard +3). Or call back one of the dead, whole, for 5 HP from each of the others |
 | The Tray | Somebody's instruments on a cloth | A part of yourself for a relic; 13 most HP of one piece for two sharpened skills; or **open one up**: it loses a skill you choose, for 1 of 3 sharpened ones with something added |
-| The Small Grave | Earth, a spade | Dig, and dig again: a bet against a hard fight (30%, then 50%; it leaves a chest). Bury one: **half and half**. It comes back stronger, or much weaker (most HP −35%, Attack −4, Guard −3, nothing good about it). It always comes back. Raise one of the dead |
+| The Small Grave | Earth, a spade | Dig, and dig again: a bet against a hard fight (30%, then 50%; it leaves a chest). Bury one (not your only one): **70%** it comes back much stronger in one way and worse in another (`BACK`, those marked `buried`): Rooted (most HP +42, Guard +8; Attack −2, can't change row), Starved (Attack +11; heals half), Rotten (Attack +7, its attacks apply 3 Rot; starts with 4 Rot) or Sealed (3 Ward at the start, Attack +4, Guard +5; most HP −12). In simulated games one that comes back is worth about +9 points of winning, one that is lost −3 (the weakest) to −29 (the best), so the bet is about even. Once for each piece. **30%** it doesn't come back and is lost for the run, given up by you. Raise one of the dead |
 | The Dead Tree | Three bundles on red thread | A statue that is carved twice; the others lose 4 HP. An empty bundle costs all of them 8 |
 | The Laid Table | A dish under a lid, seats for all | A place for one (healed, +22 most HP, the others lose 14), food for all (28 HP and +5 most HP, and Sharp 3 for whoever comes next), the lid (a coin toss: +14 most HP or −13 HP for everybody), two consumables in your pocket, or new seats: who stands where |
-| The Television | It films you from behind | Sharpened skills, and one piece it keeps for a while |
+| The Television | It films you from behind | A sharpened skill, then more for all your pieces with every look; or it keeps one of them for a while and ruins it |
 | Three Boxes (`boxes`) | Three nailed crates, and something turning over in them | **You choose the fight:** easy, fair or hard, each with a better chest behind it |
 | The Camera | It takes a picture of all of you | The next enemies miss their first turn and start Cracked, and one of your pieces loses 8 max HP. Two on one plate: two pieces **swap their own skills**, both sharpened. Or look at the film: 3 knocks, and the next enemies are Sharp 2 |
 | What They Left | A jacket, an umbrella, a telephone | Only on the last board |
@@ -127,7 +129,7 @@ happens is played out by the figures (`stage.js`, `sets.js`, `sets2.js`). One li
 | Tree | A dead tree, three wrapped bundles on red thread | Cut one down. The shape is the only clue. After the first, each cut hurts | |
 | Dinner | Dolls at a laid table, one empty place | Seat one, let everybody eat, or lift the lid | A doll in the tall chair |
 | Scales | Brass scales, one pan already low | Weigh a piece, a head or Buttons | |
-| Television | This room, filmed from behind your chair. Somebody is in it | Keep watching, up to four times: more each time, and nearer (25, 40, 60, 80% to be caught) | It flickers and goes off |
+| Television | This room, filmed from behind your chair. Somebody is in it | Keep watching, up to four times: more each time, and nearer (25, 40, 60, 80% to be caught). The looks give a sharpened skill; +6 most HP for all; Attack +3 for all and a rare, sharpened skill; Attack +4 and +20 most HP for all. Caught, whenever that is, costs the same (`TURNED`): it keeps one piece until a fight is won and brings it back ruined for good, most HP −35%, Attack and Guard −5, and it heals only half. In simulated games stopping after one, two, three or four looks came out within 3 points of each other, so none of them is the right answer. Your only piece it leaves; then your knocks are gone | It flickers and goes off |
 | Chair | Somebody leaning over the far edge of the table | Dice for Buttons, blood or one of them | |
 
 **Between two boards** (`table.change`) the old board is knocked loose from below, dragged back, lifted and carried off into the dark; the next one is pushed across the table, and what stands on it gets up.
@@ -670,7 +672,7 @@ everything is found opens the front door, and behind it is the hall.
   depth of the picture. The hand lantern reaches only a few steps.
 - **The moon** comes in at every window, lays the panes on the floor, and flares with lightning far away.
 - **Every board has its light** (`mood.js`, `room`): warm in the wood, low and red in the parish, green and drowned in the deep, and on the last one hardly any. The last fight has only the moon (`clearing.js`): it stands behind her, so that shadows fall towards you and its light comes between the trunks.
-- **The table is old** (`marks.js`): open grain, knife cuts, rings of glasses, and on your side a tally in fives. The last five is not finished.
+- **The table is old** (`marks.js`): a square gothic one with a rim, open grain, knife cuts, rings of glasses. On your side is a tally in fives, a scratch for every game you have played up to the first that has an ending (`gamesPlayed`, at most 50, `TALLY`).
 - Full resolution, light grain and vignette. One warm lamp with real shadows, cool rim, fog to black.
 - **Boards:** four carved boards and four arenas (`assets/boards`: colour, normal, and AO/roughness/metal maps), raised frames, friezes and corner
   reliefs, a rope-edged trail with inlaid square tiles; small statues and trees standing on the empty places, more towards the end; the boss stands at the

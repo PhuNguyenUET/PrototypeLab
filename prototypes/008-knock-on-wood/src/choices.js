@@ -46,11 +46,12 @@ export async function announce(events, { won = false } = {}) {
       case "heal": if (e.n > 0) toast(`${who} +${e.n}`, "heart"); break;
       case "hit": if (e.n > 0) { toast(`${who} −${e.n}`, "heart"); A.clack(undefined, 0.5); } break;
       case "max": toast(`${who} ${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} max HP`, "heart"); break;
+      case "allUp": toast(`All pieces ${[e.atk && `Attack +${e.atk}`, e.max && `+${e.max} max HP`].filter(Boolean).join(", ")}`, STAT[e.atk ? "atk" : "max"]?.[0] || "heart"); break;
       case "carve": toast(`${who} ${STAT[e.stat][1]} ${e.n < 0 ? "−" : "+"}${Math.abs(e.n)}`, STAT[e.stat][0]); break;
       case "omen": Unease.noticed(e.id); break;
       case "dropped": { const it = D.RELICS[e.id] || D.KEEPSAKES[e.id]; if (it) toast(`${it.name} stays here`, it.icon, e.id); Keep.sync(); break; }
-      case "back": if (e.as) { await U.line(`${who}. ${D.BACK[e.as].name}.`, { hold: 2.4 }); T.syncSide(); break; }
-        await U.line(D.TAKEN.back.replace("{name}", who), { hold: 4 }); T.syncSide(); break;
+      case "back": if (e.as) { const b = D.BACK[e.as]; await U.line(e.tell ? `${who}: ${b.name}. ${b.good} ${b.bad}` : `${who}. ${b.name}.`, { hold: e.tell ? 5.5 : 2.4 }); T.syncSide(); break; }
+        await U.line(D.TAKEN.back.replace("{name}", who), { hold: 4 }); if (e.lost) await U.line(`${who}: ${D.TURNED.name}. ${D.TURNED.bad.replace(/\{(\w+)\}/g, (_, k) => e.lost[k])}`, { hold: 4.5 }); T.syncSide(); break;
       case "join": toast(`${who} ${e.where === "shelf" ? "waits on the shelf" : "stands on the board"}`, "piece"); T.syncSide(); break;
       case "lose": toast(`${who} is gone`, "skull"); T.syncSide(); break;
       case "die": await U.line(`${who}. ${D.TEXT.lost[0]}`); T.syncSide(); break;
@@ -289,7 +290,7 @@ async function event(p) {
   const i = await St.ask({ spots, foot: leave ? [{ id: LEAVE, label: leave.label, back: true }] : [] });
   const a = i === LEAVE ? leave : info.acts[i], act = { do: a.do, i: a.i };
   if (a.need === "piece") {
-    act.pid = await St.who(a.label, () => ({ tip: a.note }));
+    act.pid = await St.who(a.label, (id) => (a.do === "bury" && !R.canBury(r, id) ? { off: true, tip: D.EVENT_WHY.again } : { tip: a.note }));
     if (!act.pid) return [];
   } else if (a.need === "skill") {
     act.pid = await St.who(a.label, (id) => (R.canOpen(r, id) ? { tip: a.note } : { off: true }));

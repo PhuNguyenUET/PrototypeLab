@@ -89,7 +89,7 @@ export function numbers(pid) {
   if (d.basic.text) row.append(U.tipped(U.stat(d.basic.icon, "", U.words(`${d.basic.name}. ${d.basic.text}`), "post"), () => [U.el("strong", "", d.basic.name), U.el("p", "tip__flavour", D.UI.basic), U.rule(d.basic.text)]));
   if (d.post) row.append(U.tipped(U.stat(d.post.icon, "", U.words(d.post.text), "post"), () => [U.el("strong", "", d.post.name), U.rule(d.post.text)]));
   if (d.edge) row.append(U.tipped(U.stat(d.edge.icon, "", U.words(d.edge.text), "post"), () => [U.el("strong", "", d.edge.name), U.rule(d.edge.text)]));
-  if (d.back) row.append(U.tipped(U.stat(d.back.icon, "", U.words(`${d.back.name}. ${d.back.good} ${d.back.bad}`), "post back"), () => backTip(d.back)));
+  for (const b of d.backs) row.append(U.tipped(U.stat(b.icon, "", U.words(`${b.name}. ${b.good} ${b.bad}`), "post back"), () => backTip(b)));
   return row;
 }
 // ---------- what a skill does, a line for each thing ----------
@@ -110,7 +110,7 @@ const filled = (lines, v) => lines.map((l) => (l.text ? { ...l, text: l.text.rep
 export const linesFor = (p, id, v) => filled(id === "guard" ? guardLines() : id === "attack" ? attackLines(R.basicOf(p), D.EDGES[p.edge], R.headInfo(p).far) : skillLines(R.defOf(p, id)), v);
 
 /** What it came back as. */
-export const backTip = (b) => [U.el("strong", "", b.name), U.rule(b.good), U.rule(b.bad)];
+export const backTip = (b) => [U.el("strong", "", b.name), ...(b.good ? [U.rule(b.good)] : []), U.rule(b.bad)];
 /** The long rest, in words. */
 export const slowTip = (cd, left) => [U.el("strong", "", D.SLOW[1]), `${cd - 1} turns after use.`, D.SLOW[2], left ? `Ready in ${left}.` : ""];
 export function skillList(pid, full) {

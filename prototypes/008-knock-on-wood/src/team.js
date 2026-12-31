@@ -75,7 +75,7 @@ export async function arrange(dim) {
   const tapLane = (lane) => { if (gen === G.gen && up) return settle(laneOf(up) === lane || R.arrangePiece(r, up, lane)); };
   const tipOf = (id) => {
     const d = R.describe(r, id), list = skillList(id, true);
-    return [U.el("strong", "", d.name), numbers(id), ...(d.post ? [U.el("p", "", d.post.text)] : []), ...(d.back ? backTip(d.back) : []), list];
+    return [U.el("strong", "", d.name), numbers(id), ...(d.post ? [U.el("p", "", d.post.text)] : []), ...d.backs.flatMap(backTip), list];
   };
   const hover = (o) => { over = o; light(); };
   T.handle({

@@ -329,7 +329,7 @@ function choices(run) {
       case "event": {
         for (const x of R.eventInfo(run).acts) {
           if (x.off) { if (!x.why) fail("no reason for " + x.do, run); continue; }
-          const args = x.need === "piece" ? everyone.map((pid) => ({ pid })) : x.need === "two" ? everyone.flatMap((a) => everyone.filter((b) => b !== a).map((b) => ({ a, b })))
+          const args = x.need === "piece" ? everyone.filter((pid) => x.do !== "bury" || R.canBury(run, pid)).map((pid) => ({ pid })) : x.need === "two" ? everyone.flatMap((a) => everyone.filter((b) => b !== a).map((b) => ({ a, b })))
             : x.need === "skill" ? everyone.filter((pid) => R.canOpen(run, pid)).flatMap((pid) => R.skillsOf(run.pieces[pid]).map((s) => ({ pid, out: s.id })))
             : x.need === "cross" ? everyone.flatMap((a) => everyone.filter((b) => R.canCross(run.pieces[a], run.pieces[b])).map((b) => ({ a, b }))) : [{}];
           const w = x.do === "leave" ? 1 : 4;
@@ -337,7 +337,7 @@ function choices(run) {
             seen.act.add(p.id + "." + x.do);
             const was = JSON.stringify(r);
             R.eventAct(r, { do: x.do, i: x.i, ...arg });
-            if (p.id === "grave" && x.do === "bury" && !r.party.includes(arg.pid) && !r.shelf.includes(arg.pid)) fail("the grave kept one", r);
+            if (p.id === "grave" && x.do === "bury") { const back = r.party.includes(arg.pid) || r.shelf.includes(arg.pid); seen.act.add("grave.bury." + (back ? "back" : "gone")); if (!r.party.length) fail("the grave left nobody", r); }
             if (JSON.stringify(r) === was) fail(`eventAct ${p.id}.${x.do} did nothing`, r);
           });
         }
@@ -490,7 +490,7 @@ const gaps = {
   skills: missing(Object.keys(D.SKILLS), seen.skill),
   basics: missing(Object.values(D.BASIC).map((b) => b.name), seen.basic),
   traits: missing([...new Set(Object.values(D.ENEMIES).map((e) => e.trait).filter(Boolean))], seen.trait),
-  acts: missing([...events.filter((id) => !D.EVENTS[id].last).map((id) => id + ".leave"), "circle.give", "circle.blood", "circle.call", "grave.raise", "dinner.swap", "dinner.pocket", "item.taken", "pedlar.item", "camp.swap", "boxes.small", "boxes.middle", "boxes.large", "tray.take", "tray.cut", "tray.open", "camera.both", ...Object.entries(D.STALK).flatMap(([b, l]) => l.map((_, i) => "stalk." + b + i)), "swap.settled", "swap.own", "swap.learnt", "grave.dig", "grave.bury", "tree.cut", "dinner.sit", "dinner.all", "dinner.lid", "camera.all", "camera.develop", "friends.tobias", "friends.ines", "friends.wren", "tv.watch", "tv.leave", "camp.warm"], seen.act),
+  acts: missing([...events.filter((id) => !D.EVENTS[id].last).map((id) => id + ".leave"), "circle.give", "circle.blood", "circle.call", "grave.raise", "grave.bury.back", "grave.bury.gone", "dinner.swap", "dinner.pocket", "item.taken", "pedlar.item", "camp.swap", "boxes.small", "boxes.middle", "boxes.large", "tray.take", "tray.cut", "tray.open", "camera.both", ...Object.entries(D.STALK).flatMap(([b, l]) => l.map((_, i) => "stalk." + b + i)), "swap.settled", "swap.own", "swap.learnt", "grave.dig", "grave.bury", "tree.cut", "dinner.sit", "dinner.all", "dinner.lid", "camera.all", "camera.develop", "friends.tobias", "friends.ines", "friends.wren", "tv.watch", "tv.leave", "camp.warm"], seen.act),
   omens: missing(["blood", "red", "soil", "doll"], seen.omen),
   relics: missing(Object.keys(D.RELICS), seen.relic),
   trophies: missing(Object.keys(D.TROPHIES), seen.trophy),

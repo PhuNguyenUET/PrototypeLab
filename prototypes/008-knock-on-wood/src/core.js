@@ -189,7 +189,7 @@ export const healBonus = (run) => (relic(run, "ticket") ? D.RELIC_N.ticket : 0) 
 export function healPiece(run, pid, n, events) {
   const p = run.pieces[pid];
   if (!p || p.hp <= 0) return 0;
-  if (p.back === "hollow") n *= D.BACK.hollow.half;
+  n *= (D.BACK[p.back]?.half ?? 1) * (p.tv ? D.TURNED.half : 1);
   const before = p.hp;
   p.hp = Math.min(p.max, p.hp + Math.max(0, Math.round(n + healBonus(run))));
   events?.push({ t: "heal", who: pid, n: p.hp - before, hp: p.hp });

@@ -799,15 +799,21 @@ export const GREET = { // one line at the start of a run, by the worst thing don
 /** The board turned over: its squares, in a line, one at a time. Whatever can be given up can be given up here: one of them on the altar or to the coat, a part of yourself on the tray. */
 export const LAST = { act: 4, squares: ["start", "event", "book", "pedlar", "altar", "event", "camp", "boss"], events: ["friends", "tray"] };
 export const EVENT_GAP = 1; // never the same event twice running
-/** What the television does to the one it kept for a while. */
 /** What a piece that was dead comes back as, once: something it gains, something it has lost, and what its card says from then on. Told before it is chosen. */
 export const BACK = {
   hollow: { name: "Hollow", icon: "skull", atk: 4, half: 0.5, good: "Attack +4.", bad: "Heals only half as much.", card: "You can hear the sea in it, if you hold it to your ear. It isn't the sea." },
   cold:   { name: "Cold", icon: "ward", ward: 1, guard: -2, good: "Starts each fight with 1 Ward.", bad: "Guard −2.", card: "It never gets warm in your hand. It has asked whether it is still Friday." },
   earthy: { name: "Full of Earth", icon: "rot", rot: 2, own: 3, good: "Its attacks apply 2 Rot.", bad: "Starts each fight with 3 Rot.", card: "There is earth in the grain. Something in it moves when the lamp is out." },
-  stiff:  { name: "Stiff", icon: "nail", max: 18, good: "+18 max HP.", bad: "Can't change row in a fight, and nothing can move it.", card: "It stands exactly as it was laid. It hasn't blinked. It didn't use to blink either." },
+  stiff:  { name: "Stiff", icon: "nail", max: 18, stuck: true, good: "+18 max HP.", bad: "Can't change row in a fight, and nothing can move it.", card: "It stands exactly as it was laid. It hasn't blinked. It didn't use to blink either." },
+  // buried: only what was put in the ground alive comes back like this. More of both, because it might not have come back at all
+  rooted:  { buried: true, name: "Rooted", icon: "shield", max: 42, guard: 8, atk: -2, stuck: true, good: "+42 max HP and Guard +8.", bad: "Attack −2. Can't change row in a fight, and nothing can move it.", say: "It comes up with the roots still in it. They don't want to let go.", card: "It has roots now, thin ones, underneath. It leaves a little earth wherever it has stood." },
+  starved: { buried: true, name: "Starved", icon: "skull", atk: 11, half: 0.5, good: "Attack +11.", bad: "Heals only half as much.", say: "It comes up thin, and very sharp.", card: "It was down there longer than you were up here. It looks at the others at mealtimes." },
+  rotten:  { buried: true, name: "Rotten", icon: "rot", atk: 7, rot: 3, own: 4, good: "Attack +7. Its attacks apply 3 Rot.", bad: "Starts each fight with 4 Rot.", say: "It comes up soft. It is still smiling, further than it used to.", card: "The wood gives a little when you pick it up. You wipe your fingers afterwards." },
+  sealed:  { buried: true, name: "Sealed", icon: "ward", ward: 3, atk: 4, guard: 5, max: -12, good: "Starts each fight with 3 Ward. Attack +4 and Guard +5.", bad: "−12 max HP.", say: "It comes up with the earth packed hard round it, like a second skin.", card: "Nothing gets in any more. You aren't sure that all of it got out." },
 };
-export const TURNED = { max: -10, atk: -1, guard: -1 };
+/** What the television does to the one it kept, for good, and the same however long you had watched. share: of its max HP. */
+export const TURNED = { name: "Backwards", icon: "eye", half: 0.5, share: 0.35, atk: 5, guard: 5,
+  bad: "Max HP −{max}, Attack −{atk}, Guard −{guard}. Heals only half as much." };
 /** Sometimes there is no way back: p is how often, text what has become of the way. One thing has to be done, then it lets go. */
 export const BOUND = {
   circle: { p: 0.6, text: "The steps you came down aren't there any more. It would like you to choose." },
@@ -836,9 +842,8 @@ export const EVENTS = {
   grave: { name: "The Small Grave", text: "A mound of earth on the table, and a spade that fits your hand.",
     dig: { label: "Dig", notes: ["Gain {buttons} Buttons", "Gain a loose head", "Choose 1 of {options} relics"], risk: [0, 0.3, 0.5], hard: 1.2, sharper: 1.1, riskNote: ". {p}% chance: a hard fight instead", buttons: 25, options: 3,
       say: ["The earth is warm.", "Deeper. Something round.", "Somebody's things."], grab: "Something takes hold of the spade from below." },
-    bury: { label: "Bury one", note: "Bury one of your pieces. {back}% chance: it comes back stronger. {bad}% chance: it comes back much weaker: max HP −{less}%, Attack −{atk}, Guard −{guard}", bad: 0.5, sanity: -6,
-      changes: [{ max: 20, atk: 2, say: "It comes up bigger than you buried it." }, { max: 13, guard: 4, say: "It comes up with the earth packed hard round it." }, { atk: 5, max: -13, say: "It comes up thin, and very sharp." }],
-      worse: { share: 0.35, atk: 4, guard: 3, say: "It comes up lighter than it went down. Something has been eating." } },
+    bury: { label: "Bury one", note: "Bury one of your pieces. {back}% chance: it comes back much stronger in one way, and worse in another. {bad}% chance: it doesn't come back, and is gone for good", bad: 0.3, sanity: -6,
+      gone: "You dig until the spade meets wood. It is the table. There is nobody in between." },
     raise: { note: "This piece comes back to life with half of its HP, but changed. {state}", sanity: -5, share: 0.5, count: 3, say: "It is lying the way you left it. Then it isn't." },
     leave: { label: "Leave it", note: "Put the spade down", sanity: 3, say: "You pat the earth flat. You don't know why." } },
   tree: { name: "The Dead Tree", text: "Three of them hang in the dead tree. It will let you have one.",
@@ -853,7 +858,8 @@ export const EVENTS = {
     swap: { label: "Change seats", note: "Choose which pieces play, which wait on the shelf, and who stands where", say: "Everybody gets up. Nobody looks at the empty chair." },
     leave: { label: "Excuse yourself", note: "Nobody eats", sanity: 4, say: "The dolls watch you all the way." } },
   tv: { name: "The Television", text: "The television switches itself on. It is showing this room, from behind you.",
-    watch: { label: "Keep watching", notes: ["Choose 1 of {options} sharpened skills", "Choose 1 of {options} sharpened skills. One of them is rare", "Choose 1 of {options} sharpened skills, twice", "Choose 1 of {options} rare, sharpened skills, twice"], risk: [0.25, 0.4, 0.6, 0.8], riskNote: ". {p}% chance: it reaches you and takes one of your pieces away", options: 3, sanity: -4,
+    watch: { label: "Keep watching", notes: ["Choose 1 of {options} sharpened skills", "All your pieces: +{max} max HP", "All your pieces: Attack +{atk}. Choose 1 of {options} rare, sharpened skills", "All your pieces: Attack +{atk} and +{max} max HP"],
+      gives: [{ skill: true }, { max: 6 }, { atk: 3, skill: "all" }, { atk: 4, max: 20 }], risk: [0.25, 0.4, 0.6, 0.8], riskNote: ". {p}% chance: it takes one of your pieces instead, until you win a fight. It comes back ruined for good: max HP −{less}%, Attack −{atk}, Guard −{guard}, heals only half as much", options: 3, sanity: -4,
       say: ["Somebody on the screen shows you how. Behind you, on the screen, the hall door has come open.", "You lean closer. There is somebody in the doorway, on the screen. You don't hear anything.", "It is on this side of the table now, on the screen. The picture is very clear.", "On the screen it is bending down to look over your shoulder. Your hair moves."],
       near: ["", "The hall door was shut when you sat down.", "It hasn't got any shoes on. That is why.", "It has put a hand on the back of your chair. You feel the chair give."],
       arrive: ["The screen shows your chair, from behind. There is nobody standing there now.", "Something has breathed out, very carefully, next to your ear.", "Don't look round.", "It has only taken {name}."],
@@ -878,10 +884,10 @@ export const EVENTS = {
 };
 
 /** When a piece the television took is back: what is said, and what is on its card from then on. */
-export const TAKEN = { back: "{name} is standing where it always stood. Its head is on backwards. It won't say what it saw.", card: "It was in the television for a while. It looks behind you when you talk to it." };
+export const TAKEN = { back: "{name} is standing where it always stood. Its head is on backwards. It is a good deal lighter than it was.", card: "It was in the television for a while. It looks behind you when you talk to it." };
 /** What a boss can take from your pieces: whatever makes them stronger. (Guard only where it says so.) */
 export const STRIPS = ["sharp", "ward", "thorns", "steady", "focus"];
-export const EVENT_WHY = { items: "You can't carry any more.", two: "You need two.", done: "Done already.", sharpen: "Nothing to sharpen.", skills: "There is nothing left to learn.", cross: "No two of your pieces can use each other's skill.", head: "You have no loose head.", buttons: "Not enough Buttons.", full: "There is no room for one more." };
+export const EVENT_WHY = { again: "It has been down there once already.", items: "You can't carry any more.", two: "You need two.", done: "Done already.", sharpen: "Nothing to sharpen.", skills: "There is nothing left to learn.", cross: "No two of your pieces can use each other's skill.", head: "You have no loose head.", buttons: "Not enough Buttons.", full: "There is no room for one more." };
 export const CHAIR = {
   name: "Dice", text: "A shadow would like a game. Highest wins. She lets you go second.",
   stakes: [
