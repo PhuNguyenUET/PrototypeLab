@@ -82,7 +82,7 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `well` | Old Well with Hanging Bucket | Glowbox 3D | <https://sketchfab.com/3d-models/none-7fa29793eff14a7587ee0af15446a675> | CC BY 4.0 |
 | `wizard` | Mythical Wizard Figurine | Tyler Jackson | <https://sketchfab.com/3d-models/none-9585f139b8974693b752b56530e82a43> | CC BY 4.0 |
 | `you` | Steampunk plague doctor | Domindik | <https://sketchfab.com/3d-models/none-5ed82127bfad41c3931bcab449b56a2e> | CC BY 4.0 |
-| `campfire` | Campfire | filthycent | <https://sketchfab.com/3d-models/none-c9d956a68c894a92bc5bedd5fed95831> | CC BY 4.0 |
+| `campfire` | Campfire Wood Survival Warm and Light | digrafstudio | <https://sketchfab.com/3d-models/none-efd0ac8c5cca46bfaae91b3851b9c75f> | CC BY 4.0 |
 | `candles` | Candles | thegraphicsgeek | <https://sketchfab.com/3d-models/none-92bb9f59fd9046b1beb9dca6b21489e2> | CC BY 4.0 |
 | `deadtree` | Low Poly: Dead Tree | ClintonAbbott.Art | <https://sketchfab.com/3d-models/none-addc2aef9e534a93a8798320fea440ef> | CC BY 4.0 |
 | `instruments` | SURGICAL INSTRUMENT | ferofluid | <https://sketchfab.com/3d-models/none-2971a44d334b45ff926792e92a6bcee7> | CC BY 4.0 |

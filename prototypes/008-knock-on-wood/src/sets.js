@@ -135,7 +135,7 @@ export const SETS = {
       s.ring = [];
       // the table has gone dark and sandy; there is ash where the varnish was
       const ash = heap(0.31, 0.29, 0.012, 0x1c1511); add(ash, 0, -0.07);
-      s.fire = add(M.prop("campfire", { h: 0.085 }), 0, -0.07);
+      s.fire = add(M.prop("campfire", { h: 0.085, tint: 0x6b4d38 }), 0, -0.07);
       s.flames = [[0, 0, 0.13], [-0.025, 0.012, 0.09], [0.028, 0.006, 0.1], [0.004, 0.03, 0.075], [-0.006, -0.025, 0.085]].map(([x, z, h]) => { const f = flame(x, 0.022, z - 0.07, h, 0.72); s.g.add(f); return f; });
       // those who sit there. Six places, and one that is empty
       [2.2, 1.45, 0.72, -0.72, -1.45, -2.2].forEach((a, i) => {

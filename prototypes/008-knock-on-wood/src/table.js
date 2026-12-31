@@ -134,11 +134,58 @@ const xz = (n) => [n.x * SIDE, n.z * SIDE];
 export function nodeWorld(id, y = 0.004) { const n = run().nodes[id]; return new THREE.Vector3(n.x * SIDE, BOARD_Y + y, n.z * SIDE); }
 
 /** A flame no larger than a fingernail: this is where one can sit down. */
-let flames = null;
+/** How tall a boss stands where the path runs close round it: any taller and it hides the squares behind. */
+const BOSS_H = { chapel: 0.135, deep: 0.09 };
+/** What stands about on the board hides no square: it is made smaller, or left out if that would make a toy of it. */
+function clearOf(group, nodes) {
+  const R0 = 0.03, b = new THREE.Box3();
+  for (const o of [...group.children]) {
+    if (o.isInstancedMesh) continue;
+    b.setFromObject(o);
+    const { x, z } = o.position, wide = (b.max.x - b.min.x) / 2, deep = (b.max.z - b.min.z) / 2, high = b.max.y;
+    let k = 1;
+    for (const n of nodes) {
+      const [nx, nz] = xz(n), side = Math.abs(nx - x) - R0 * 0.85, back = z - nz;
+      if (side >= wide || back < -deep - R0) continue; // beside it, or in front of it
+      // the board is seen from the front at about 45 degrees: what is so high hides as much of what lies behind
+      k = Math.min(k, Math.max(side / wide, back > 0 ? (back - R0 * 0.85) / (high + deep * 0.4) : (-back - R0) / deep, 0));
+    }
+    if (k < 0.5) group.remove(o); else o.scale.multiplyScalar(k);
+  }
+  return group;
+}
+/** Makes a figure small enough to keep to its square, whichever way it is wide. */
+function within(f, w) {
+  const s = new THREE.Box3().setFromObject(f, true).getSize(new THREE.Vector3());
+  f.scale.multiplyScalar(Math.min(1, w / Math.max(s.x, s.z)));
+  return f;
+}
+/** Beaten: it lies across its square, rolled over to whichever side lets it lie lowest, so that nothing it holds props it up. */
+function topple(f, x, z) {
+  const was = f.parent, b = new THREE.Box3(), c = new THREE.Vector3();
+  let best = null;
+  was.remove(f);
+  f.position.set(0, 0, 0);
+  f.rotation.order = "ZYX";
+  for (let roll = 0; roll < 8; roll++) for (const tilt of [0.12, 0.27, 0.42]) {
+    f.rotation.set(0, (roll * Math.PI) / 4, Math.PI / 2 + tilt);
+    b.setFromObject(f, true).getCenter(c);
+    const high = b.max.y - b.min.y;
+    if (!best || high < best.high) best = { high, y: f.rotation.y, z: f.rotation.z, at: [x - c.x, 0.0035 - b.min.y, z - c.z] };
+  }
+  f.rotation.set(0, best.y, best.z);
+  f.position.set(...best.at);
+  was.add(f);
+}
+let flames = null, shine = null;
 function ember() {
-  const g = new THREE.Group(), drop = [[0, 0], [0.0042, 0.0022], [0.005, 0.0052], [0.0036, 0.0098], [0.0014, 0.0148], [0, 0.0175]].map(([x, y]) => new THREE.Vector2(x, y));
-  flames ??= [[1, 0xd8601a, 0.75], [0.62, 0xffc060, 1]].map(([k, color, opacity]) => { const geo = new THREE.LatheGeometry(new THREE.SplineCurve(drop).getPoints(24), 28).scale(k, k, k), m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: opacity === 1 }); geo.userData.keep = m.userData.keep = true; return [geo, m]; });
-  for (const [geo, m] of flames) { const f = new THREE.Mesh(geo, m); f.position.y = 0.012; g.add(f); }
+  const g = new THREE.Group(), drop = [[0, 0], [0.0042, 0.0022], [0.0052, 0.0055], [0.0032, 0.0098], [0.0011, 0.0142], [0, 0.0185]].map(([x, y]) => new THREE.Vector2(x, y));
+  flames ??= [[1, 0xd8601a, 0.75], [0.62, 0xffc060, 1]].map(([k, color, opacity]) => { const geo = new THREE.LatheGeometry(new THREE.SplineCurve(drop).getPoints(24), 28).scale(k, k, k), at = geo.attributes.position, m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: opacity === 1 }); for (let i = 0; i < at.count; i++) { const y = at.getY(i) / 0.0185; at.setX(i, at.getX(i) + 0.0026 * Math.sin(y * 4.6) * y); } geo.userData.keep = m.userData.keep = true; return [geo, m]; }); // the tips lick to one side
+  // three tongues out of the middle of the logs, and their light on the ground
+  for (const [x, z, k, a] of [[0, 0, 1.7, 0.3], [0.0062, 0.002, 1.05, 2.6], [-0.006, 0.003, 1.2, 4], [0.001, 0.0062, 0.9, 5.2]]) for (const [geo, m] of flames) { const f = new THREE.Mesh(geo, m); f.position.set(x, 0.0095, z); f.scale.set(k * 0.8, k, k * 0.8); f.rotation.y = a; g.add(f); }
+  shine ??= [new THREE.CircleGeometry(0.03, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: W.canvasTex(128, 128, (x) => { const c = x.createRadialGradient(64, 64, 4, 64, 64, 64); c.addColorStop(0, "rgba(255,140,50,.85)"); c.addColorStop(0.55, "rgba(220,90,25,.35)"); c.addColorStop(1, "rgba(160,50,10,0)"); x.fillStyle = c; x.fillRect(0, 0, 128, 128); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })];
+  for (const q of shine) q.userData.keep = true;
+  const light = new THREE.Mesh(...shine); light.position.y = 0.0006; g.add(light);
   return g;
 }
 function darken(tile) { tile.material = tile.material.clone(); tile.material.color.set(0x857a70); }
@@ -150,36 +197,34 @@ export function syncBoard() {
     clearBoard();
     T.boardKey = key;
     T.slab = M.board(act.key, SIDE);
-    T.board.add(T.slab, M.scenery(act.key, act.scenery, SIDE, r.act + 1));
+    T.board.add(T.slab, clearOf(M.scenery(act.key, act.scenery, SIDE, r.act + 1), r.nodes));
     for (const n of r.nodes) {
       const [x, z] = xz(n), t = { node: n };
       T.tiles[n.id] = t;
       if (n.kind === "boss") {
         const last = r.act === D.LAST.act; // on the other side it is as large as it likes
-        t.fig = M.figure(D.ENEMIES[act.boss].model || act.boss, last ? { h: 0.38, finish: "paint", base: null, tint: 0xcdbfae } : { h: 0.19, finish: "paint", base: "disc" });
-        t.fig.position.set(x, 0, z);
+        t.fig = M.figure(D.ENEMIES[act.boss].model || act.boss, last ? { h: 0.38, finish: "paint", base: null, tint: 0xcdbfae } : { h: BOSS_H[act.key] || 0.19, finish: "paint", base: "disc" });
+        t.fig.position.set(x, 0, z + (act.key === "deep" ? 0.016 : 0));
         T.board.add(t.fig);
-        t.hit = pickable(t.fig, { r: last ? 0.09 : 0.05, h: last ? 0.38 : 0.2, kind: "node", id: n.id });
+        t.hit = pickable(t.fig, { r: last ? 0.09 : 0.05, h: last ? 0.38 : BOSS_H[act.key] || 0.19, kind: "node", id: n.id });
       } else {
-        t.tile = M.tile(n.kind, act.key, 0.031);
+        t.tile = M.tile(n.kind, act.key, 0.029);
         t.tile.position.set(x, -0.0005, z);
         T.board.add(t.tile);
         t.hit = pickable(t.tile, { r: 1.1, h: 0.5, kind: "node", id: n.id });
-        // nobody goes past these: a sword stands in the ground where there is a fight, and at the last fire somebody sits by it
+        // nobody goes past these: a sword stands in the ground where there is a fight, and at the last camp a fire burns
         if (n.stop || R.lastCamp(r, n.id)) {
           const i = r.nodes.filter((q) => q.stop && q.id < n.id).length;
           t.gate = new THREE.Group();
           if (n.kind === "camp") {
-            const fire = M.prop("campfire", { h: 0.021 }), by = M.figure("mourner", { h: 0.078, finish: "stone", base: null });
-            fire.add(ember()); fire.position.set(-0.012, 0, 0.012); by.position.set(0.016, 0, -0.012); by.rotation.y = -0.8;
-            t.gate.add(fire, by);
+            t.gate.add(M.prop("campfire", { h: 0.021, tint: 0x9a7452 }), ember()); // 2.4 cm to each side: it keeps inside the square
           } else t.gate.add(grave(i));
           t.gate.position.set(x, 0.0035, z);
           T.board.add(t.gate);
         }
         if (n.kind === "elite") {
           const who = act.elites[n.id % act.elites.length];
-          t.fig = M.figure(who, { h: 0.095, finish: "paint", base: "disc" });
+          t.fig = within(M.figure(who, { h: 0.06, finish: "paint", base: "disc" }), 0.056);
           t.fig.position.set(x, 0.003, z);
           T.board.add(t.fig);
         }
@@ -198,7 +243,7 @@ export function syncBoard() {
     if (r.visited.includes(n.id) && n.id !== r.pos && t.tile && !t.dark) { t.dark = true; darken(t.tile); }
     if (n.kind === "boss" && r.act === D.LAST.act) t.fig.visible = r.pending[0]?.type !== "final"; // beaten: nobody sits there any more
     if (t.gate) t.gate.visible = n.id !== r.pos && !r.visited.includes(n.id);
-    if (n.kind === "elite" && t.fig && r.visited.includes(n.id) && !r.fight) { t.fig.rotation.z = Math.PI / 2 - 0.05; t.fig.position.set(n.x * SIDE + 0.035, 0.014, n.z * SIDE); }
+    if (n.kind === "elite" && t.fig && !t.fallen && r.visited.includes(n.id) && !r.fight) { t.fallen = true; topple(t.fig, ...xz(n)); }
   }
   const [x, z] = xz(r.nodes[r.pos]);
   T.statue.position.set(x, 0.003, z);
