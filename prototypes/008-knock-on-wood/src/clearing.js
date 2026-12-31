@@ -6,6 +6,7 @@ import * as W from "./world.js";
 import * as M from "./minis.js";
 import * as A from "./audio.js";
 import * as T from "./table.js";
+import * as Pocket from "./pocket.js";
 import * as Goods from "./goods.js";
 import * as People from "./people.js";
 import * as Mood from "./mood.js";
@@ -263,7 +264,7 @@ function wood(g) {
   put(W.model("rock_moss_set_01", { max: 0.24 }), 0.72, -0.42, 2.2, 0.008);
   put(W.model("rock_moss_set_01", { max: 0.17 }), -0.56, -0.56, 0.4, 0.008);
   const fern = (q) => { q.color.multiplyScalar(0.55); q.side = THREE.DoubleSide; };
-  for (const [x, z, h, ry] of [[-0.62, 0.16, 0.05, 1], [0.74, 0.02, 0.06, 2.4], [-0.5, -0.5, 0.06, 4], [0.55, -0.52, 0.07, 0.3], [-0.82, -0.42, 0.075, 5], [0.9, -0.36, 0.07, 3.2], [-0.3, -0.66, 0.055, 2], [0.3, -0.72, 0.05, 1.7], [-0.72, 0.36, 0.05, 3.9], [0.78, 0.3, 0.045, 0.7], [-1.0, -0.2, 0.08, 2.2], [1.06, -0.1, 0.08, 4.6]]) put(Goods.good("fern", { h, mat: fern }), x, z, ry, 0.003);
+  for (const [x, z, h, ry] of [[-0.62, 0.16, 0.05, 1], [0.95, 0.08, 0.06, 2.4], [-0.5, -0.5, 0.06, 4], [0.55, -0.52, 0.07, 0.3], [-0.82, -0.42, 0.075, 5], [0.9, -0.36, 0.07, 3.2], [-0.3, -0.66, 0.055, 2], [0.3, -0.72, 0.05, 1.7], [-0.72, 0.36, 0.05, 3.9], [0.78, 0.3, 0.045, 0.7], [-1.0, -0.2, 0.08, 2.2], [1.06, -0.1, 0.08, 4.6]]) put(Goods.good("fern", { h, mat: fern }), x, z, ry, 0.003);
   // what the bell stands on, and the lantern that somebody brought
   const stump = put(W.model("tree_stump_01", { h: 0.05 }), 0.53, 0.09, 0.7, 0.006);
   const lamp = put(W.model("Lantern_01", { h: 0.105 }), -0.47, 0.2, 0.6, 0.001, false), fire = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 12, 10).scale(1, 2.1, 1), new THREE.MeshBasicMaterial({ color: 0xffd394 })), glow = W.lightLantern(lamp, 0.105);
@@ -482,7 +483,7 @@ function step(dt) {
 /** Puts everything of the room away and the wood in its place. It is dark while this happens. */
 function build() {
   Mood.settle(); // or the light of the board goes on coming up in here
-  const L = W.lights, g = new THREE.Group(), keep = new Set([T.T.die, T.T.bell, T.T.field]);
+  const L = W.lights, g = new THREE.Group(), keep = new Set([T.T.die, T.T.bell, T.T.field, Pocket.things]);
   const hidden = [T.T.parlour.group, ...T.T.root.children.filter((o) => !keep.has(o) && o.visible && !(o.isMesh && o.material?.blending === THREE.AdditiveBlending))].filter((o) => o?.visible);
   const was = { bg: W.scene.background.clone(), fog: W.scene.fog.color.clone(), density: W.scene.fog.density, thick: W.air.thick, base: { ...L.base }, hemi: [L.hemi.color.clone(), L.hemi.intensity], cold: [L.cold.color.clone(), L.cold.intensity, L.cold.position.clone()],
     spot: [L.spot.color.clone(), L.spot.position.clone(), L.spot.target.position.clone(), L.spot.angle, L.spot.penumbra, L.spot.decay], fill: [L.fill.color.clone(), L.fill.position.clone()], foe: [L.foe.color.clone(), L.foe.position.clone(), L.foe.target.position.clone(), L.foe.angle], back: [L.back.color.clone(), L.back.position.clone()], fight: L.fight, level: L.level };
@@ -561,7 +562,7 @@ export async function enter(f, stand) {
   look(lookOf(f), true);
   step(0.016);
   // only what is there is made ready, a little in each frame, and it isn't drawn until then
-  const things = [S.g, T.T.die, T.T.bell, T.T.field].filter((o) => o?.visible), me = S;
+  const things = [S.g, T.T.die, T.T.bell, T.T.field, Pocket.things].filter((o) => o?.visible), me = S;
   things.forEach((o) => { o.visible = false; });
   await Promise.race([W.readyLater(things, () => gen === G.gen && S === me), wait(5)]);
   things.forEach((o) => { o.visible = true; });

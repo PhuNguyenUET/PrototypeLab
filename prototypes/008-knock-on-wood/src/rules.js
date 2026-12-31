@@ -63,6 +63,7 @@ export function layBoard(run, act) {
   run.act = act;
   run.pos = 0;
   run.plain = 0;
+  run.brawls = 0; // all fights on this board
   run.visited = [0];
   run.trail = [0];
   run.roll = null;
@@ -166,7 +167,7 @@ function backside(run) {
 function fill(run, act) {
   if (act === D.LAST.act) return backside(run);
   const nodes = run.nodes = squares(D.ACTS[act].key);
-  const L = nodes.length, B = D.BOARD, campAt = L - 1 - D.CAMP_BEFORE;
+  const L = nodes.length, B = D.BOARD, maxQuiet = B.maxQuiet[act], campAt = L - 1 - D.CAMP_BEFORE;
   const prev = nodes.map(() => []), dist = nodes.map(() => 0);
   for (const n of nodes) for (const m of n.next) { prev[m].push(n.id); dist[m] = dist[n.id] + 1; }
   nodes[0].kind = "start";
@@ -234,14 +235,14 @@ function fill(run, act) {
   // no long quiet stretches (around the last camp is let be: from there the die lands on the boss)
   for (;;) {
     const quiet = stretches(nodes, prev, (n) => !isFight(n));
-    let at = quiet.findIndex((q, id) => q > B.maxQuiet && (id < campAt || id > campAt + 1));
+    let at = quiet.findIndex((q, id) => q > maxQuiet && (id < campAt || id > campAt + 1));
     if (at < 0) break;
     const chain = [];
     while (at >= 0 && quiet[at] > 0) { chain.push(nodes[at]); at = prev[at].find((a) => quiet[a] === quiet[at] - 1) ?? -1; }
-    if (!shuffle(run, chain.slice(0, B.maxQuiet + 1).filter((n) => flex.includes(n))).some(toFight)) return false;
+    if (!shuffle(run, chain.slice(0, maxQuiet + 1).filter((n) => flex.includes(n))).some(toFight)) return false;
   }
   // then enough of them, the hard sides first
-  const want = Math.ceil((L - 2) * B.fights);
+  const want = Math.ceil((L - 2) * B.fights[act]);
   let have = nodes.filter((n) => n.kind === "fight").length;
   const open = shuffle(run, flex.filter((n) => n.kind === "event")).sort((a, b) => hardSide.has(b.id) - hardSide.has(a.id));
   for (const n of open) if (have < want && toFight(n)) have++;
@@ -390,11 +391,13 @@ export function queueEvent(run, events, forced) {
   let list = all.filter((id) => !run.usedEvents.includes(id));
   if (!list.length) { run.usedEvents = run.usedEvents.filter((id) => !all.includes(id)); list = all; }
   // nobody left who could drink: she isn't there
-  if (list.length > 1 && !C.held(run).some((p) => Object.keys(D.BREWS).some((id) => C.canDrink(run, p, id)))) list = list.filter((id) => id !== "witch");
+  if (list.length > 1 && !C.held(run).some((p) => Object.keys(D.BREWS).some((id) => C.canDrink(p, id)))) list = list.filter((id) => id !== "witch");
+  // the boxes are a fight, whichever is opened
+  if (list.length > 1 && (run.brawls || 0) >= D.BOARD.plenty) list = list.filter((id) => id !== "boxes");
   if (list.length > 1) list = list.filter((id) => id !== run.lastEvent);
-  // whoever has lost one comes to the grave next, whoever has a gap and somebody to fill it to the laid table
-  const owed = run.act === D.LAST.act ? null : canReturn(run).some((p) => !p.offered) ? "grave" : run.party.length < D.PARTY_MAX && run.shelf.length && list.includes("dinner") ? "dinner" : null;
-  const id = forced || (run.act === D.LAST.act ? all.find((x) => list.includes(x)) : owed && owed !== run.lastEvent ? owed : pick(run, list));
+  // whoever has lost one is a little more likely to come to the grave, whoever has a gap and somebody to fill it to the laid table: half as likely again as any other
+  const apt = [canReturn(run).some((p) => !p.offered) && "grave", run.party.length < D.PARTY_MAX && run.shelf.length && "dinner"].filter((id) => list.includes(id));
+  const id = forced || (run.act === D.LAST.act ? all.find((x) => list.includes(x)) : pick(run, [...list, ...list, ...apt]));
   run.usedEvents.push(id);
   run.lastEvent = id;
   if (D.DOORS[id] && !run.seen["door-" + id]) { run.seen["door-" + id] = true; events?.push({ t: "verse", kind: id, text: D.DOORS[id] }); }
@@ -491,7 +494,7 @@ const ACTS_OF = {
     add("both", e.both.label, fillIn(e.both.note, e.both), "cross", !all.some((a) => all.some((b) => C.canCross(a, b))) && "cross");
   },
   witch(run, p, e, add) {
-    for (const [id, b] of Object.entries(D.BREWS)) add(id, b.name, fillIn(e.note, { n: b.fights, cant: b.cant.replace(/^C/, "c"), then: b.then.replace(/^C/, "it c") }), "brew", !C.held(run).some((q) => C.canDrink(run, q, id)) && "brew");
+    for (const [id, b] of Object.entries(D.BREWS)) add(id, b.name, fillIn(e.note, { n: b.fights, cant: b.cant.replace(/^C/, "c"), then: b.then.replace(/^C/, "it c") }), "brew", !C.held(run).some((q) => C.canDrink(q, id)) && "brew");
   },
   friends(run, p, e, add) { for (const id of ["tobias", "ines", "wren"]) add(id, e[id].label, fillIn(e[id].note, e[id])); },
   tv(run, p, e, add) {
@@ -810,7 +813,7 @@ export function eventAct(run, act) {
   const found = eventInfo(run).acts.find((x) => x.do === act?.do && (x.i === undefined || x.i === act.i));
   if (!found || found.off) return events;
   if (found.need === "piece" && !(own(run, act.pid) && (act.do !== "bury" || canBury(run, act.pid)))) return events;
-  if (found.need === "brew" && !(own(run, act.pid) && C.canDrink(run, run.pieces[act.pid], act.do))) return events;
+  if (found.need === "brew" && !(own(run, act.pid) && C.canDrink(run.pieces[act.pid], act.do))) return events;
   if (found.need === "skill" && !(own(run, act.pid) && canOpen(run, act.pid) && C.knows(run.pieces[act.pid], act.out))) return events;
   if (found.need === "cross" && !(own(run, act.a) && own(run, act.b) && C.canCross(run.pieces[act.a], run.pieces[act.b]))) return events;
   if (found.need === "two" && !(own(run, act.a) && own(run, act.b) && act.a !== act.b)) return events;

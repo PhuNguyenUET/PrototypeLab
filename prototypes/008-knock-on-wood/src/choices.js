@@ -61,8 +61,8 @@ export async function announce(events, { won = false } = {}) {
       case "trophy": await Keep.found(e.id, D.TROPHIES[e.id]); break;
       case "relic": await Keep.found(e.id, D.RELICS[e.id]); break;
       case "head": toast(D.HEADS[e.id]?.name || "A head", "skull"); break;
-      case "skill": toast(`${who}: ${D.SKILLS[e.id].name}`, D.SKILLS[e.id].icon); break;
-      case "trade": toast(`${who}: ${D.SKILLS[e.id].name}, not ${D.SKILLS[e.out].name}`, "swap"); break;
+      case "skill": if (!e.out) { toast(`${who}: ${D.SKILLS[e.id].name}`, D.SKILLS[e.id].icon); break; } // falls through: it had to forget one
+      case "trade": toast(`${who} lost ${D.SKILLS[e.out].name}, gained ${D.SKILLS[e.id].name}`, "swap"); break;
       case "sharpen": toast(`${who}: ${D.SKILLS[e.id].name} sharpened`, D.SKILLS[e.id].icon); break;
       case "buttons": if (won) await Keep.buttons({ look: true, back: false }); else Keep.buttons(); break;
       case "passive": toast(`${who}: ${D.HABITS[e.id].name}`, D.HABITS[e.id].icon); T.syncSide(); break;
@@ -299,7 +299,7 @@ async function event(p) {
     act.pid = await St.who(a.label, (id) => (a.do === "bury" && !R.canBury(r, id) ? { off: true, tip: D.EVENT_WHY.again } : { tip: a.note }));
     if (!act.pid) return [];
   } else if (a.need === "brew") {
-    act.pid = await St.who(a.label, (id) => (R.canDrink(r, r.pieces[id], a.do) ? { tip: a.note } : { off: true }));
+    act.pid = await St.who(a.label, (id) => (R.canDrink(r.pieces[id], a.do) ? { tip: a.note } : { off: true }));
   } else if (a.need === "room") {
     act.pid = await St.who(a.label, (id) => (R.canRoom(r.pieces[id]) ? { tip: a.note } : { off: true, tip: D.UI.room }));
     if (!act.pid) return [];

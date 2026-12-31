@@ -32,7 +32,7 @@ for (let seed = 1; seed <= 500; seed++) for (let act = 0; act < 3; act++) {
   for (const x of nodes) n[x.kind] = (n[x.kind] || 0) + 1;
   for (const k in n) if (!["start", "fight", "elite", "boss", "event", "camp", "saw", "mouth", "pedlar", "chair", "book", "tree", "altar"].includes(k)) wrong(`${at}: kind ${k}`);
   if (nodes.some((x) => !x.kind)) wrong(`${at}: an empty square`);
-  if (n.fight < (L - 2) * D.BOARD.fights - 1) wrong(`${at}: only ${n.fight} fights of ${L - 2}`);
+  if (n.fight < (L - 2) * D.BOARD.fights[act] - 1) wrong(`${at}: only ${n.fight} fights of ${L - 2}`);
   if ((n.chair || 0) > 1 || n.mouth !== 1 || n.pedlar !== 1 || n.camp !== 2 || !(n.saw >= 1 && n.saw <= 2) || !n.elite || !n.book || !(n.tree >= 1 && n.tree <= 2) || (n.altar || 0) !== (act ? 1 : 0)) wrong(`${at}: ${JSON.stringify(n)}`);
   // about thirty squares to the boss, as many on each side of a fork, and no way past without a book
   let way = 0;
@@ -59,7 +59,7 @@ for (let seed = 1; seed <= 500; seed++) for (let act = 0; act < 3; act++) {
     quiet[x.id] = fight ? 0 : 1 + Math.max(0, ...prev[x.id].map((a) => quiet[a]));
     loud[x.id] = fight ? 1 + Math.max(0, ...prev[x.id].map((a) => loud[a])) : 0;
     const campAt = L - 1 - D.CAMP_BEFORE;
-    if (quiet[x.id] > 2 && !(x.id >= campAt && x.id <= campAt + 1)) wrong(`${at}: quiet stretch at ${x.id}`);
+    if (quiet[x.id] > D.BOARD.maxQuiet[act] && !(x.id >= campAt && x.id <= campAt + 1)) wrong(`${at}: quiet stretch at ${x.id}`);
     if (loud[x.id] > D.BOARD.maxFights && x.kind !== "boss" && !(x.id > campAt)) wrong(`${at}: too many fights in a row at ${x.id}`);
   }
   const gates = nodes.filter((x) => x.stop);
@@ -293,9 +293,10 @@ function choices(run) {
   if (f) {
     if (f.over) {
       add("finish", (r) => {
+        const last = r.fight.kind === "boss" && r.act >= 3; // after the last fight nothing wears off any more
         const had = Object.keys(r.fight.pieces).filter((id) => r.pieces[id].brew && r.party.includes(id)).map((id) => [id, r.pieces[id].brew.left]), ev = R.finishFight(r);
         for (const e of ev) if (e.t === "sober") seen.sober.add(e.id);
-        for (const [id, left] of had) if (r.pieces[id].brew ? r.pieces[id].brew.left !== left - 1 : !ev.some((e) => e.t === "sober" && e.who === id)) if (!r.over) fail("a bottle did not wear off as it should", r);
+        for (const [id, left] of had) if (r.pieces[id].brew ? r.pieces[id].brew.left !== left - 1 : !ev.some((e) => e.t === "sober" && e.who === id)) if (!r.over && !last) fail("a bottle did not wear off as it should", r);
       });
       return out;
     }
@@ -305,7 +306,7 @@ function choices(run) {
       if (no === "guard" && f.pieces[id].guard) fail("it has Guard and can't have any", run);
       for (const a of R.actionsFor(run, id)) if (a.ready && no === (a.id === "attack" || a.id === "guard" ? a.id : "skill")) fail("it can do what the bottle has taken: " + a.id, run);
     }
-    if (R.held(run).filter((q) => q.drunk).length > 1) fail("two of them have drunk", run);
+    if (Object.values(run.pieces).some((q) => q.drunk?.length > 1)) fail("one of them drank twice", run);
     if (f.ringing) {
       if (!run.roll) { add("next", (r) => { if (!R.nextOrder(r)) R.endTurn(r); }); return out; }
       add("apply", (r) => {
@@ -356,7 +357,7 @@ function choices(run) {
           if (x.off) { if (!x.why) fail("no reason for " + x.do, run); continue; }
           const args = x.need === "piece" ? everyone.filter((pid) => x.do !== "bury" || R.canBury(run, pid)).map((pid) => ({ pid })) : x.need === "two" ? everyone.flatMap((a) => everyone.filter((b) => b !== a).map((b) => ({ a, b })))
             : x.need === "skill" ? everyone.filter((pid) => R.canOpen(run, pid)).flatMap((pid) => R.skillsOf(run.pieces[pid]).map((s) => ({ pid, out: s.id })))
-            : x.need === "brew" ? everyone.filter((pid) => R.canDrink(run, run.pieces[pid], x.do)).map((pid) => ({ pid }))
+            : x.need === "brew" ? everyone.filter((pid) => R.canDrink(run.pieces[pid], x.do)).map((pid) => ({ pid }))
             : x.need === "room" ? everyone.filter((pid) => R.canRoom(run.pieces[pid])).map((pid) => ({ pid }))
             : x.need === "cross" ? everyone.flatMap((a) => everyone.filter((b) => R.canCross(run.pieces[a], run.pieces[b])).map((b) => ({ a, b }))) : [{}];
           const w = x.do === "leave" ? 1 : 4;

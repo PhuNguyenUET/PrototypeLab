@@ -9,6 +9,7 @@ import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as S from "./state.js";
 import * as T from "./table.js";
+import * as Pocket from "./pocket.js";
 import * as Ahead from "./ahead.js";
 import * as Stalk from "./stalk.js";
 import * as C from "./choices.js";
@@ -172,16 +173,18 @@ function hud() {
   const buttons = U.stat("button", Keep.lying(run), "Buttons"), knocks = U.stat("knock", run.knocks, "Knocks left");
   U.tipped(buttons, () => "Buttons"); U.tipped(knocks, () => "Knocks left: throw the die again");
   left.append(buttons, knocks);
+  // in a fight the consumables lie on the table (pocket.js); these are the same for the keyboard, seen only when Tab is on them
   const belt = U.el("div", "belt");
-  R.items(run).forEach((id, i) => {
-    const x = D.ITEMS[id], usable = !!run.fight && R.itemTargets(run, i).length > 0, b = U.button("", () => F.use(i), "beltbtn" + (run.fight && !usable ? " beltbtn--off" : ""));
+  if (run.fight) R.items(run).forEach((id, i) => {
+    const x = D.ITEMS[id], usable = R.itemTargets(run, i).length > 0, b = U.button("", () => F.use(i), "beltbtn" + (!usable ? " beltbtn--off" : ""));
     b.append(Relics.ico(id, x.icon));
     b.dataset.item = i;
     b.setAttribute("aria-label", `${x.name}. ${x.effect}`);
-    U.tipped(b, () => [U.el("strong", "", x.name), U.el("p", "tip__flavour", D.ITEM_TEXT.kind), U.rule(x.effect), ...(run.fight ? [] : [U.el("p", "tip__flavour", D.ITEM_TEXT.use)])]);
+    U.tipped(b, () => Pocket.about(id));
     belt.append(b);
   });
   if (belt.childElementCount) layer.append(belt);
+  Pocket.sync();
   for (const d of dueNext()) left.append(U.tipped(U.stat(d.icon, d.n, d.text, "due"), () => d.text));
   const right = U.el("div", "corner");
   const icon = (name, label, fn) => {
@@ -322,6 +325,8 @@ async function turn() {
       hud();
     }
     if (!G.auto) {
+      // whoever came along from the laid table: said a square later, when you have got used to her
+      if (run.omens?.doll && run.watched < run.stats.squares) { run.watched = null; S.commit(meta, run); U.line(D.TEXT.watched, { cls: "verse", hold: 4 }); }
       if (R.hint(meta, "roll")) U.hint(D.HINTS.roll);
       U.pin("roll", () => new THREE.Vector3(T.T.dieAt[0], T.TOP + 0.075, T.T.dieAt[1]), U.button(D.UI.roll, () => rollNow?.()), { fixed: true });
       await new Promise((resolve) => { rollNow = () => { if (gen === G.gen) { rollNow = null; resolve(); } }; });

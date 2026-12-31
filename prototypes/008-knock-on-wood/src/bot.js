@@ -82,9 +82,9 @@ function arrange(run) {
 }
 
 function hitValue(run, e, dmg) {
-  if (e.st.ward > 0) return 2.5 + threat(e) * 0.1; // only takes the ward away
   let n = dmg * (e.st.cracked ? D.CRACK : 1);
   n = Math.max(0, n - e.guard);
+  if (n > 0 && e.st.ward > 0) return 2.5 + threat(e) * 0.1; // only takes the ward away
   if (n >= e.hp) return e.hp + threat(e) * 1.3 + 8;
   return n * (1 + threat(e) / 40 + (1 - e.hp / e.max) * 0.3) - (e.st.thorns ? e.st.thorns : 0);
 }
@@ -193,11 +193,11 @@ function suppose(run, view, o) {
   for (const e of view.foes) if (e.key === o.target || e.row === o.target) e.flags.aimed = true;
   const hit = (e, n) => {
     if (!e || e.hp <= 0) return;
-    if (e.st.ward > 0) { e.st.ward--; return; }
-    if (e.brk && n - e.guard >= e.brk) { delete e.brk; e.plan = []; }
+    if (e.brk && !(e.st.ward > 0) && n - e.guard >= e.brk) { delete e.brk; e.plan = []; }
     n *= e.st.cracked ? D.CRACK : 1;
     const blocked = Math.min(e.guard, n);
     e.guard -= blocked;
+    if (n > blocked && e.st.ward > 0) { e.st.ward--; return; }
     e.hp -= n - blocked;
   };
   const foe = view.foes.find((e) => e.key === o.target);
@@ -301,7 +301,7 @@ function eventStep(run, policy) {
     tree: [["cut"]],
     dinner: [run.party.length < D.PARTY_MAX && run.shelf.length && ["swap"], hp < 0.7 && ["all"], R.itemRoom(run) > 1 && ["pocket"], ["lid"]],
     boxes: [hp > 0.85 && run.party.length === D.PARTY_MAX && ["large"], hp > 0.6 && ["middle"], hp > 0.35 && ["small"]],
-    witch: [["skin", (q) => q.row === "back"], ["hands", (q) => R.slotted(q).length > 1], ["blood", () => true]].map(([id, ok]) => { const q = R.party(run).find((x) => R.canDrink(run, x, id) && ok(x)); return q && [id, { pid: q.id }]; }),
+    witch: [["skin", (q) => q.row === "back"], ["hands", (q) => R.slotted(q).length > 1], ["blood", () => true]].map(([id, ok]) => { const q = R.party(run).find((x) => R.canDrink(x, id) && ok(x)); return q && [id, { pid: q.id }]; }),
     camera: [policy !== "noskills" && R.party(run).filter((q) => R.learnFull(q) && R.canRoom(q)).slice(0, 1).map((q) => ["double", { pid: q.id }])[0], ["all"], ["develop"]], friends: [["ines"]],
     tv: [(p.step === 0 || (p.step === 1 && hp > 0.6)) && ["watch"]],
   }[p.id];

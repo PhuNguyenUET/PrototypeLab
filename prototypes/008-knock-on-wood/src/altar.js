@@ -143,7 +143,7 @@ export const altar = {
     L.hemi.intensity = 0.62; fog.density = 0.034;
     s.offs.push(() => {
       for (const { o, p, c, d, i, a, e } of was) { o.position.copy(p); if (c !== undefined) { o.color.setHex(c); o.distance = d; o.intensity = i; o.decay = e; } if (a !== undefined) o.angle = a; }
-      L.base.spot = old.spot; L.base.fill = old.fill; fog.density = old.fog; L.hemi.intensity = old.hemi; spot.shadow.camera.far = old.far; stage.shadow.camera.near = old.near; spot.shadow.camera.updateProjectionMatrix();
+      L.base.spot = old.spot; L.base.fill = old.fill; fog.density = old.fog; L.hemi.intensity = old.hemi; spot.shadow.camera.far = old.far; stage.shadow.camera.near = old.near; stage.shadow.camera.updateProjectionMatrix(); spot.shadow.camera.updateProjectionMatrix();
     });
     s.red = 0; s.want = 1; s.under = 0;
     s.offs.push(W.onFrame((dt) => {
@@ -200,8 +200,9 @@ export const altar = {
     await this.hop(f, at(0.5, 0, BOWL.z + 0.95), { n: 2, turn: 0 });
     tween(1.6, (k) => { s.red = 0.25 * (1 - k); });
     W.camTo(VIEW.pos, VIEW.look, 1.6, VIEW.fov);
-    await wait(1.2);
-    f.removeFromParent();
+    await wait(0.6);
+    await St.join(e.who, f, (g, to) => this.hop(g, to, { n: 3, turn: this.facing ?? 0 }));
+    await wait(0.6);
   },
   /** Up the steps by itself, a hop to a drum beat. */
   async climb(g, { from = 0, to = STEPS, x = 0 } = {}) {

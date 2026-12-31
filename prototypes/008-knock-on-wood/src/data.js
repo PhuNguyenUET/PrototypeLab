@@ -300,7 +300,7 @@ export const STATUS = {
   loose:   { name: "Loose", icon: "split", text: "Each hit on it this turn deals that much more damage." },
   marked:  { name: "Counted", icon: "skull", text: "Turns left to live." },
   wall:    { name: "Shielding", icon: "shield-wall", text: "This turn, nothing behind it can be hit, not even by ranged attacks. To end this, kill it, make it Held or drag it into the back row." },
-  ward:    { name: "Ward", icon: "ward", text: "The next hit on it deals no damage. Each Ward stops one hit." },
+  ward:    { name: "Ward", icon: "ward", text: "Stops the damage of the next hit that gets past its Guard. Each Ward stops one hit." },
 };
 export const CRACK = 1.5, DULL = 2 / 3;
 
@@ -403,7 +403,7 @@ export const PASSIVES = {
   swallows: { name: "Hungry", icon: "swallow", text: `A swallowed piece loses ${N.swallowHurt} HP each turn. Deal ${N.swallowBreak} damage to free it.` },
   carver:  { name: "His Set", icon: "set", text: `At half HP, he gains ${N.carverSharp} Sharp and all your pieces get 2 Cracked.` },
   nest:    { name: "Nest", icon: "call", text: "Never attacks. Every second turn, it calls another enemy until you kill it or the lamp burns down." },
-  splits:  { name: "Splits", icon: "split", text: "When it dies, two small ones take its place, unless a hit on its whole row killed it." },
+  splits:  { name: "Splits", icon: "split", text: "When it dies, two small ones take its place and wait a turn, unless a hit on its whole row killed it." },
   fuse:    { name: "Before Sunrise", icon: "clock", text: "Throws things while it counts down. Then it hits all your pieces and dies." },
   thief:   { name: "Light Fingers", icon: "button", text: `Steals ${N.steal} Buttons with every hit, and runs away after turn ${N.thiefTurns}. Kill it before that to get twice as many back.` },
   watched: { name: "Don't Look Away", icon: "eye", text: "Skips its turn if one of your pieces aimed at it this turn." },
@@ -479,10 +479,11 @@ export const ACTS = [
 // never the same tag twice running. rule: waves (more come when a group falls) | hold (stand until turn n; more come) |
 // twins | captive (one of yours, until the first foe has lost a third) | dark. What each does is in DESIGN.md.
 // hp and dmg above scale every enemy of that board: its HP, and what its hits show.
-// Acts 1 to 3: the share of squares that are fights, where the gates stand (parts of the way; everybody stops there once),
-// and what else is on a board. Everything left over is an event.
+// Acts 1 to 3: the share of squares that are fights, by board (6 to 8 fights before the boss, mostly), where the gates stand (parts of the way;
+// everybody stops there once), and what else is on a board. Everything left over is an event. Only the gates are certain fights: the die finds
+// the others. maxQuiet: quiet squares in a row, by board. plenty: after that many fights no event starts another.
 // step: how many points of the carved trail lie between one square and the next, by board. side: squares on each side of a fork.
-export const BOARD = { step: { wood: 2, chapel: 2, deep: 1.5, house: 1.6 }, side: 3, fights: 0.38, gates: [1 / 6, 0.44, 0.72], mouth: 1, pedlar: 1, saw2: 0.3, chair: 0.5, tree2: 0.4, maxFights: 2, maxQuiet: 2 };
+export const BOARD = { step: { wood: 2, chapel: 2, deep: 1.5, house: 1.6 }, side: 3, fights: [0.22, 0.38, 0.38], plenty: 6, gates: [1 / 6, 0.44, 0.72], mouth: 1, pedlar: 1, saw2: 0.3, chair: 0.5, tree2: 0.4, maxFights: 2, maxQuiet: [3, 2, 2] };
 export const FIRST_SQUARES = ["fight", "event", "book", "fight"]; // the very first run, squares 1 to 4. The fourth is the first gate
 export const CAMP_BEFORE = 3;   // the last camp stands this many squares from the end. Everybody stops there
 export const KNOCKS = 3;        // free knocks on every board
@@ -548,7 +549,7 @@ export const ITEMS = {
   bulb:    { name: "Flash Bulb", icon: "dull", target: "enemy", ops: [{ st: "dull", n: 2 }, { st: "cracked", n: 2 }], effect: "Apply 2 Dull and 2 Cracked to one enemy", text: "Everybody look here." },
   blanket: { name: "Half a Blanket", icon: "shields", target: "none", ops: [{ guard: 11 }], effect: "All your pieces gain 11 Guard", text: "Somebody else has the other half." },
 };
-export const ITEM_TEXT = { full: "You can carry 3 consumables. Which one stays here?", kind: "Consumable", use: "Use it in a fight, before you ring the bell. Then it is gone.", got: "{name}: use it in a fight" };
+export const ITEM_TEXT = { full: "You can carry 3 consumables. Which one stays here?", kind: "Consumable", got: "{name}: use it in a fight" };
 /** What is in a chest, by what stood in front of it: cards to choose one from, relics to choose one from. fine: the skills are sharpened, and one of them is a rare one. */
 export const CHESTS = {
   plain: { cards: 3 }, elite: { cards: 4, fine: true, relics: 3, buttons: 25 },
@@ -997,7 +998,7 @@ export const EVENTS = {
     skin: { sanity: -2, say: "It drinks. Where the light falls on it the wood goes soft, like something that was never wood." },
     hands: { sanity: -2, say: "It drinks. Its hands come open, one finger after another, and stay like that." },
     blood: { sanity: -2, say: "It drinks. You wait for it to be full." },
-    note: "The piece that drinks this {cant} for {n} fights. After that: {then}. Only one of your pieces can ever drink from her bottles",
+    note: "The piece that drinks this {cant} for {n} fights. After that: {then}. Each piece can only drink once",
     leave: { label: "Nobody is thirsty", note: "Nothing is drunk", sanity: 3, say: "She is facing you now. You didn't see her turn." } },
   friends: { last: true, name: "What They Left", text: "A jacket, an umbrella and a telephone, laid out on the back of the board. Somebody has kept them dry.",
     tobias: { label: "Tobias's jacket", note: "All your pieces: +{max} max HP", max: 20, say: "You put it round them. The sleeves come undone by themselves." },
@@ -1010,7 +1011,7 @@ export const EVENTS = {
 export const TAKEN = { gone: "{name} is gone until you win a fight. It will come back significantly weaker.", back: "{name} is standing where it always stood. Its head is on backwards. It is significantly weaker.", card: "It was in the television for a while. It looks behind you when you talk to it." };
 /** What a boss can take from your pieces: whatever makes them stronger. (Guard only where it says so.) */
 export const STRIPS = ["sharp", "ward", "thorns", "steady", "focus"];
-export const EVENT_WHY = { again: "It has been down there once already.", items: "You can't carry any more.", two: "You need two.", done: "Done already.", sharpen: "Nothing to sharpen.", skills: "There is nothing left to learn.", room: "They have all the room there is.", brew: "One of them has drunk already. She only ever wanted the one.", cross: "They have nothing to give each other.", full: "There is no room for another." };
+export const EVENT_WHY = { again: "It has been down there once already.", items: "You can't carry any more.", two: "You need two.", done: "Done already.", sharpen: "Nothing to sharpen.", skills: "There is nothing left to learn.", room: "They have all the room there is.", brew: "None of your pieces can drink this.", cross: "They have nothing to give each other.", full: "There is no room for another." };
 export const CHAIR = {
   name: "Dice", text: "A shadow would like a game. Highest wins. She lets you go second.",
   stakes: [
@@ -1128,11 +1129,12 @@ export const DOOR_LINES = ["Locked. There isn't a keyhole on this side.", "It's 
 export const DOOR_FLOOR = "Four lines in the floorboards, from the front door back to the parlour. There is a shoe.";
 
 // The only hints there are. Each is shown once, ever, for a few seconds.
-export const HINTS = { item: "Use what you carry before you ring the bell.", knock: ["Don’t like the number?", "Knock on wood to throw the die again."], knocks: "{n} knocks on every board. If you like the number, do nothing.", lantern: "Find the lantern.", sit: "Sit down.", roll: "Throw the die.", fight: "Drag them where you want them. Click one and tell it what to do.", bell: "Ring the bell.", house: "The lamp won't last long.", rows: "Swords can't get past a front row. Bows and magic can.", run: "Hold Shift to run.", night: "The house has changed. Whatever you find is yours to keep.", many: "The table only holds so much.", bring: "In the cabinet by the front door, you can choose which three come with you." };
+export const HINTS = { item: "Use what lies in the tray before you ring the bell.", knock: ["Don’t like the number?", "Knock on wood to throw the die again."], knocks: "{n} knocks on every board. If you like the number, do nothing.", lantern: "Find the lantern.", sit: "Sit down.", roll: "Throw the die.", fight: "Drag them where you want them. Click one and tell it what to do.", bell: "Ring the bell.", house: "The lamp won't last long.", rows: "Swords can't get past a front row. Bows and magic can.", run: "Hold Shift to run.", night: "The house has changed. Whatever you find is yours to keep.", many: "The table only holds so much.", bring: "In the cabinet by the front door, you can choose which three come with you." };
 export const RULES = ["1. Everybody plays.", "2. What it lands on, happens.", "3. If you don't like it, knock.", "4. The game is over when somebody goes home."];
 
 export const FULL = { title: "The table is full", note: "One of them stays here.", leave: "Leave it here" };
 export const TEXT = {
+  watched: "One seems to take interest in your game.",
   title: "KNOCK ON WOOD", note: "Horror. Teenagers in danger. Blood and death, nothing graphic. No jumpscares.", headphones: "Wear headphones.", desktop: "This one needs a mouse and a keyboard.",
   gap: "Nobody moves up. Its place on the board stays empty, for now.", dug: "What is dead can be dug up. It won't be quite the same.", rung: "The bell has rung.", captive: "It is held over there.", lost: ["It splits down the middle. It is dark red inside.", "It falls over. It doesn't get up.", "Two halves. They don't quite match."], allGone: "There is nobody left on the board.",
   act: ["Something over there takes the board away. It has brought another.", "That one goes back into the dark, too. The next one is heavier.", "This is the last of them. You know this room."], sitDown: "The lamp has gone out. You feel your way back to the table.", swallowed: "It can still hear you.",

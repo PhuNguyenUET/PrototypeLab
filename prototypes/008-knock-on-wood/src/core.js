@@ -114,8 +114,8 @@ export const slotted = (p) => p.learnt.filter((s) => !s.extra && !s.lieu);
 export const slotsOf = (p) => D.SKILL_SLOTS + (p.room ? 1 : 0);
 export const learnFull = (p) => slotted(p).length >= slotsOf(p) - 1;
 export const canRoom = (p) => !p.room && !p.learnt.some((s) => s.extra);
-/** Only one of yours drinks from her bottles, in the whole game: as long as you have it, no other can. One bottle at a time, and each only once. */
-export const canDrink = (run, p, id) => !held(run).some((q) => q !== p && q.drunk) && !p.brew && !p.drunk?.includes(id) && (id !== "tongue" || canRoom(p));
+/** Each of yours drinks from her bottles once, whichever it is; another one can the next time she is met. */
+export const canDrink = (p, id) => !p.drunk?.length && (id !== "tongue" || canRoom(p));
 /** What it can't do while the bottle is still in it: "skill", "guard", "attack", "heal". */
 export const dry = (p, what) => !!p?.brew && D.BREWS[p.brew.id]?.no === what;
 export function drink(run, pid, id, events) {
@@ -131,8 +131,9 @@ export const forgettable = (p) => skillsOf(p).filter((s) => !s.extra);
 export function learn(run, pid, id, forget, events, up = false) {
   const p = run.pieces[pid];
   if (!p || !D.SKILLS[id] || D.SKILLS[id].own || !canLearn(p, id)) return false;
-  if (learnFull(p) && ownSkill(p)?.id === forget) { if (!trade(run, pid, forget, id, null, { up })) return false; events?.push({ t: "skill", who: pid, id }); return true; }
-  if (learnFull(p)) {
+  if (learnFull(p) && ownSkill(p)?.id === forget) { if (!trade(run, pid, forget, id, null, { up })) return false; events?.push({ t: "skill", who: pid, id, out: forget }); return true; }
+  const full = learnFull(p);
+  if (full) {
     const i = p.learnt.findIndex((s) => s.id === forget && !s.extra && !s.lieu);
     if (i < 0) return false;
     p.learnt.splice(i, 1);
@@ -140,7 +141,7 @@ export function learn(run, pid, id, forget, events, up = false) {
     if (p.slow) delete p.slow[forget];
   }
   p.learnt.push({ id, up });
-  events?.push({ t: "skill", who: pid, id });
+  events?.push({ t: "skill", who: pid, id, ...(full && { out: forget }) });
   return true;
 }
 /** Puts skill id where out was, for good; its own one can go as well. What had been done to the old one goes with it. */
@@ -333,6 +334,7 @@ export function omen(run, id, events) {
   const o = run.omens;
   if (id === "blood") { if (o.blood >= D.OMEN_BLOOD) return; o.blood++; }
   else { if (o[id]) return; o[id] = true; }
+  if (id === "doll") run.watched = run.stats.squares; // she is spoken of a little later (main.js)
   events?.push({ t: "omen", id });
 }
 

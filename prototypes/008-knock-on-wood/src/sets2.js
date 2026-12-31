@@ -148,9 +148,8 @@ export const MORE = {
       heap.userData.shape?.(0.5, 1);
       await wait(1);
       St.view(1.2);
-      await carry(f, V(x * 0.5, 0, 0.25), { turn: 0, dur: 0.9 });
-      await wait(0.4);
-      f.removeFromParent();
+      await St.join(e.who, f);
+      await wait(0.6);
     },
     async stroke(n) {
       const s = S(), g = s.spadeG;

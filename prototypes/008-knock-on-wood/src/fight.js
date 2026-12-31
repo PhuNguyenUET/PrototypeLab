@@ -116,6 +116,7 @@ export function startFight(run, kind, types, enc) {
     run.plain++;
   }
   if (!types) types = fightFor(run, kind);
+  run.brawls = (run.brawls || 0) + 1;
   const events = [];
   run.roll = null;
   const f = run.fight = { kind, types: [...types], turn: 0, foes: [], pieces: {}, nextKey: 1, over: null, milk: false, tooth: false, bell: false,
@@ -389,7 +390,7 @@ function guardUp(run, who, n, events) {
   events.push({ t: "guard", who, n, guard: q.guard });
 }
 
-/** A blow (or rot) lands on an enemy, after all the multipliers. Returns HP lost. parts: {sum, mul} to be shown. */
+/** A blow (or rot) lands on an enemy, after all the multipliers. Returns HP lost. parts: {sum, mul} to be shown, for a blow of one of yours. */
 export function hurtFoe(run, e, n, by, events, through = false, parts) {
   const f = run.fight;
   if (!e || e.hp <= 0 || !f.foes.includes(e)) return 0;
@@ -397,6 +398,8 @@ export function hurtFoe(run, e, n, by, events, through = false, parts) {
   let blocked = 0;
   if (!through) { blocked = Math.min(e.guard, n); e.guard -= blocked; n -= blocked; }
   if (blocked) events.push({ t: "block", who: e.key, by, n: blocked, guard: e.guard, hp: e.hp });
+  // Ward stops a blow (not thorns, splinters or rot), and only what got past the Guard
+  if (n > 0 && parts && wardOff(e, e.key, by, events)) { e.flags.spill = 0; return 0; }
   const lost = Math.min(e.hp, n);
   e.flags.spill = n - lost;
   e.hp -= lost;
@@ -462,7 +465,7 @@ function killFoe(run, e, events) {
   // a pair on one string: the other raises it, if it is still up when their turn is over
   if (f.twins?.includes(e.key)) f.raise = { type: e.type, key: e.key };
   // a fairy ring falls into two small ones, unless the blow took a whole row
-  if (traitOf(e) === "splits" && !f.wide) for (let i = 0; i < 2; i++) planNew(run, addFoe(run, "spore", {}, events), events);
+  if (traitOf(e) === "splits" && !f.wide) for (let i = 0; i < 2; i++) planNew(run, addFoe(run, "spore", { flags: { woke: true } }, events), events); // they have only just stood up: nothing yet, this turn
   for (const o of f.foes) if (traitOf(o) === "alone") status(run, o.key, "sharp", D.TRAITS.alone, events);
   if (traitOf(e) === "mourned") for (const o of f.foes) status(run, o.key, "sharp", D.TRAITS.mourned, events);
   if (traitOf(e) === "spills" && !has(run, "soap")) for (const id of free(run)) status(run, id, "rot", D.TRAITS.spills, events);
@@ -567,6 +570,14 @@ function fall(run, pid, events) {
   }
 }
 
+/** One Ward for one hit, on either side: true if it had any. q: whose it is, who: its id or key. */
+function wardOff(q, who, by, events) {
+  if (!(q.st.ward > 0)) return false;
+  events.push({ t: "miss", who, by, why: "ward" });
+  if (!--q.st.ward) delete q.st.ward;
+  events.push({ t: "status", who, st: "ward", n: q.st.ward || 0 });
+  return true;
+}
 /** An enemy hit on one piece: Sharp/Dull are in n already. */
 function hitPiece(run, e, pid, n, events, m = {}) {
   const f = run.fight;
@@ -577,11 +588,6 @@ function hitPiece(run, e, pid, n, events, m = {}) {
   if (!q || q.swallowed || q.captive) return;
   const by = e.key;
   if (q.st.hidden) { events.push({ t: "miss", who: pid, by }); return; }
-  if (q.st.ward > 0) {
-    events.push({ t: "miss", who: pid, by, why: "ward" });
-    if (q.st.ward > 1) status(run, pid, "ward", q.st.ward - 1, events, true); else { delete q.st.ward; events.push({ t: "status", who: pid, st: "ward", n: 0 }); }
-    return;
-  }
   if (has(run, "milk") && !f.milk) { f.milk = true; events.push({ t: "miss", who: pid, by }); return; }
   if (pid === "gambler" && posted(run, pid)) { q.dodged = true; events.push({ t: "miss", who: pid, by }); return; }
   if (q.st.cracked) n *= D.CRACK;
@@ -599,11 +605,14 @@ function hitPiece(run, e, pid, n, events, m = {}) {
   n -= blocked;
   if (blocked) events.push({ t: "block", who: pid, by, n: blocked, guard: q.guard, hp: p.hp });
   const thorns = (q.st.thorns || 0) + (has(run, "splinter") ? D.KEEP_N.splinter : 0) + (q.row === "front" && f.pieces.monk && posted(run, "monk") ? D.POST.monk : 0);
+  // Ward takes what got past the Guard, and only that
+  const warded = n > 0 && wardOff(q, pid, by, events);
+  if (warded) n = 0;
   if (n > 0) hurtPiece(run, pid, n, by, events);
   // what comes with the blow, if it got through
   if (m.inf && n > 0 && !f.over && f.pieces[pid] && !(m.inf[0] === "rot" && has(run, "soap"))) status(run, pid, m.inf[0], m.inf[1], events);
   // the Hand takes a Button or two with every blow that arrives
-  if (traitOf(e) === "thief" && run.buttons > 0) {
+  if (traitOf(e) === "thief" && !warded && run.buttons > 0) {
     const took = Math.min(run.buttons, D.TRAITS.steal);
     e.flags.took = (e.flags.took || 0) + took;
     C.addButtons(run, -took, events);
@@ -1159,16 +1168,11 @@ function strike(run, pid, e, value, events, more) {
   if (q.st.dull) { n *= D.DULL; mul.push(["dull", "×⅔"]); }
   if (e.st.cracked) { n *= D.CRACK; mul.push(["cracked", "×1.5"]); }
   if (traitOf(e) === "shy" && !e.flags.shy) { e.flags.shy = true; n *= 0.5; mul.push(["hide", "×½"]); }
-  const thorns = e.st.thorns || 0;
-  if (e.st.ward > 0) {
-    events.push({ t: "miss", who: e.key, by: pid, why: "ward" });
-    if (e.st.ward > 1) status(run, e.key, "ward", e.st.ward - 1, events, true); else unset(run, e, "ward", events);
-    return 0;
-  }
+  const thorns = e.st.thorns || 0, ward = e.st.ward || 0;
   const lost = hurtFoe(run, e, Math.ceil(n - 1e-9), pid, events, false, { mul });
   const kill = D.HABITS[run.pieces[pid].passive]?.kill;
   if (kill && !run.fight.foes.includes(e) && !run.fight.over && run.fight.pieces[pid]) status(run, pid, "sharp", kill, events);
-  if (D.BACK[run.pieces[pid].back]?.rot && e.hp > 0) status(run, e.key, "rot", D.BACK[run.pieces[pid].back].rot, events);
+  if (D.BACK[run.pieces[pid].back]?.rot && e.hp > 0 && (e.st.ward || 0) >= ward) status(run, e.key, "rot", D.BACK[run.pieces[pid].back].rot, events);
   if (thorns && run.fight.pieces[pid]) {
     const blocked = Math.min(q.guard, thorns);
     q.guard -= blocked;
@@ -1298,8 +1302,9 @@ export function itemTargets(run, i) {
   if (!f || f.over || f.ringing || f.offer || !x) return [];
   if (x.target === "enemy") return f.foes.filter((e) => !shielded(run, e)).map((e) => e.key);
   const all = free(run);
-  if (x.target === "none") return all.length ? [null] : [];
-  return all.filter((id) => x.ops.every((o) => (o.heal ? run.pieces[id].hp < run.pieces[id].max : o.ready ? resting(run, id).length : true)));
+  // nothing is spent on somebody whom a bottle keeps from having any of it
+  if (x.target === "none") return all.some((id) => !x.ops.every((o) => o.guard && C.dry(run.pieces[id], "guard"))) ? [null] : [];
+  return all.filter((id) => x.ops.every((o) => (o.heal ? run.pieces[id].hp < run.pieces[id].max && !C.dry(run.pieces[id], "heal") : o.ready ? resting(run, id).length : true)));
 }
 const resting = (run, pid) => Object.entries(run.fight.pieces[pid].cds).filter(([id, n]) => n > 0 && !D.SKILLS[id]?.slow).map(([id]) => id);
 /** Before the bell, and nobody's order. */

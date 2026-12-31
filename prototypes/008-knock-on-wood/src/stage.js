@@ -151,6 +151,23 @@ export function lineUp() {
     S.men.set(id, { id, g, home, head: r.pieces[id].head });
   });
 }
+/**
+ * Somebody who wasn't there takes a place in the line: the others move up first, each to where it stands now that there is one more.
+ * way: how the set moves a figure (g, to) if not by hand.
+ */
+export async function join(id, g, way = (f, to) => carry(f, to, { turn: S.set.facing ?? (to.x > 0.01 ? -0.4 : 0.4), dur: 0.9 })) {
+  const r = run(), ids = [...r.party, ...r.shelf], move = [];
+  const was = S.men.get(id);
+  if (was && was.g !== g) was.g.removeFromParent();
+  ids.forEach((x, i) => {
+    const home = (S.set.home || HOME)(i, ids.length, r.shelf.includes(x)), m = S.men.get(x);
+    if (x === id) S.men.set(id, { id, g, home, head: r.pieces[id].head });
+    else if (m) { m.home = home; if (m.g.position.distanceTo(home) > 0.004) move.push(way(m.g, home)); }
+  });
+  await Promise.all(move);
+  const own = S.men.get(id);
+  if (own) await way(g, own.home);
+}
 export const man = (id) => S.men.get(id);
 /** Lifts a figure and sets it down somewhere else (y: how high above the table it ends). */
 export async function carry(g, to, { dur = 0.75, high = 0.09, turn, quiet } = {}) {

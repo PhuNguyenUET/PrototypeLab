@@ -34,7 +34,7 @@ Board roll: `{kind:"board", die, value, fixed}`.
 ## State
 - `run`: as before (`v` is 6; older saved runs are dropped, meta is kept), plus `omens{blood 0..6, red, soil, doll}`,
   `warmed{pid:n}`, `lastEvent`, `heirlooms{id:level}`, `tally` (milestone counters), `ringUsed`, `foesNext{sharp?}`, `met[]` (encounter ids "act:i"), `lastTag`, `plain` (plain fights on this board).
-  `omens` except `blood` reset on a new board.
+  `omens` except `blood` reset on a new board. `watched`: the square on which the doll sat down (`null` once it has been spoken of).
 - `nodes[i]`: `{id,x,z,a,lane,fork,next[],kind,stop}`. kind: start fight elite boss event camp saw mouth pedlar chair book. `via[k]`: the trail points between this square and `next[k]`.
   (`hand piece trap blank` are gone.) `stop: true`: a gate (put a statue there); everybody stops until it is in `run.visited`.
 - `pieces[pid]`: as before; a `learnt` entry may be `{id, up, extra:true}` (from the circle: over the slot limit, never forgotten).
@@ -93,9 +93,9 @@ An act's sub-choice (reward, sharpen, keepsake, carve, piece) is pushed BEFORE t
 | `tray` (more) | open (piece, then a skill): a skill out, 1 of 3 sharpened ones with a mod in | | every act |
 | `dinner` (more) | pocket: 2 consumables | | every act |
 | `camera` (more) | both (two): they swap their own skills, sharpened; double (room): `p.room = 1`, then 1 of 3 skills | | every act |
-| `witch` | tongue, skin, hands, blood (brew: `canDrink(run, p, id)`), leave | | every act |
+| `witch` | tongue, skin, hands, blood (brew: `canDrink(p, id)`), leave | | every act |
 
-`p.brew = {id, left}` (`BREWS`): `dry(p, "skill"|"guard"|"attack"|"heal")` is what it can't do. Every fight won with it takes one off `left` (`finishFight`); at 0 comes `{t:"sober",who,id}` and the gift. `p.drunk`: what it has had.
+`p.brew = {id, left}` (`BREWS`): `dry(p, "skill"|"guard"|"attack"|"heal")` is what it can't do. Every fight won with it takes one off `left` (`finishFight`); at 0 comes `{t:"sober",who,id}` and the gift. `p.drunk`: what it has had (one bottle for each piece, ever).
 `need: "room"` -> a `pid` with `canRoom(p)`. `slotsOf(p)`: how many skills it can hold. `p.passive`: one of `HABITS`; a reward option `{kind:"passive", id}` sets it.
 The blade: offers `{head, stroke, skill}`; `p.stroke` one of `STROKES`, `p.brought` the skill that came with the head; `basicOf(p)`, `guardOf(p)`: its Attack and its Guard now.
 
@@ -119,12 +119,12 @@ The blade: offers `{head, stroke, skill}`; `p.stroke` one of `STROKES`, `p.broug
 
 ## Events (`{t, ...}`)
 Fight: `turn{n}` `plan{who,icons,text}` `use{who,id,die,n,target,rep?}` `again{who,by}` (who will act twice; by pid or "spareKey")
-`act{who}` `skip{who}` `toll{id,who}` (what a part of you costs, by relic) `hit{who,by,n,hp,guard}` `block` `miss{who,by}` `heal{who,n,hp}` `guard{who,n,guard}` `status{who,st,n}`
+`act{who}` `skip{who}` `toll{id,who}` (what a part of you costs, by relic) `hit{who,by,n,hp,guard}` `block` `miss{who,by,why?}` (why "ward": after a `block`, if there was Guard) `heal{who,n,hp}` `guard{who,n,guard}` `status{who,st,n}`
 `row{who,row}` `call{who,type,row,hp}` `die{who}` `wake{who}` `swallow{who,by}` `release{who}` `won`. A lost fight ends with `over{won:false}`.
 Board and choices: `move{who:"statue",from,to}` `land{node,kind}` `verse{kind,text}` (kind: the square's, or the event's behind a door) `event{id}` `say{text}` `dice{mine,theirs}`
 `omen{id: blood|red|soil|doll}` `bundle{i,got}` `taken{who}` (then `lose`) `heirloom{id,level}`
 `join{who,where}` `lose{who,how}` `die{who}` `carve{who,stat,n}` `max{who,n,hp,max}` `saw{who,head,from,hp,max}`
-`skill{who,id}` `sharpen{who,id}` `keepsake{id}` `relic{id}` `head{id}` `buttons{n,total}` `knocks{n,total}` `puzzle{id,text}` `page{i,text}` `board{act}` `over{won,ending?}`.
+`skill{who,id,out?}` (out: what it forgot for it) `sharpen{who,id}` `keepsake{id}` `relic{id}` `head{id}` `buttons{n,total}` `knocks{n,total}` `puzzle{id,text}` `page{i,text}` `board{act}` `over{won,ending?}`.
 Removed: `nailed`. Sanity never appears in events.
 
 ## The view
@@ -137,5 +137,7 @@ Removed: `nailed`. Sanity never appears in events.
 - `W.rest(…, {key})` remembers how far something had to be moved until it touched.
 
 ## Other changes the view will meet
+`run.brawls` counts the fights begun on this board (`layBoard` sets it to 0); from `D.BOARD.plenty` on, no event is a hidden fight. `D.BOARD.fights` and `D.BOARD.maxQuiet` hold one number per board.
+
 `D.EVENTS` is new; `D.BLANK`, `D.TRAPS`, `D.HAND_TEXT`, `D.SHARES` are gone (`D.BOARD` instead). What was cut from you costs something by chance (`D.TOLL`):
 `ringBell` may drop one order (voice), `run.roll.slip` is a die that slipped (finger). Keepsake `hinge`: a Held piece may still change row.

@@ -239,16 +239,16 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .print strong { font-weight: 400; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .toasts { position: absolute; z-index: 7; left: 12px; bottom: 56px; display: grid; gap: 5px; justify-items: start; pointer-events: none; }
-.layer--hud:has(.belt) ~ .toasts { left: calc(24px + 58px * var(--ui, 1)); }
 .toast { display: flex; align-items: center; gap: 6px; padding: 4px 11px; font-size: 15px; animation: rise 0.3s; }
 
 /* ---------- corners ---------- */
 .purse { position: absolute; left: 14px; bottom: 12px; display: flex; gap: 16px; font-size: 22px; text-shadow: 0 1px 3px #000; }
-.belt { position: absolute; left: 14px; bottom: 52px; display: flex; flex-direction: column-reverse; gap: 8px; }
-.beltbtn { width: 58px; height: 58px; padding: 4px; border-radius: 6px; background: #140c07cc; border: 1px solid #b59a6a88; color: var(--bone); font-size: 30px; display: grid; place-items: center; pointer-events: auto; }
+/* only for the keyboard: what is seen lies on the table */
+.belt { position: absolute; right: 14px; top: 64px; display: flex; flex-direction: column-reverse; gap: 8px; }
+.beltbtn { width: 58px; height: 58px; padding: 4px; border-radius: 6px; background: #140c07cc; border: 1px solid #b59a6a88; color: var(--bone); font-size: 30px; display: grid; place-items: center; opacity: 0; pointer-events: none; }
+.beltbtn:focus-visible { opacity: 1; }
 .beltbtn .relicpic { width: 48px; height: 48px; }
-.beltbtn:hover, .beltbtn--on { border-color: var(--bone); background: #2a1a0ecc; }
-.beltbtn--off { opacity: 0.45; }
+.beltbtn--off:focus-visible { opacity: 0.45; }
 .layer--screen .purse, .spread__foot .purse { position: static; }
 .corner { position: absolute; right: 10px; top: 10px; display: flex; gap: 8px; }
 .cornerbtn { width: 40px; height: 40px; border-radius: 50%; background: #140c07cc; border: 1px solid #b59a6a88; color: var(--bone); font-size: 20px; display: grid; place-items: center; padding: 0; }

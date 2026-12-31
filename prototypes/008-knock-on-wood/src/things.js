@@ -341,6 +341,9 @@ const MAKE = {
     const end = drawn("gauzeend", 256, 256, (x) => { x.fillStyle = "#cfc5ad"; x.fillRect(0, 0, 256, 256); x.strokeStyle = "rgba(70,56,38,.7)"; x.lineWidth = 2.4; x.beginPath(); for (let a = 0; a < 88; a += 0.1) x.lineTo(128 + Math.cos(a) * a * 1.42, 128 + Math.sin(a) * a * 1.42); x.stroke(); });
     put(g, bend(new THREE.CylinderGeometry(0.0125, 0.0125, 0.028, 80, 10), (v) => { const a = Math.atan2(v.z, v.x), k = 1 + 0.02 * Math.sin(a * 2 + 1) + 0.008 * Math.sin(a * 9); v.x *= k; v.z *= k; }), [weave, end, end], 0, 0.0125, 0, 0, 0, Math.PI / 2);
     put(g, bend(new THREE.PlaneGeometry(0.027, 0.04, 20, 60).rotateX(UP), (v) => { const t = (v.z + 0.02) / 0.04; v.y = 0.0005 + 0.0022 * Math.sin(t * 7) * t * (1 - 0.4 * t) + 0.0006 * Math.sin(v.x * 500) * t; v.x += 0.006 * t * t; }), weave, 0, 0.0004, 0.02);
+    // the paper band it was sold in
+    const band = drawn("gauzeband", 1024, 128, (x) => { old(x, 1024, 128, "#e4dac0"); x.fillStyle = "#2f4f63"; for (const y of [6, 112]) x.fillRect(0, y, 1024, 10); for (const px of [128, 384, 640, 896]) say(x, "GAUZE", px, 66, `bold 64px ${FELL}`, "#7a1f18"); }, { side: THREE.DoubleSide });
+    put(g, bend(new THREE.CylinderGeometry(0.01305, 0.01305, 0.0118, 90, 1, true), (v) => { const a = Math.atan2(v.z, v.x), k = 1 + 0.02 * Math.sin(a * 2 + 1); v.x *= k; v.z *= k; }), band, 0, 0.0125, 0, 0, 0, Math.PI / 2);
     return lay(g, 0, 0.55);
   },
   salts() {
@@ -359,9 +362,9 @@ const MAKE = {
     return lay(g, 0.1, 0.5, 0.03);
   },
   grubs() {
-    const g = new THREE.Group(), tin = metal("dull"), pale = gloss(0xd3c6a2, { roughness: 0.45 }), head = plain(0x5a2f14), side = drawn("grubs", 640, 130, (x) => { old(x, 640, 130, "#5c6a4a"); x.strokeStyle = "#d9c890"; x.lineWidth = 4; x.strokeRect(6, 12, 628, 106); for (const px of [160, 480]) say(x, "BEST GRUBS", px, 68, `bold 52px ${FELL}`, "#e5d6a4"); });
+    const g = new THREE.Group(), tin = metal("dull"), pale = gloss(0xd3c6a2, { roughness: 0.45 }), head = plain(0x5a2f14), side = drawn("grubs", 1536, 128, (x) => { old(x, 1536, 128, "#6f7f52"); x.fillStyle = "#7a2418"; x.fillRect(0, 26, 1536, 76); x.fillStyle = "#e2d09a"; for (const y of [18, 104]) x.fillRect(0, y, 1536, 6); for (const px of [192, 576, 960, 1344]) say(x, "BEST GRUBS", px, 66, `bold 58px ${FELL}`, "#f0e2b4"); });
     put(g, turn([[0, 0.0006], [0.0178, 0.0006], [0.0186, 0.0014], [0.0186, 0.0128], [0.0192, 0.0136], [0.0184, 0.0142], [0.0177, 0.0134], [0.0177, 0.002], [0, 0.002]], { seg: 80 }), tin);
-    put(g, new THREE.CylinderGeometry(0.01875, 0.01875, 0.0098, 80, 1, true), side, 0, 0.0071, 0);
+    put(g, new THREE.CylinderGeometry(0.01875, 0.01875, 0.0098, 80, 1, true), side, 0, 0.0071, 0, 0, -0.5, 0);
     put(g, new THREE.CylinderGeometry(0.0174, 0.0174, 0.006, 48), plain(0x2a1c10, { roughness: 1 }), 0, 0.0052, 0);
     for (let i = 0; i < 13; i++) { const a = i * 2.4, d = 0.0128 * Math.sqrt((i + 0.4) / 13), t = i * 1.9, c = Math.cos(t), s = Math.sin(t), x = Math.cos(a) * d, z = Math.sin(a) * d, L = 0.0042 + (i % 3) * 0.0007;
       const at = (k, up) => [x + c * k + s * up * 0.4, 0.0092 + up + (i % 4) * 0.0007, z + s * k - c * up * 0.4], p = [at(-L, 0), at(-L * 0.45, 0.0016), at(L * 0.35, 0.0018), at(L, 0.0003)];
@@ -380,10 +383,37 @@ const MAKE = {
     return lay(g, 0, 0.5, 1.28);
   },
   blanket() {
-    const g = new THREE.Group(), plaid = drawn("plaid", 256, 256, (x) => { x.fillStyle = "#4a3a33"; x.fillRect(0, 0, 256, 256); for (const [p, w, c] of [[30, 40, "rgba(118,34,26,.7)"], [150, 46, "rgba(36,58,52,.75)"], [96, 6, "rgba(206,180,120,.6)"], [226, 6, "rgba(206,180,120,.6)"]]) { x.fillStyle = c; x.fillRect(p, 0, w, 256); x.fillRect(0, p, 256, w); } fibres(x, 256, 256, 0.22, 2600); }, { roughness: 1, side: THREE.DoubleSide });
-    for (let i = 0; i < 4; i++) put(g, bend(rbox(0.042 - i * 0.0012, 0.0052, 0.03 - i * 0.0008, 0.0025, 10), (v) => { v.y += 0.0007 * Math.sin(v.x * 160 + i * 2) * Math.cos(v.z * 190 + i) - 5 * v.x * v.x * (i > 1 ? 1 : 0.2); }), plaid, 0.0004 * ((i * 7) % 3 - 1), 0.0028 + i * 0.0049, 0.0003 * (i % 2), 0, 0.03 * ((i * 5) % 3 - 1), 0);
-    // where it was torn in two
-    for (let i = 0; i < 22; i++) { const z = -0.0135 + i * 0.0013, n = 0.003 + 0.0024 * ((i * 7) % 5) / 5; put(g, sweep([[0.0205, 0.0172, z], [0.0205 + n * 0.6, 0.0166, z + 0.0004 * ((i % 3) - 1)], [0.0205 + n, 0.0145 - n * 0.5, z + 0.0006 * ((i % 3) - 1)]], 0.00034, { seg: 12, sides: 6 }), plaid); }
+    const g = new THREE.Group(), S = 512, plaid = drawn("plaid", S, S, (x) => {
+      x.fillStyle = "#5a4238"; x.fillRect(0, 0, S, S);
+      for (const [p, w, c] of [[40, 110, "rgba(142,38,28,.62)"], [290, 120, "rgba(38,70,62,.66)"], [196, 14, "rgba(222,196,136,.7)"], [222, 6, "rgba(222,196,136,.6)"], [460, 14, "rgba(222,196,136,.7)"]]) { x.fillStyle = c; x.fillRect(p, 0, w, S); x.fillRect(0, p, S, w); }
+      x.strokeStyle = "rgba(18,8,6,.2)"; x.lineWidth = 1.4; for (let i = -S; i < S; i += 5) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + S, S); x.stroke(); }
+      fibres(x, S, S, 0.2, 5200);
+    }, { roughness: 1, side: THREE.DoubleSide });
+    // seen from the side it goes to and fro four times; both faces of the wool are drawn, a little apart
+    const W2 = 0.0185, H = 0.0056, N = 4, line = [], thick = 0.0019;
+    for (let i = 0; i < N; i++) {
+      const s = i % 2 ? -1 : 1, y = 0.0021 + i * H, short = i === N - 1 ? 0.004 : 0;
+      for (let k = 0; k <= 26; k++) line.push([s * (-W2 + (2 * W2 - short) * (k / 26)), y]);
+      if (i < N - 1) for (let k = 1; k < 12; k++) { const u = -Math.PI / 2 + (Math.PI * k) / 12; line.push([s * (W2 + (H / 2) * Math.cos(u)), y + H / 2 + (H / 2) * Math.sin(u)]); }
+    }
+    const M = line.length, C = 28, at = [], uv = [], idx = [];
+    let run = 0;
+    const long = line.map(([x, y], i) => (run += i ? Math.hypot(x - line[i - 1][0], y - line[i - 1][1]) : 0));
+    const ring = 2 * M;
+    for (let c = 0; c <= C; c++) for (let j = 0; j < ring; j++) {
+      const i = j < M ? j : ring - 1 - j, side = j < M ? 1 : -1, p = line[Math.max(0, i - 1)], n = line[Math.min(M - 1, i + 1)], l = Math.hypot(n[0] - p[0], n[1] - p[1]) || 1, z = -0.0165 + (0.033 * c) / C, edge = Math.abs(c / C - 0.5) * 2;
+      const nx = -(n[1] - p[1]) / l, ny = (n[0] - p[0]) / l, th = thick * (edge > 0.93 ? 1 - 6 * (edge - 0.93) : 1), [x, y] = line[i], up = y / (N * H);
+      at.push(x + nx * th * side + 0.0011 * Math.sin(z * 210 + y * 700), y + ny * th * side + up * (0.0012 * Math.sin(x * 150 + 1) * Math.cos(z * 130) - 3.2 * x * x - 2.4 * z * z), z * (1 + 0.03 * Math.sin(y * 900 + 2)));
+      uv.push(long[i] / 0.036, (z + 0.0165) / 0.036);
+      if (c < C) { const j2 = (j + 1) % ring, a0 = c * ring + j, a1 = c * ring + j2, b0 = a0 + ring, b1 = a1 + ring; idx.push(a0, b0, a1, a1, b0, b1); }
+    }
+    const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)).setIndex(idx);
+    geo.computeVertexNormals();
+    plaid.map.wrapS = plaid.map.wrapT = THREE.RepeatWrapping;
+    put(g, geo, plaid);
+    // where it was torn in two: the threads hang over the edge
+    const [ex, ey] = line[M - 1], wool = [plain(0x7a3a2c, { roughness: 1 }), plain(0x3f5a50, { roughness: 1 }), plain(0xb8a272, { roughness: 1 })];
+    for (let i = 0; i < 30; i++) { const z = -0.0158 + i * 0.00109, n = 0.0036 + 0.0034 * ((i * 7) % 5) / 5, s = Math.sign(ex), w = 0.0005 * ((i % 3) - 1); put(g, sweep([[ex - s * 0.002, ey - 0.0002, z], [ex + s * n * 0.5, ey - 0.0003, z + w], [ex + s * n, ey - 0.0016 - n * 0.3, z + w * 2]], 0.0004, { seg: 12, sides: 7 }), wool[(i * 5) % 7 % 3]); }
     return lay(g, 0, 0.4);
   },
   // --- what the bosses leave

@@ -8,6 +8,7 @@ import * as Relics from "./relics.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
 import * as T from "./table.js";
+import * as Pocket from "./pocket.js";
 import * as Keep from "./keep.js";
 import { flame } from "./stage.js";
 import { candle as waxCandle } from "./things.js";
@@ -559,7 +560,6 @@ export function use(i) {
   F.using = { i, x, targets, tone: itemTone(x) };
   if (x.target === "none") return void spend(null);
   for (const key of targets) F.markers.push(marker(key, F.using.tone));
-  document.querySelector(`.beltbtn[data-item="${i}"]`)?.classList.add("beltbtn--on");
   refresh();
 }
 function drop(redraw = true) {
@@ -567,18 +567,17 @@ function drop(redraw = true) {
   F.using = F.over = null;
   clearMarkers();
   U.thread(null);
-  document.querySelector(".beltbtn--on")?.classList.remove("beltbtn--on");
   if (redraw) refresh();
 }
 async function spend(target) {
-  const f = F, go = f.ready, { i } = f.using, id = R.items(run())[i];
+  const f = F, go = f.ready, { i } = f.using, id = R.items(run())[i], from = Pocket.at(i);
   f.ready = null; // nothing else until it has done its work
   drop(false);
   const events = R.useItem(run(), i, target);
   T.T.ctx.commit();
   f.hud?.();
   refresh();
-  if (events.length) { await shown(id, target); await play(events); }
+  if (events.length) { await shown(id, target, from); await play(events); }
   if (F !== f || !run()?.fight) return;
   f.fast = false;
   sync();
@@ -587,14 +586,15 @@ async function spend(target) {
   refresh();
 }
 /** It is held over whoever it is for, turned over, and is no more. */
-async function shown(id, target) {
+async function shown(id, target, from) {
   const who = target ? [unit(target)] : living("you").filter((u) => !u.swallowed), g = new THREE.Group(), it = Relics.model(id), at = new THREE.Vector3();
   for (const u of who) at.add(chest(u));
   at.divideScalar(who.length).add(new THREE.Vector3(0, 0.1, 0.05));
   it.scale.multiplyScalar(id === "blanket" ? 2.6 : 1.5);
   g.add(it); g.position.copy(at); F.group.add(g);
   A.play({ gauze: "paper2", salts: "glass2", sweet: "paper1", grubs: "metal2", bulb: "switch", blanket: "paper3" }[id], { gain: 0.32, rate: id === "blanket" ? 0.6 : 0.9, pos: at.toArray() });
-  await tween(0.5, (k) => { g.position.y = at.y + 0.09 * (1 - k); g.scale.setScalar(0.4 + 0.6 * k); g.rotation.y = 0.8 * (1 - k); });
+  from ??= at.clone().setY(at.y + 0.09);
+  await tween(0.5, (k) => { g.position.lerpVectors(from, at, k); g.position.y += 0.07 * Math.sin(Math.PI * k); g.scale.setScalar(0.4 + 0.6 * k); g.rotation.y = 0.8 * (1 - k); });
   await beat(0.25);
   if (id === "bulb") { const l = new THREE.PointLight(0xfff2dc, 0, 2.4, 1.3), top = G.reducedFlicker ? 0.8 : 3; l.position.copy(at); F.group.add(l); A.play("noise_01", { gain: 0.14, rate: 2, dur: 0.3 }); await tween(0.06, (k) => (l.intensity = top * k)); await tween(0.5, (k) => (l.intensity = top * (1 - k) ** 2)); l.removeFromParent(); }
   const wide = id === "blanket";
@@ -757,6 +757,7 @@ const handlers = {
     if (!F) return;
     if (F.swallowClick) { F.swallowClick = false; return; }
     if (!canOrder()) { F.fast = true; return; }
+    if (hit?.kind === "item") return use(hit.i);
     if (F.using) return hit && F.using.targets.includes(hit.key) ? void spend(hit.key) : drop();
     if (hit?.kind === "bell") return give({ type: "bell" });
     if (F.aim) {
@@ -951,7 +952,8 @@ async function play(events) {
         break;
       }
       case "lost": if (u) { A.play("creak", { gain: 0.14, rate: 1.2, dur: 0.4, pos: u.g.position.toArray() }); U.floater(over(u), [U.ico("target"), D.UI.lost], "guard"); refresh(); await beat(0.45); } break;
-      case "miss": if (u) { if (e.why === "ward") { await home(); rock(u, 0.2); A.play("knock2", { gain: 0.3, low: 700, pos: u.g.position.toArray() }); } U.floater(over(u), e.why === "ward" ? [U.ico("ward"), "Ward"] : "nothing", "guard"); await beat(0.3); } break;
+      // the blow comes all the same, whatever stops it
+      case "miss": if (u) { if (by && by !== u && !by.dead && mover !== by.key + e.who) { await home(); back = await lunge(by, u); mover = by.key + e.who; } if (e.why === "ward") { rock(u, 0.3, by && by !== u ? by : null); A.play("knock2", { gain: 0.3, low: 700, pos: u.g.position.toArray() }); } U.floater(over(u), e.why === "ward" ? [U.ico("ward"), "Ward"] : "nothing", "guard"); await beat(0.3); } break;
       case "heal": if (u) { u.hp = e.hp; if (e.n > 0) { U.floater(over(u), [U.ico("heal"), "+" + e.n], "heal"); tag(u); await beat(0.25); } } break;
       case "guard": if (u) { u.guard = e.guard; tag(u); if (e.n > 0) { A.clack(u.g.position.toArray(), 0.2); U.floater(over(u), [U.ico("shield"), "+" + e.n], "guard"); await beat(0.2); } } break;
       case "status": {
@@ -1205,10 +1207,10 @@ function frame() {
   for (const m of F.markers) m.rotation.y = G.time * 2;
   for (const m of F.threads) m.userData.run?.(G.time);
   for (const m of Object.values(F.lit)) m.material.opacity = G.reducedFlicker ? 0.2 : 0.17 + 0.07 * Math.sin(G.time * 2.4);
-  const mine = F.using && document.querySelector(".beltbtn--on");
+  Pocket.state(canOrder(), F.using?.i ?? -1);
+  const mine = F.using && Pocket.at(F.using.i);
   if (mine) {
-    const b = mine.getBoundingClientRect(), o = U.root.getBoundingClientRect();
-    U.thread({ x: b.right - o.left, y: b.top + b.height / 2 - o.top }, unit(F.over) ? W.project(chest(unit(F.over))) : U.mouse, F.using.tone);
+    U.thread(W.project(mine), unit(F.over) ? W.project(chest(unit(F.over))) : U.mouse, F.using.tone);
   } else if (F.aim && F.lifted) {
     const from = W.project(chest(F.lifted));
     const to = unit(F.over) ? W.project(chest(unit(F.over))) : U.mouse;

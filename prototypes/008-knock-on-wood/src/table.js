@@ -48,7 +48,7 @@ export function build(parlour, ctx) {
   T.props = new THREE.Group();
   root.add(T.die, T.bell, T.board, T.side, T.field, T.props);
   pickable(T.die, { r: 0.05, h: 0.05, y: -0.025, kind: "die" });
-  pickable(T.bell, { r: 0.06, h: 0.14, kind: "bell" });
+  pickable(T.bell, { r: 0.05, h: 0.12, kind: "bell" });
   listen();
   return T;
 }
@@ -89,11 +89,13 @@ export function onPlane(ev, y) {
   return k > 0 ? ray.ray.at(k, new THREE.Vector3()) : null;
 }
 let kept = null; // the thing of yours the pointer is on
+/** What of yours the pointer is on: a relic, the Buttons, a consumable. */
+export const pointed = () => kept;
 function listen() {
   const c = W.canvas;
   c.addEventListener("pointermove", (ev) => {
     const hit = hitAt(ev);
-    if (hit?.kind === "keep") { T.handlers.move?.(null, ev); c.style.cursor = "help"; return U.tip((kept = hit), hit.tip()); }
+    if (hit?.kind === "keep" || hit?.kind === "item") { T.handlers.move?.(null, ev); c.style.cursor = hit.can?.() ? "pointer" : "help"; return U.tip((kept = hit), hit.tip()); }
     if (kept) U.tip(null);
     kept = null;
     c.style.cursor = hit && T.handlers.cursor?.(hit) !== false ? "pointer" : "";
@@ -104,7 +106,7 @@ function listen() {
   c.addEventListener("click", (ev) => T.handlers.click?.(hitAt(ev), ev));
   c.addEventListener("contextmenu", (ev) => { ev.preventDefault(); T.handlers.cancel?.(); });
   c.addEventListener("wheel", (ev) => { ev.preventDefault(); T.handlers.wheel?.(Math.sign(ev.deltaY)); }, { passive: false });
-  c.addEventListener("pointerleave", () => U.tip(null));
+  c.addEventListener("pointerleave", () => { kept = null; U.tip(null); });
 }
 export function handle(h) { T.handlers = h || {}; U.tip(null); if (W.canvas) W.canvas.style.cursor = ""; }
 
@@ -114,7 +116,8 @@ function pathView() {
   const sx = n ? n.x * SIDE : 0, sz = n ? n.z * SIDE : 0, k = T.zoom;
   // the other side is all in one line, and whoever sits at the end of it is seen whole
   if (r?.act === D.LAST.act) { const u = (0.4 - (n?.z ?? 0.4)) / 0.75; return { pos: [0.03, 1.5 - 0.08 * u, 1.24 - 0.3 * u], look: [0.03, 0.9 + 0.02 * u, -0.06 - 0.14 * u], fov: THREE.MathUtils.lerp(38, 48, k) }; }
-  const lx = THREE.MathUtils.lerp(sx * 0.55 + 0.05, 0.04, k), lz = THREE.MathUtils.lerp(sz * 0.45 + 0.03, 0.03, k);
+  // it leans after your figure, no more: the board stays in the middle, with the relics and the pieces on either side of it
+  const lx = THREE.MathUtils.lerp(sx * 0.1 + 0.05, 0.04, k), lz = THREE.MathUtils.lerp(sz * 0.06 + 0.1, 0.03, k);
   return { pos: [lx, 1.56, lz + 0.8], look: [lx, 0.79, lz], fov: THREE.MathUtils.lerp(42, 54, k) };
 }
 // the last fight is seen from lower down: there is a sky behind it (clearing.js)
@@ -643,7 +646,7 @@ export function reset() {
   T.props.clear();
   T.pickables.clear();
   pickable(T.die, { r: 0.05, h: 0.05, y: -0.025, kind: "die" });
-  pickable(T.bell, { r: 0.06, h: 0.14, kind: "bell" });
+  pickable(T.bell, { r: 0.05, h: 0.12, kind: "bell" });
   T.sides = {};
   T.arena = null;
   T.view = "board";
