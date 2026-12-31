@@ -18,6 +18,7 @@ import * as Mood from "./mood.js";
 import * as Bot from "./bot.js";
 import * as Clearing from "./clearing.js";
 import * as Her from "./her.js";
+import { reach } from "./reach.js";
 import { linesNode, linesFor, brewTip } from "./cards.js";
 import { said } from "./lines.js";
 import { shake } from "./stage.js";
@@ -861,6 +862,45 @@ async function lunge(a, b) {
     A.clack(from.toArray(), 0.16);
   };
 }
+/** The girl's hands go up, and stay up as long as it is her turn. */
+async function raise(a) {
+  if (a.arms) return;
+  a.arms = { up: 0 };
+  A.play("ghostly", { gain: 0.24, rate: 0.55, low: 1000, dur: 3 });
+  Clearing.stir(1);
+  const o = a.arms;
+  await move(0.75, (k) => { o.up = k; a.fig.userData.arms(k); });
+}
+async function lower(a) {
+  const o = a.arms, h = a.holds;
+  if (h) { a.holds = null; await h(); }
+  if (!o) return;
+  a.arms = null;
+  await move(0.5, (k) => { if (!a.arms) a.fig.userData.arms(o.up * (1 - k)); });
+}
+/** She stays where she is: it comes up from under b, or under all of them at once, and closes when she pulls her hands down. Resolves with how it lets go. */
+async function grasp(a, b) {
+  const slack = async () => {};
+  if (a.holds) return slack; // she has them all already
+  await raise(a);
+  const at = a.all ? living("you").filter((v) => !v.captive && !v.swallowed) : [b], arms = a.fig.userData.arms, each = (f) => { for (const [v, r] of rs) f(r, v); };
+  const rs = at.map((v) => [v, reach(F.group, new THREE.Vector3(v.g.position.x, Y, v.g.position.z), v.h, a.fig.userData.rim)]);
+  A.play("creak", { gain: 0.2, rate: 0.5, dur: 0.9, pos: b.g.position.toArray() });
+  await move(0.62, (k) => each((r) => { r.open(Math.min(1, k * 1.8)); r.out(Math.max(0, k * 1.25 - 0.25)); r.curl(-0.12 * k); }));
+  await beat(0.08);
+  A.play("wind", { gain: 0.2, rate: 1.5, dur: 0.6 });
+  // what it has it pulls down, a little way into the black
+  await move(0.14, (k) => { each((r, v) => { r.curl(-0.12 + 1.12 * k); r.out(1 - 0.2 * k); v.fig.position.y = -0.09 * v.h * k; }); arms(1, k); }, (k) => k * k);
+  const loose = async () => {
+    move(0.35, (k) => { if (a.arms) arms(1, 1 - k); });
+    move(0.7, (k) => each((r, v) => { r.curl(1 - 0.35 * k); r.out(0.8 * (1 - k)); r.open(1 - Math.max(0, k * 2 - 1)); v.fig.position.y = -0.09 * v.h * (1 - k); })).then(() => each((r) => r.done()));
+    await beat(0.22);
+  };
+  if (!a.all) return loose;
+  a.holds = loose;
+  return slack;
+}
+const strike = (a, b) => (a.fig.userData.her && !a.dead ? grasp : lunge)(a, b);
 /** Knocked by something from a side: it goes over that way and rights itself. */
 function rock(u, k = 1, by) {
   if (u.dead) return;
@@ -929,13 +969,14 @@ async function vanish(u, s) {
 async function play(events) {
   let back = null, mover = null;
   const home = async () => { if (back) { const b = back; back = mover = null; await b(); } };
+  const rest = async (but) => { for (const v of F?.units.values() || []) if (v.arms && v !== but) await lower(v); };
   for (const e of events) {
     if (!F || !run()) return;
     const u = unit(e.who), by = unit(e.by);
     switch (e.t) {
       case "hit": {
         if (!u) break;
-        if (by && by !== u && !by.dead && mover !== by.key + e.who) { await home(); back = await lunge(by, u); mover = by.key + e.who; }
+        if (by && by !== u && !by.dead && mover !== by.key + e.who) { await home(); back = await strike(by, u); mover = by.key + e.who; }
         u.hp = e.hp;
         u.guard = e.guard;
         if (e.n > 0) {
@@ -954,7 +995,7 @@ async function play(events) {
       }
       case "block": {
         if (!u) break;
-        if (by && by !== u && !by.dead && mover !== by.key + e.who) { await home(); back = await lunge(by, u); mover = by.key + e.who; }
+        if (by && by !== u && !by.dead && mover !== by.key + e.who) { await home(); back = await strike(by, u); mover = by.key + e.who; }
         u.guard = e.guard;
         A.play("knock2", { gain: 0.3, low: 900, pos: u.g.position.toArray() });
         rock(u, 0.35, by !== u ? by : null);
@@ -965,7 +1006,7 @@ async function play(events) {
       }
       case "lost": if (u) { A.play("creak", { gain: 0.14, rate: 1.2, dur: 0.4, pos: u.g.position.toArray() }); U.floater(over(u), [U.ico("target"), D.UI.lost], "guard"); refresh(); await beat(0.45); } break;
       // the blow comes all the same, whatever stops it
-      case "miss": if (u) { if (by && by !== u && !by.dead && mover !== by.key + e.who) { await home(); back = await lunge(by, u); mover = by.key + e.who; } if (e.why === "ward") { rock(u, 0.3, by && by !== u ? by : null); A.play("knock2", { gain: 0.3, low: 700, pos: u.g.position.toArray() }); } U.floater(over(u), e.why === "ward" ? [U.ico("ward"), "Ward"] : "nothing", "guard"); await beat(0.3); } break;
+      case "miss": if (u) { if (by && by !== u && !by.dead && mover !== by.key + e.who) { await home(); back = await strike(by, u); mover = by.key + e.who; } if (e.why === "ward") { rock(u, 0.3, by && by !== u ? by : null); A.play("knock2", { gain: 0.3, low: 700, pos: u.g.position.toArray() }); } U.floater(over(u), e.why === "ward" ? [U.ico("ward"), "Ward"] : "nothing", "guard"); await beat(0.3); } break;
       case "heal": if (u) { u.hp = e.hp; if (e.n > 0) { U.floater(over(u), [U.ico("heal"), "+" + e.n], "heal"); tag(u); await beat(0.25); } } break;
       case "guard": if (u) { u.guard = e.guard; tag(u); if (e.n > 0) { A.clack(u.g.position.toArray(), 0.2); U.floater(over(u), [U.ico("shield"), "+" + e.n], "guard"); await beat(0.2); } } break;
       case "status": {
@@ -993,7 +1034,7 @@ async function play(events) {
         if (what || sum) { U.floater(over(u), [...(what ? [U.ico(what.icon)] : []), ...(skill ? [skill.name] : []), ...(sum ? [sum] : [])], sum ? "sum" : "name"); await beat(skill ? 0.6 : 0.4); }
         break;
       }
-      case "act": await home(); if (u) { if (u.side === "foe") Clearing.stir(run().fight?.foes.some((x) => x.key === e.who && x.plan?.some((m) => m.k === "all")) ? 1.6 : 0.5); u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); } break;
+      case "act": await home(); await rest(u); if (u) { if (u.side === "foe") { u.all = e.all; Clearing.stir(e.all ? 1.6 : 0.5); } u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); if (u.fig.userData.her) await raise(u); } break;
       case "strip": if (u) { u.fig.userData.glow(0x7a35ad, 0.5); rock(u, 0.4); A.play("paper2", { gain: 0.24, rate: 0.6 }); U.floater(over(u), [U.ico("strip"), "Stripped"], "curse"); await beat(0.28); } break;
       case "skip": if (u) { U.floater(over(u), e.why === "watched" ? [U.ico("eye"), "Still"] : e.why === "behind" ? [U.ico("shift"), "Too far"] : [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
       // a part of you that you gave away: it stirs on the table, and one of them feels it
@@ -1053,7 +1094,7 @@ async function play(events) {
       case "again": if (u) { U.floater(over(u), D.UI.twice, "name"); await beat(0.3); } break;
       case "wave": await beat(0.3); U.line(`Wave ${e.n} of ${e.of}`, { cls: "verse", hold: 2 }); break;
       case "turn":
-        await home();
+        await home(); await rest();
         { const f = run().fight, say = D.TEXT.turn, all = living("you").filter((v) => f?.pieces[v.key]?.st.strings).length; const s = f?.foes.some((x) => x.st.backwards) ? say.backwards : f?.vow ? say[f.vow.of] : all > 1 && all === living("you").filter((v) => !v.captive).length ? say.everybody : null; if (s) U.line(s, { hold: 2.4 }); }
         for (const v of living("you")) v.acted = false;
         // now and then one of them has turned a little your way
@@ -1062,7 +1103,7 @@ async function play(events) {
       default: break;
     }
   }
-  await home();
+  await home(); await rest();
 }
 
 /** It steps back into the dark. */

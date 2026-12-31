@@ -109,8 +109,8 @@ The blade: offers `{head, stroke, skill}`; `p.stroke` one of `STROKES`, `p.broug
 - Bosses' tricks (moves): `snare {n,row}`, `vow {of:"skill"|"attack"}`, `strings`, `possess`, `backwards`. Fight state: `fight.vow {of,by,broken?}`, `fight.echo {pid,n}`, `fight.everybody`;
   `fight.pieces[id].st.strings` (what it will hit for), `.hers {by,dmg,blow}` with `.captive` and `.st.hers` (turns left); a foe with `flags.copy` and `pid` copies that piece's order.
   Events: `possess {who,by,n}`, `freed`, `snared`, `vow` (broken by), `kept`, `echo`, `sulks`, `slack` (on strings, but reaches nobody), `heal` with `wrong:true` (a hit that healed her).
-- `ghost.js`: `load()`, `ghost("stand"|"sit")` (root, bones.Head, look, update, snap, dispose), `EYES` (in the head's space). `makeDie(size, 4)`: a pyramid; `show(value, down)`, `flat` (how it lies on side 1), `high` (middle above the ground).
-- `her.js`: `load()`, `figure(h, there)` (there is only one of her), `there(k)`. `clearing.js`: `herself(at)`, `shut(then)`, `backwards(on)`.
+- `ghost.js`: `load()`, `shape(name)`, `ghost("stand"|"sit")` (root, bones.Head, look, raised, shut, update, snap, dispose; `raised` and `shut` from 0 to 1 move her arms, standing only), `EYES` (in the head's space). `makeDie(size, 4)`: a pyramid; `show(value, down)`, `flat` (how it lies on side 1), `high` (middle above the ground).
+- `her.js`: `load()`, `figure(h, there)` (there is only one of her; `userData.arms(up, shut)`), `there(k)`, `up()`. `reach.js`: `reach(group, at, h, rim)` → `open(k)`, `out(k)`, `curl(k)`, `done()`. The `act` event has `all` when the blow is for everybody. `clearing.js`: `herself(at)`, `shut(then)`, `backwards(on)`.
 - `__kow.trophy(boss, options?)`, `__kow.stalk(i)`, `__kow.encounter(act, i)` in the dev panel's API.
 
 ## Balance

@@ -30,8 +30,10 @@ async function make() {
   root.add(inner);
   const lit = new THREE.Color(0, 0, 0), tint = new THREE.Color(1, 1, 1), moon = new THREE.Color(0x9fb4dc);
   let there = 1, next = 3;
-  me = { root, inner, tall, moon, set(k) { there = k; dark.there.value = k; eye.opacity = k; halo.opacity = 0.5 * k; root.visible = k > 0.01; } };
+  me = { p, rim, root, inner, tall, moon, set(k) { there = k; dark.there.value = k; eye.opacity = k; halo.opacity = 0.5 * k; root.visible = k > 0.01; } };
   Object.assign(root.userData, { her: true, inner, tint, mats: [], fig: inner, glow: (hex, k = 1) => lit.set(hex).multiplyScalar(k),
+    /** Her arms: how far up, and how hard she pulls. */
+    arms: (up, shut = 0) => { p.raised = up; p.shut = shut; }, rim,
     /** She isn't broken: her eyes close, and she thins out. */
     goes: async () => { const from = there; await W.tween(2.4, (k) => { for (const l of lids) l.scale.y = Math.max(0.02, 1 - k * 3); me.set(from * (1 - k)); }); for (const l of lids) l.scale.y = 1; } });
   W.onFrame((dt) => {
@@ -57,11 +59,14 @@ export function figure(h, there = 1) {
   me.inner.scale.setScalar(h / me.tall);
   me.root.userData.h = h;
   me.root.userData.glow(0x000000); me.root.userData.tint.setScalar(1);
+  me.root.userData.arms(0);
   me.set(there);
   return me.root;
 }
 export const there = (k) => me?.set(k);
 /** The colour of the light on her edges. */
 export const under = (c) => me?.moon.copy(c);
+/** How far up her arms are. */
+export const up = () => me?.p.raised ?? 0;
 export const free = () => !!me && !me.root.parent;
 export const release = () => me?.root.removeFromParent();
