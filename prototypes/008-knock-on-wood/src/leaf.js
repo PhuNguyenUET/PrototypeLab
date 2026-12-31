@@ -67,6 +67,12 @@ function pen(x, seed) {
   return { line, round, hatch, rnd };
 }
 const CX = W / 2 + 10, Y = 760; // where the drawings stand
+/** In a child's hand, pressed hard. */
+function child(x, text, lean) {
+  x.save(); x.translate(CX, Y + 34); x.rotate(lean); x.textAlign = "center"; x.fillStyle = "rgba(70,14,12,.86)";
+  [...text].forEach((l, i) => { x.save(); x.translate((i - (text.length - 1) / 2) * 47, 7 * Math.sin(i * 2.4)); x.rotate(0.11 * Math.sin(i * 3.7)); x.font = `${64 + 8 * Math.sin(i * 1.9)}px 'IM Fell', Georgia, serif`; for (const [a, b] of [[0, 0], [1.6, 0.8], [-0.8, 1.4]]) x.fillText(l, a, b); x.restore(); });
+  x.restore();
+}
 const SKETCH = {
   house({ line, hatch }) {
     line([[CX - 95, Y + 90], [CX - 92, Y - 10], [CX, Y - 92], [CX + 94, Y - 8], [CX + 95, Y + 92]]); line([[CX - 150, Y + 92], [CX + 165, Y + 90]]); line([[CX - 112, Y + 4], [CX, Y - 95], [CX + 114, Y + 6]]);
@@ -112,9 +118,6 @@ const SKETCH = {
   nailed({ line }) { // twelve, and one for luck
     for (let i = 0; i < 13; i++) { const a = CX - 180 + i * 30, bent = [0, 0, 7, 0, -6, 0, 0, 10, 0, 0, -8, 0, 0][i]; line([[a, Y - 34], [a, Y + 6], [a + bent, Y + 46]], 2.2); line([[a - 8, Y - 35], [a + 8, Y - 36]], 2.7); }
   },
-  last(p, x) { // in a child's hand, pressed hard
-    x.save(); x.translate(CX, Y + 34); x.rotate(-0.045); x.textAlign = "center"; x.fillStyle = "rgba(70,14,12,.86)";
-    [..."YOUR TURN"].forEach((l, i) => { x.save(); x.translate((i - 4) * 47, 7 * Math.sin(i * 2.4)); x.rotate(0.11 * Math.sin(i * 3.7)); x.font = `${64 + 8 * Math.sin(i * 1.9)}px 'IM Fell', Georgia, serif`; for (const [a, b] of [[0, 0], [1.6, 0.8], [-0.8, 1.4]]) x.fillText(l, a, b); x.restore(); });
-    x.restore();
-  },
+  last: (p, x) => child(x, "YOUR TURN", -0.045),
+  name: (p, x) => child(x, "SHE LOST", 0.035),
 };

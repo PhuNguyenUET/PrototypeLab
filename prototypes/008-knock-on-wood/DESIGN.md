@@ -546,11 +546,13 @@ things for the pieces, things for the house, keys, and the friends' belongings. 
 
 ### The torn diary, and the picture
 
-The woman who owned the house before went missing. Ten torn pages of her diary (`DIARY`, `diary.js`) lie in ten rooms, never on the first walk: the first on the second walk in the hall,
-then about one a game as rooms open, the last three only after wins. Picked up, a page is read on the screen as paper (`leaf.js`: worked out point by point, with a pen sketch of hers), and then kept
+The woman who owned the house before went missing. Eleven torn pages of her diary (`DIARY`, `diary.js`) lie about the house, never on the first walk: the first on the second walk in the hall,
+then about one a game as rooms open, the last four only after wins. Picked up, a page is read on the screen as paper (`leaf.js`: worked out point by point, with a pen sketch of hers), and then kept
 in the diary on the chest in the hall, where all of them can be leafed through; it says where pages are missing. They tell where the game comes from: a toymaker, his daughter's ninth birthday, three guests
-who didn't come, a girl who was never seen again, and a game that he nailed shut. What he did is never said, only that nobody thought of looking in the game. Her name is not in it: that is for the attic.
-Pages can be missed without losing anything but the story.
+who didn't come, a girl who was never seen again, and a game that he nailed shut. What he did is never said, only that nobody thought of looking in the game.
+**The final page is the clue to her name**, and the only one: the girl never gives a hint herself. From the first time she has been beaten it lies in the hall, before any other page. The woman had
+found out that the girl is afraid of her own name, and that it is on five blocks in the house; she had two of them when the lamp went out. The page ends in a child's hand: *SHE LOST*.
+The other pages can be missed without losing anything but the story.
 
 **The picture.** From the fourth game on, the portrait in the parlour is the shadow of the girl, with the two eyes she has in the mirror, until you have looked at it once. It stays that for the rest of this walk; the next time it is the old one again, for good.
 
@@ -589,8 +591,8 @@ there. They fall over the pieces and over her like any other shadow, because the
 
 The moon and the moon in the water are always the same. The music is dark and heavy all the way: nothing that sounds like a children's song.
 
-**She is there from the start** (`her.js`): the girl's shadow in a gown two hundred years old, wide at the hips, with loose hair to the waist and thin hands resting on the skirt (`ghost.js`; the same figure sits in the tall chair, looks out of the mirror and is in the portrait). She stands, with the moon on her edges and two pale eyes that follow you. While the statue fights she looks on from between the trees, now here,
-now there, for a few seconds. Cracks climb up the statue as it loses HP. When it breaks, she was in there the whole time, and the last phase is she herself. Whoever doesn't know her name yet sees her only for a moment, at the end.
+**She is there from the start** (`her.js`): the girl's shadow in a plain long dress with long sleeves, down to the ground, with loose hair to the waist and thin hands (`ghost.js`; the same figure sits in the tall chair, looks out of the mirror and is in the portrait). She stands, with the moon on her edges and two pale eyes that follow you. While the statue fights she looks on from between the trees, but isn't always there: she flickers in,
+stands in one place for a few seconds, and flickers or fades away. Then there is nobody for a while, and the next time she is somewhere else. With flicker reduced she only fades. Cracks climb up the statue as it loses HP. When it breaks, she was in there the whole time, and the last phase is she herself, with ‘Agnes’ above her HP. Whoever doesn't know her name yet sees her only for a moment, at the end.
 
 **She is a spirit, so she fights with your pieces.** Each phase teaches one trick more, always shown on her intent a turn before:
 
@@ -603,8 +605,8 @@ now there, for a few seconds. Cracks climb up the statue as it loses HP. When it
 She never drops onto the ground like other enemies: the light goes three times, and each time she is nearer. When she winds up for a blow the moonlight sinks with her.
 Inscryption's first finale was the model: it leaves its own rules of place behind, brings back who has gone before, and makes the moon part of the fight.
 
-**The first time is not an ending.** She has two phases, and when both are beaten she sits down again: *“Not until you can say who's asking.”* You wake, she has the last word, and one line says
-that she will only talk to somebody who knows her name. The hall has a new door: the attic. Five letter blocks have come up in the nursery, the cellar, the garden room, the workshop
+**The first time is not an ending.** She has two phases, and when both are beaten she sits down again: *“It's still your turn.”* You wake, she has the last word, and one line says that a torn page lies in the hall:
+the clue to her name. The hall has a new door: the attic. Five letter blocks have come up in the nursery, the cellar, the garden room, the workshop
 and your room. In the attic they are laid in the lid of a box; a moth-eaten sampler shows the first and the last. Inside is **her place card**. Until it is found, every waking says how far you are (`nameHint`).
 
 **With the card** you call her by her name when the second phase falls (`fight.offer`, `OFFER`), and she offers three things:
@@ -685,8 +687,8 @@ object, a hand or a face at a time, and cuts while something moves.
 | 11 | The hall from the table: the doorway, her silhouette in lightning, once. Next flash: nobody | |
 | 12 | Wren, listening. Steps, a stop. The handle, tried, tried harder | INES (far) Who locked the door? |
 | 13 | Insert, the hall: the door handle going up and down by itself in the dark | |
-| 14 | Tobias's hand closes over the die. Only the hand | |
-| 15 | Tobias, close, the fist held up beside his face | TOBIAS One go. Then we'll see her home. |
+| 14 | Tobias's hand comes down over the die, closes and lifts it off the table | |
+| 15 | Tobias, close, shaking the die in his hand beside his face | TOBIAS One go. Then we'll see her home. |
 | 16 | Wren's face; behind her, out of focus, the tall chair | INES (far) Don't. Tobias, don't— |
 | 17 | Level with the board, close: the die lands, comes towards us, turns. The lamp sinks while it is still turning. It never shows its number | |
 | 18 | Black. Something is pulled along the hall floor, slowly, towards you. Nothing. | `AFTER` |
@@ -803,7 +805,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/surgeon.js` | What happens when a part of you is taken on the tray |
 | `src/pocket.js` | The consumables in their tray: laying them out, light, where they are |
 | `src/ahead.js` | Where a throw leads: dots and rings on the board |
-| `src/ghost.js` | The girl's figure, standing and seated: gown, hair, a head that turns slowly |
+| `src/ghost.js` | The girl's figure, standing and seated: dress, hair, a head that turns slowly |
 | `src/clearing.js`, `her.js` | Where the last fight is: wood, water, moon, the shadows that move, its phases, the way in and out; the girl herself |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |

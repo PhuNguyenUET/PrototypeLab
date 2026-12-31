@@ -152,6 +152,9 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 
 .unit { display: grid; justify-items: center; gap: 1px; text-shadow: 0 1px 2px #000, 0 0 4px #000; color: #e8d8b4; min-width: 84px; }
 .unit__name { font-size: 15px; line-height: 1.1; white-space: nowrap; }
+.unit__name--her { font-size: 24px; letter-spacing: 0.06em; color: #f4e6c6; text-shadow: 0 0 3px #000, 0 0 10px #000, 0 0 18px #7c1d12; animation: called 2.4s ease-out; }
+@keyframes called { from { opacity: 0; letter-spacing: 0.3em; } }
+@media (prefers-reduced-motion: reduce) { .unit__name--her { animation: none; } }
 .unit__row { display: flex; align-items: center; gap: 3px; }
 .unit__guard { font-size: 17px; color: #c3daf5; pointer-events: none; }
 .hp { position: relative; width: 82px; height: 17px; background: #140b06; border: 1px solid #b59a6a; border-radius: 2px; overflow: hidden; }

@@ -366,7 +366,7 @@ export const ENEMIES = {
   // V. The other side: one of them, three times
   host:     { name: "The One Opposite", boss: true, hp: 230, row: "back", ai: "cycle", next: "host2", h: 1.25, kind: "paint", moves: [[{ k: "strings" }, st(9, { far: true })], { k: "all", n: 7 }, [cu("dull", 2, { all: true }), g(12), st(10, { far: true })]], text: "She has been sitting there the whole time. She lets you go first." },
   host2:    { name: "The One Opposite", boss: true, hp: 300, row: "front", ai: "cycle", next: "host3", model: "host", h: 1.5, kind: "paint", moves: [[{ k: "possess" }, st(9, { far: true })], { k: "all", n: 7 }, [{ k: "strip" }, g(14), { k: "sharp", n: 1 }, st(9)], [{ k: "strings" }, st(12, { push: true })]], text: "It is too big for the chair. Something in it is moving about." },
-  host3:    { name: "The Girl", boss: true, hp: 430, row: "back", ai: "cycle", trait: "hers", model: "girl", h: 1.3, kind: "paint", moves: [[{ k: "strings" }, st(9, { far: true })], [{ k: "backwards" }, { k: "all", n: 7 }], st(6, { x: 3, far: true }), [{ k: "possess" }, { k: "strip" }, st(7, { far: true })], [st(9, { far: true }), { k: "wind", part: 0.1 }], { k: "all", n: 15 }], text: "She doesn't want to win. She wants somebody to play with, for ever and ever." },
+  host3:    { name: "‘Agnes’", called: true, boss: true, hp: 430, row: "back", ai: "cycle", trait: "hers", model: "girl", h: 1.3, kind: "paint", moves: [[{ k: "strings" }, st(9, { far: true })], [{ k: "backwards" }, { k: "all", n: 7 }], st(6, { x: 3, far: true }), [{ k: "possess" }, { k: "strip" }, st(7, { far: true })], [st(9, { far: true }), { k: "wind", part: 0.1 }], { k: "all", n: 15 }], text: "She doesn't want to win. She wants somebody to play with, for ever and ever." },
   // made for a fight each
   stump:    { name: "Old Root", hp: 46, row: "back", ai: "cycle", trait: "nest", h: 0.85, model: "rootling", kind: "paint", moves: [{ k: "call", id: "hare" }, { k: "mend", n: 6, others: true }], text: "Somebody counted the rings. There are too few." },
   mushroom: { name: "Watchcap", hp: 40, row: "front", ai: "cycle", trait: "splits", h: 0.85, model: "watchcap", kind: "paint", moves: [st(6), [cu("rot", 2), st(3)]], text: "Every eye has picked something to look at. Most of them have picked you." },
@@ -812,7 +812,7 @@ export const HALFPAST = [7, 20]; // what the clock in the study has to say. It i
 export const HER = [..."AGNES"], HER_LETTERS = HER.map((l) => "letter" + l);
 /**
  * The torn diary of the woman who owned the house until she went missing, in her order. place: the room its page lies in;
- * runs, or wins / boss4: what has to be so. Never on the first walk. Her name isn't in it: that is what the attic is for.
+ * runs, or wins / boss4: what has to be so. Never on the first walk. Her name isn't in it; the final page says what to look for (clue).
  */
 export const DIARY = {
   house: { place: "hall", when: { runs: 2 }, date: "3 October", text: [
@@ -853,8 +853,14 @@ export const DIARY = {
     "I have nailed it shut again and carried it up. If you find this, leave it where it is."] },
   last: { place: "attic", when: { boss4: 1 }, date: "No date", text: [
     "The nails were on my pillow this morning, all of them, in a row.",
-    "He scratched her name out of everything he kept. I don't think that anybody has said it aloud since. I have nearly put it together. If somebody called her by it, she might remember that she was more than angry. Her name is"],
+    "I don't think that anybody has spoken to her since that evening, not to her. If somebody did, she might remember that she was more than angry. I am going to sit down and ask her"],
     torn: "The rest is in another hand. A child's." },
+  // the final page, the one clue to her name: it lies in the hall from the first time she has been beaten, before any other
+  name: { place: "hall", clue: true, when: { boss4: 1 }, date: "Night", text: [
+    "I know what she is afraid of. It is her own name.",
+    "He scratched it out of everything he kept, but it was on her blocks too, five letters, and they are still somewhere in this house. I said the first one aloud. Every door slammed.",
+    "I have found two. The lamp is going out, and she has pulled out my chair. I can't find the others. I can't find"],
+    torn: "The rest is in a child's hand." },
 };
 export const DIARY_TEXT = { page: "A torn page", name: "The torn diary", away: "Put it away", before: "The page before", next: "The next page", gap: "Some pages are missing here.", kept: "A page of somebody's diary. You put it on the chest in the hall." };
 /** The portrait in the parlour is once somebody else, until you have looked at it. */
@@ -898,8 +904,9 @@ export const NIGHT = {
   pull: "It comes out slowly, and it is much longer than the door is thick. The door is only shut now.", nails: ["Four nails, driven in from this side.", "Three nails.", "Two nails.", "One nail, and it is in to the head."], free: "Nothing holds it any more. It is only waiting for you to win.",
   shut: ["That was the last square. You run. You know the way by now.", "The door comes open.", "Behind it is the hall.", "It is only nailed. Nails come out."], short: "The board has stopped one square short.", noKnob: "There is no handle. There is a square hole, and a draught in it.", locked: "Locked. Water is running out under it.", dark: "It is too dark to go further without the lantern.",
   sit: "Sit down at the table", go: "Go in", back: "Go back", keep: "Keep it", belongs: "There is a hook by the front door with a name over it.", drift: "Something in the house has been moved.", again: "You were outside. You are nearly sure that you were outside.", up: "Climb out", run: "Hold Shift to run.", eye: "Look in", chair: "Sit in the chair that is the right way up", key: "Unlock it",
-  her: ["“You won,” says the one at the end of the table. “You never even asked me my name.”", "“Again,” she says. “And you still don't know what I'm called.”"],
-  noLetters: "She will only talk to somebody who knows her name. It is somewhere in this house, and it is in pieces.",
+  her: ["“Run, if you like,” says the one at the end of the table. “You have until morning. I have the whole house.”", "“There are sixty names in my lid,” she says. “At night I can still hear every one of them.”"],
+  page: "There is a torn page on the floor of the hall. It wasn't there before.",
+  noLetters: "Her name is still in this house, in five pieces.",
   someLetters: (n) => `You have ${["", "one", "two", "three", "four"][n]} of the five letters of her name. The rest are still in the house.`,
   spell: "Those are all the letters of her name. Up in the attic, something is waiting to be spelt.",
   attic: "The little table", atticFew: (n) => `Five square hollows in a row. You have ${n ? ["", "one thing", "two things", "three things", "four things"][n] : "nothing"} that would fit.`, atticTitle: "Spell it", atticBack: "Take them out", atticWrong: ["They jump out again, one after the other. That isn't what she was called.", "No. Somebody laughs, quite kindly, behind the crib."], atticRight: "The lid lets go. It has been waiting for somebody to get it right.",
@@ -1116,7 +1123,7 @@ export const FINAL = {
   all: { label: "Take them with you", note: "All of them" }, some: "The ones who are left", leave: { label: "Leave them", note: "You'd be quicker by yourself" }, go: { label: "Go", note: "There is nobody left to take" },
   forget: { label: "Go home", note: "It's a lovely evening", text: "That was the last square. The front door is open. You feel much better. You can't think what you were so worried about." },
   strange: { label: "Go home", note: "You came here alone. Didn't you?", text: "That was the last square. The front door has come open. You go through your pockets, twice. You are sure that you've forgotten something. There are some pieces on the board. They seem to be looking at you." },
-  unnamed: "She sits down again, and puts the die back in front of you. “Not until you can say who's asking,” she says.",
+  unnamed: "The cracks close over her again. “Sit down,” says the wood, in three voices that you know. “It's still your turn.”",
   turn: "The board isn't finished. The last square fits into the back of it, and it turns over by itself.", turned: "There are names on the other side. Yours has been started.", one: "It comes up one. On this side it always comes up one.",
 };
 /** What she offers to somebody who knows her name, before she gets up for the last time. heal, sharp: what Peace does for your pieces. */

@@ -322,6 +322,10 @@ function barNode(u, preview) {
       box.append(b);
     }
     box.append(name);
+  } else if (u.def?.called) { // only somebody who knows her name gets this far
+    const name = U.el("div", "unit__name unit__name--her", u.name);
+    name.style.animationDelay = `${(u.calledAt ??= performance.now()) - performance.now()}ms`; // it comes up once, however often this is drawn again
+    box.append(name);
   }
   const row = U.el("div", "unit__row");
   if (u.guard > 0) row.append(U.stat("shield", u.guard, "Guard", "unit__guard"));

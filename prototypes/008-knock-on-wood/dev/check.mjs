@@ -146,7 +146,8 @@ console.log("every encounter fought OK");
   const fresh = R.freshMeta(); fresh.runs = 1;
   if ([...Object.keys(D.PLACES), "cabinet"].some((p) => R.pageAt(fresh, p)) || R.shadePicture(fresh)) wrong("the diary on the first walk");
   fresh.runs = 12; Object.assign(fresh.tally, { wins: 2, boss4: 1 });
-  for (const p of [...Object.keys(D.PLACES), "cabinet"]) { const id = R.pageAt(fresh, p); if (id) R.takePage(fresh, id); }
+  if (R.pageAt(fresh, "hall") !== "name") wrong("the clue to her name does not come first");
+  for (const p of [...Object.keys(D.PLACES), ...Object.keys(D.PLACES), "cabinet"]) { const id = R.pageAt(fresh, p); if (id) R.takePage(fresh, id); }
   if (R.diaryPages(fresh).join() !== Object.keys(D.DIARY).join()) wrong("diary: " + R.diaryPages(fresh));
   // the Carver falls: an ending only when nothing holds the door
   for (const nails of [0, 1]) {
@@ -189,6 +190,9 @@ console.log("every encounter fought OK");
     m.rooms = m.rooms.filter((x) => x !== "attic"); for (const l of [...D.HER_LETTERS, "card"]) delete m.found[l]; m.tally.boss4 = 0;
     const got = R.endRun(m, r);
     if (got.place !== "attic" || m.tally.boss4 !== 1) wrong("the attic did not open: " + JSON.stringify(got));
+    delete m.diary.name; m.runs = Math.max(2, m.runs);
+    if (R.nameHint(m) !== D.NIGHT.page || R.pageAt(m, "hall") !== "name") wrong("no page about her name");
+    R.takePage(m, "name");
     if (R.nameHint(m) !== D.NIGHT.noLetters) wrong("no hint to her name");
     D.HER_LETTERS.forEach((l, i) => { if (R.lootIn(m, "attic").includes("card")) wrong("the card before the letters"); if (!R.find(m, l)) wrong("cannot find " + l); if (R.nameHint(m) !== (i === 4 ? D.NIGHT.spell : D.NIGHT.someLetters(i + 1))) wrong("hint after " + l); });
     if (!R.lootIn(m, "attic").includes("card") || !R.find(m, "card") || R.nameHint(m)) wrong("the card");

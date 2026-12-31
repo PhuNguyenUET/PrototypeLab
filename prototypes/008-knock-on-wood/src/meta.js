@@ -67,7 +67,7 @@ export const letters = (meta) => D.HER.filter((_, i) => meta.found[D.HER_LETTERS
 export function nameHint(meta) {
   if (!meta.tally.boss4 || meta.found.card) return "";
   const n = letters(meta).length;
-  return n >= D.HER.length ? D.NIGHT.spell : n ? D.NIGHT.someLetters(n) : D.NIGHT.noLetters;
+  return n >= D.HER.length ? D.NIGHT.spell : n ? D.NIGHT.someLetters(n) : meta.diary?.name ? D.NIGHT.noLetters : D.NIGHT.page;
 }
 /** Finds something. Returns its entry in D.LOOT, or null if it was found before. */
 export function find(meta, id) {
@@ -88,8 +88,8 @@ export function hang(meta, id) {
 }
 // ---------- the torn diary ----------
 const due = (meta, when) => Object.entries(when).some(([k, n]) => (k === "runs" ? meta.runs : meta.tally[k] || 0) >= n);
-/** The page that lies in a room now, or null. Never on the first walk. */
-export const pageAt = (meta, place) => (meta.runs > 1 && Object.keys(D.DIARY).find((id) => D.DIARY[id].place === place && !meta.diary?.[id] && due(meta, D.DIARY[id].when))) || null;
+/** The page that lies in a room now, or null: the clue to her name before any other. Never on the first walk. */
+export const pageAt = (meta, place) => (meta.runs > 1 && Object.keys(D.DIARY).sort((a, b) => !!D.DIARY[b].clue - !!D.DIARY[a].clue).find((id) => D.DIARY[id].place === place && !meta.diary?.[id] && due(meta, D.DIARY[id].when))) || null;
 export const takePage = (meta, id) => { (meta.diary ||= {})[id] = true; };
 /** Those that have been found, in her order. */
 export const diaryPages = (meta) => Object.keys(D.DIARY).filter((id) => meta.diary?.[id]);
