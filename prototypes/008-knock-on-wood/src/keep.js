@@ -129,11 +129,13 @@ function relics(fresh) {
     t = { g, k, update: o.userData.update };
     t.hit = T.pickable(g, { r: 0.025, h: 0.05, kind: "keep", tip: () => [U.el("b", "", x.it.name), x.effect, x.cost, U.el("p", "dim", x.it.text)] });
     things.set(x.key, t);
-    if (!fresh && !G.auto && group.visible) { // a hand's way across the table, from you to its place, and put down softly
-      const turn = g.rotation.y, from = [px + 0.2, pz + 0.3];
-      W.tween(0.85, (u) => { const s = 1 - (1 - u) ** 3, a = 1 - s; g.position.set(px + (from[0] - px) * a, T.TOP + 0.05 * Math.sin(Math.PI * Math.min(1, s)) * a + 0.03 * a, pz + (from[1] - pz) * a); g.rotation.y = turn + 0.7 * a; g.scale.setScalar(big * (0.6 + 0.4 * s)); }, (x2) => x2).then(() => A.clack([-0.55, 0.8, 0], 0.35));
-    }
+    if (!fresh && !G.auto && group.visible) settle(t);
   });
+}
+/** Put down softly in its place, from a hand's breadth above it. */
+function settle(t) {
+  const turn = t.g.rotation.y, big = t.g.scale.x, at = t.g.position.clone();
+  return W.tween(0.6, (u) => { const a = (1 - u) ** 2; t.g.position.set(at.x, at.y + 0.055 * a, at.z + 0.02 * a); t.g.rotation.y = turn + 0.35 * a; t.g.scale.setScalar(big * (1 - 0.5 * (1 - Math.min(1, u * 2.5)) ** 2)); }, (x) => x).then(() => A.clack([-0.55, 0.8, 0], 0.35));
 }
 let glowMap = null;
 const glow = () => (glowMap ??= W.canvasTex(256, 256, (x) => {
@@ -197,14 +199,19 @@ export async function found(id, it) {
   const dark = () => { L.lantern.color.set(tint); L.lantern.position.copy(place); L.lanternLevel = near; };
   halo.removeFromParent(); dust.removeFromParent();
   if (now === G.gen) {
-    // to its place: down to the left, getting there as the light comes back
+    // put away: lifted a little, then down and in to you in a bow, tipping over, as into a pocket. Out of sight it is in its place on the table
     sync(true);
-    const own = T.run()?.house ? null : things.get("r:" + id) || things.get("t:" + id) || things.get("k:" + id), from = hold.position.clone(), to = own ? own.g.getWorldPosition(new THREE.Vector3()) : pos(-0.3, -0.3, -0.3), big = own ? (own.g.scale.x * own.k) / k : 1;
+    const own = T.run()?.house ? null : things.get("r:" + id) || things.get("t:" + id) || things.get("k:" + id), tip = turn.rotation.x;
     if (own) own.g.visible = false;
     A.play("paper1", { gain: 0.16, rate: 0.6 });
-    await W.tween(0.55, (u) => { hold.position.lerpVectors(from, to, u); hold.position.y += 0.05 * Math.sin(u * Math.PI); hold.scale.setScalar(1 + (big - 1) * u); L.level = level * (0.28 + 0.72 * u); L.glow = shine * (0.28 + 0.72 * u); L.lantern.position.copy(hold.position).addScaledVector(pos(0, 0, 0).sub(hold.position), 0.45); L.lantern.position.y += 0.1; L.lanternLevel = 0.3 * (1 - u); });
+    await W.tween(0.85, (u) => {
+      const d = Math.max(0, (u - 0.16) / 0.84), down = d * d * (1.6 - 0.6 * d), rise = Math.sin(Math.min(1, u / 0.4) * Math.PI) * 0.005;
+      hold.position.copy(pos(-0.045 * down * d, 0.012 + rise - 0.165 * down, -0.235 + 0.085 * Math.sin((down * Math.PI) / 2)));
+      hold.quaternion.copy(cam.quaternion);
+      turn.rotation.x = tip + 0.8 * down; hold.scale.setScalar(1 - 0.3 * down);
+      L.level = level * (0.28 + 0.72 * u); L.glow = shine * (0.28 + 0.72 * u); L.lantern.position.copy(hold.position).addScaledVector(pos(0, 0, 0).sub(hold.position), 0.45); L.lantern.position.y += 0.1; L.lanternLevel = 0.3 * (1 - u); });
     if (own) own.g.visible = true;
-    if (now === G.gen && group.visible) A.clack([-0.55, 0.8, 0], 0.35);
+    if (own && now === G.gen && group.visible) settle(own);
   }
   dark();
   hold.removeFromParent();
