@@ -20,7 +20,6 @@ import { doorReady } from "./box.js";
 import * as Goods from "./goods.js";
 import { fill as fillShelf } from "./oldroom.js";
 import "./window.js";
-import * as Three from "./three.js";
 import * as House from "./house.js";
 import * as Story from "./story.js";
 import * as Title from "./title.js";
@@ -230,11 +229,7 @@ async function play() {
         S.commit(meta, run);
         continue;
       }
-      busy = "choose";
-      const picks = await Three.choose(meta);
-      if (stale()) return;
-      run = R.newRun(seed(), meta, picks);
-      meta.guests = [];
+      run = R.newRun(seed(), meta);
       S.commit(meta, run);
     }
     if (run.over) { await finish(); if (stale()) return; continue; }
@@ -642,12 +637,10 @@ const dev = {
     for (const id of found === "all" ? Object.keys(D.LOOT) : found) R.find(meta, id);
     if (hung) meta.hung = D.NAILS.slice(0, hung);
     meta.drift = drift; Object.assign(meta.tally, tally); Object.assign(meta.seen, saw);
-    meta.guests = [];
     meta.between = { line, changed: fresh ? { place: fresh } : {} };
     run = null; A.start(); S.commit(meta, null); play();
   },
   shut() { stop(); meta = { ...R.freshMeta(), runs: 7, rooms: ["hall", "dining"], seen: { ...R.freshMeta().seen, opening: true }, between: { shut: true, changed: { place: "workshop" } } }; meta.rooms.push("workshop"); run = null; A.start(); play(); },
-  choose(guests = ["soldier", "gambler"]) { stop(); meta = { ...R.freshMeta(), runs: 3, rooms: ["hall"], guests, seen: { ...R.freshMeta().seen, opening: true } }; run = null; A.start(); play(); },
   visit: (n) => change((r) => { calm(r); R.layBoard(r, n); r.pending = [{ type: "house", visit: n }]; }),
   die: () => change((r) => { calm(r); r.over = { won: false, act: r.act, by: ["hare"] }; }),
   /** The n-th loss, as it would come. */

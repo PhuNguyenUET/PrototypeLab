@@ -272,6 +272,7 @@ export function openBox() {
   for (const id of r.trophies || []) { const x = D.TROPHIES[id]; thing(x.icon, x.name, x.effect, x.text, "thing--heirloom", id); }
   for (const id of r.relics) { const x = D.RELICS[id]; thing(x.icon, x.name, x.cost ? `${x.effect}. ${x.cost}.` : x.effect, x.text, "", id); }
   for (const id of r.keepsakes) { const x = D.KEEPSAKES[id]; thing(x.icon, x.name, x.effect, x.text, "", id); }
+  for (const id of R.smallKept(r)) { const x = D.SMALL[id]; thing(x.icon, x.name, x.effect, x.text, "", "s:" + id); }
   for (const id of R.items(r)) { const x = D.ITEMS[id]; thing(x.icon, x.name, x.effect, `${D.ITEM_TEXT.kind}. ${x.text}`, "", id); }
   for (const id of r.heads) { const h = D.HEADS[id] || D.ROLES[id]; thing("skull", D.HEADS[id] ? h.name : `${h.name}'s head`, `Attack +${h.atk}`, D.HEADS[id]?.text || "In the case."); }
   if (!things.childElementCount) things.append(U.el("p", "dim", "Nothing yet."));

@@ -376,10 +376,10 @@ function wetFloor(r, x, z) {
 // ---------- the cabinet ----------
 /** One half of a pair of curtains, tied back; w: how wide the way between the walls is. */
 const curtain = (s, w) => { const geo = new THREE.PlaneGeometry(0.5, 2.1, 150, 40), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.5 + 0.5, v = p.getY(i) / 2.1 + 0.5, pinch = 0.45 + 0.55 * Math.abs(v - 0.45) ** 0.8 * 1.6; p.setXYZ(i, s * (w / 2 - u * 0.42 * Math.min(1, pinch)), v * 2.08, 0.03 * Math.sin(u * 30 + v * 1.5) + 0.012 * Math.sin(u * 67 + v * 4)); } geo.computeVertexNormals(); return new THREE.Mesh(geo, plain(0x3a0e10, { roughness: 1, side: THREE.DoubleSide })); };
-/** A round room of niches: a statue in each that is yours, a ring in the dust in each that isn't. seenOnly: as it is seen from the hall. */
+/** A round room of niches: a statue in each that is yours, a ring in the dust in each that isn't. On its table: the three that come to the next game. seenOnly: as it is seen from the hall. */
 export function cabinet(ctx, seenOnly = false) {
   const { meta } = ctx, r = room({ H: 3.3 }), N = D.NICHES.length + 1, RAD = NICHE_R, wide = 2 * RAD * Math.tan(Math.PI / N), trim = wood(0x5a3d28), face = wood(0x37443c); // painted, a long time ago
-  const owned = R.statuesOf(meta), guests = meta.guests || [], half = wide / 2, NW = 0.24, y0 = 1.02, y1 = 1.56, deep = 0.3;
+  const owned = R.statuesOf(meta), three = [...R.bringing(meta)], niche = {}, half = wide / 2, NW = 0.24, y0 = 1.02, y1 = 1.56, deep = 0.3;
   // one side of the room: a panel with an arched niche, made once
   const shape = new THREE.Shape([[-half, 0], [half, 0], [half, 3.3], [-half, 3.3]].map((p) => new THREE.Vector2(...p))), hole = new THREE.Path();
   hole.moveTo(-NW, y0); hole.lineTo(NW, y0); hole.lineTo(NW, y1); hole.absarc(0, y1, NW, 0, Math.PI, false); hole.lineTo(-NW, y0);
@@ -409,15 +409,22 @@ export function cabinet(ctx, seenOnly = false) {
     g.updateMatrixWorld(true);
     const world = g.localToWorld(pos.clone());
     if (here) {
-      const f = M.figure(role, { h: 0.4, base: "disc", finish: "oak" });
-      f.position.set(0, y0 + 0.002, -0.1); g.add(f);
+      const f = M.figure(role, { h: 0.4, base: "disc", finish: "oak" }), six = D.BRING.includes(role), size = new THREE.Box3().setFromObject(f).getSize(V(0, 0, 0)), nook = { g, f, y: y0 + 0.002, wide: Math.max(size.x, size.z) };
+      niche[role] = nook;
+      f.position.set(0, nook.y, -0.1); g.add(f);
       const c = r.candle(NW * 0.72, y0, 0.02, { h: rnd(0.02, 0.06), rad: 0.011, size: 0.036, parent: g });
       void c;
       const shine = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.8), new THREE.MeshBasicMaterial({ color: 0xc46a20, map: glowTex(), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
       shine.position.set(0.02, y0 + 0.24, -0.2); g.add(shine);
       const seed = i * 7; r.tick(() => { shine.material.opacity = 0.75 + (G.reducedFlicker ? 0 : 0.07 * Math.sin(G.time * 7 + seed) + 0.04 * Math.sin(G.time * 17 + seed)); });
-      r.thing({ at: world, label: D.ROLES[role].name, reach: 2, fn: () => ctx.lift(f, { ...aboutRole(role), note: guests.includes(role) ? D.NIGHT.guest : D.NIGHT.owned, statue: true,
-        act: guests.includes(role) || D.STARTERS.includes(role) ? null : [D.CLUE.stand, () => { guests.push(role); meta.guests = guests; ctx.commit(); A.play("woodhit3", { gain: 0.3 }); ctx.say(D.NIGHT.guest, { hold: 3 }); }] }) });
+      // one of the six that isn't on the table can be placed there, instead of one of the three. An empty niche only has the name of whose it is
+      r.thing({ at: world, label: D.ROLES[role].name, get mute() { return three.includes(role); }, reach: 2, fn: async () => {
+        if (three.includes(role)) return;
+        let out = null;
+        await ctx.lift(f, { ...aboutRole(role), note: six ? D.NIGHT.stays : D.NIGHT.guest, statue: true,
+          act: six ? [D.NIGHT.place, null, { title: D.NIGHT.which, options: three.map((id) => [D.ROLES[id].name, () => (out = id)]) }] : null });
+        if (out && ctx.alive()) await exchange(role, out);
+      } });
     } else {
       const dust = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ring(), transparent: true, depthWrite: false, opacity: 0.5 }));
       dust.position.set(0, y0 + 0.004, -0.1); g.add(dust);
@@ -441,7 +448,27 @@ export function cabinet(ctx, seenOnly = false) {
   if (!seenOnly) Object.keys(meta.found).filter((id) => ["ines", "jewel2", "tobias"].includes(id) && !meta.hung.includes(id)).forEach((id, i) => { const o = Goods.find(id); r.put(o, 0.95 + 0.5 * i, id === "ines" ? 0 : 0.4, RAD - 0.35 - 0.3 * i, Math.PI); });
   const chand = [0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return r.candle(Math.sin(a) * 0.12, top, Math.cos(a) * 0.12, { h: 0.12 + (i % 3) * 0.05, rad: 0.014, light: i === 0 }); });
   r.near = [chand[0], chand[3]]; // whose light falls out into the hall
-  if (seenOnly) return r;
+  // the three that come with you stand on the table, towards the way in. Another takes the place of one of them, and that one is back in its niche before you have looked up
+  const spots = [[-0.27, 0.14], [0, 0.3], [0.27, 0.14]];
+  const settle = (role, i) => { const { f, wide } = niche[role]; r.add(f); f.scale.setScalar(Math.min(0.55, 0.17 / wide)); f.position.set(spots[i][0], top + 0.004, spots[i][1]); f.rotation.set(0, 0, 0); };
+  if (seenOnly) return r; // from the hall: everybody in the niches, and an empty table
+  three.forEach(settle);
+  async function exchange(role, out) {
+    const i = three.indexOf(out), { g, f, y } = niche[out];
+    if (!R.bring(meta, role, out)) return;
+    ctx.commit();
+    ctx.walk.on = false;
+    await ctx.fade(1, 0.16);
+    if (!ctx.alive()) return;
+    three[i] = role;
+    g.add(f); f.scale.setScalar(1); f.position.set(0, y, -0.1); f.rotation.set(0, 0, 0);
+    settle(role, i);
+    A.play("woodhit1", { gain: 0.35, rate: 0.85 }); A.play("woodhit3", { gain: 0.16, rate: 0.7, delay: 0.45 });
+    await ctx.fade(0, 0.5);
+    if (ctx.alive()) ctx.walk.on = true;
+  }
+  spots.forEach(([x, z], i) => r.thing({ at: V(x, top + 0.1, z), reach: 1.7, get label() { return D.ROLES[three[i]].name; }, fn: () => ctx.lift(niche[three[i]].f, { ...aboutRole(three[i]), note: D.NIGHT.brought, statue: true }) }));
+  r.enter = () => { if (R.hint(meta, "three")) { ctx.commit(); ctx.say(D.NIGHT.three, { hold: 4.5 }); } };
   // the way back: the hall through the curtains
   for (const s of [-1, 1]) { const c = curtain(s, wide); r.put(c, 0, 0.02, RAD + 0.12); }
   const z = RAD + 0.3, low = LOW(), paper = PAPER(), far = z + 2 * HALF;

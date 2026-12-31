@@ -13,13 +13,13 @@ export const LATE = 12, LATE_SHARP = 2; // from this turn the lamp burns down an
 export const SHOE_TURNS = 3;  // turns on which the Wet Trainer works
 /** hand: which of the learnt skills it can use, besides those that anybody can: "melee", "ranged" or "both". */
 export const ROLES = {
-  guard:   { name: "The Guard", hand: "melee", hp: 48, atk: 2, guard: 5, skill: "stand", relic: "headphones", starter: true, post: { row: "front", icon: "shield-hit", name: "In the Way", text: "In the front row: your pieces behind it take 3 less damage from each hit." }, about: [
+  guard:   { name: "The Guard", hand: "melee", hp: 48, atk: 2, guard: 5, skill: "stand", relic: "headphones", post: { row: "front", icon: "shield-hit", name: "In the Way", text: "In the front row: your pieces behind it take 3 less damage from each hit." }, about: [
     "Both hands on the sword. It was told to wait here.", "Both hands on the sword, so you can't see them shake.",
     "There is something written under the base, very small. It says: please don't pick me."] },
-  wizard:  { name: "The Wizard", hand: "ranged", hp: 32, atk: 3, guard: 2, far: true, skill: "kindle", relic: "cap", starter: true, post: { row: "back", icon: "crowd", name: "Out of Harm", text: "In the back row: its attacks, Guard and skills get +1 for each piece in your front row." }, about: [
+  wizard:  { name: "The Wizard", hand: "ranged", hp: 32, atk: 3, guard: 2, far: true, skill: "kindle", relic: "cap", post: { row: "back", icon: "crowd", name: "Out of Harm", text: "In the back row: its attacks, Guard and skills get +1 for each piece in your front row." }, about: [
     "One arm raised. It is about to do something clever.", "One arm raised, fingers open. It has just let go of something.",
     "Under the beard its mouth is open. It might be saying sorry."] },
-  hunter:  { name: "The Hunter", hand: "ranged", hp: 36, atk: 4, guard: 2, far: true, skill: "mark", relic: "shoe", starter: true, post: { row: "back", icon: "arrow", name: "Long Shot", text: "In the back row: deals 3 more damage to enemies in their back row." }, about: [
+  hunter:  { name: "The Hunter", hand: "ranged", hp: 36, atk: 4, guard: 2, far: true, skill: "mark", relic: "shoe", post: { row: "back", icon: "arrow", name: "Long Shot", text: "In the back row: deals 3 more damage to enemies in their back row." }, about: [
     "Carved mid-step. It is on its way somewhere.", "It has been carved looking back over one shoulder.",
     "However you set it down, it ends up facing the front door."] },
   priest:  { name: "The Priest", hand: "both", hp: 38, atk: 1, guard: 4, skill: "bless", relic: "ticket", post: { row: "back", icon: "shield", name: "Prayers", text: "In the back row: at the start of each turn, the pieces in your front row gain 3 Guard." }, about: [
@@ -55,6 +55,10 @@ export const ROLES = {
     "You know this coat.", "It holds the light up to see who is there.", "It is you. It has been you every time."] },
 };
 export const STARTERS = ["guard", "wizard", "hunter"];
+/** The six of whom three are brought to a game (chosen in the cabinet; the first game is STARTERS). Everybody else can only be met on the boards. */
+export const BRING = [...STARTERS, "priest", "brute", "knight"];
+/** How likely each is when a statue is met: one of the six that stayed behind, one that was found in the house, one of the great ones. */
+export const MEET = { bring: 1, found: 4, great: 7 };
 /** Who they are. Never said before an ending. Other statues that you sit down with take the places that are free. */
 export const FRIEND = { guard: "tobias", wizard: "ines", hunter: "wren" };
 export const MARKED = { // shown instead of the description, in the run after
@@ -93,7 +97,6 @@ export const KNOWN = {
   abbess: "She was somebody's big sister. She said that she would sit up until he was asleep.", headsman: "Somebody had to do it, the voice said, or nobody would get to go home. He put his hand up.", monk: "He said: take me, then. He said it very politely.", mourner: "It came to look for the other three. It found them. It hasn't found out what to do next.", you: "There is one more name in the lid. You keep forgetting to read it.",
 };
 /** Said when there are more of them in the box than there were. */
-export const MORE = ["There were three on the board that night. You counted them. You count again.", "One more than last time. It is standing where there was a gap.", "You don't remember there being so many. They don't remember you being so late.", "The box hasn't got any bigger. There are more of them in it."];
 
 /** How a blow gets to them: [icon, name, text]. */
 /** The two kinds of skill that not everybody can use: [icon, name, text] */
@@ -519,7 +522,8 @@ export const CHEST_TEXT = {
 /** The three boxes: which fights come out of each (rung), and how much harder they are (k). What is left in the box afterwards: CHESTS. */
 export const DARES = { small: { rung: 1, k: 0.85, d: 0.85 }, middle: { rung: 2, k: 1.05, d: 1.05 }, large: { rung: 3, k: 1.25, d: 1.15 } };
 export const BOOK = { skills: 3 };
-export const LAMP_USES = 3;
+export const LAMP = 35, LAMP_MORE = 15; // seconds the lamp burns on a walk between two boards; how much longer with more oil
+export const SMALL_LIE = 3; // how many lie there; all of them can be taken
 export const RELIC_MAX = 6; // relics on the table at once. More than that: one stays behind
 
 // Carvings: the plain rewards, made in one piece.
@@ -598,7 +602,7 @@ export const KEEPSAKES = {
   button:   { name: "Button Eye", icon: "button", effect: "A piece that is alone in its row: Attack +3", text: "It goes on the left." },
   thread:   { name: "Red Thread", icon: "thread", effect: "Your back row takes 2 less damage from each hit", text: "Tied to your finger when you woke." },
   hinge:    { name: "Loose Hinge", icon: "hinge", effect: "Your pieces can change row even while Held or Nailed", text: "The door doesn't miss it." },
-  key:      { name: "House Key", icon: "key", effect: "Between boards, you can take 1 more thing from the house", text: "It fits every lock but the front." },
+  key:      { name: "House Key", icon: "key", effect: "Between boards, there is 1 more thing to find in the house", text: "It fits every lock but the front." },
   moth:     { name: "Dried Moth", icon: "moth", effect: "When one of your pieces dies, the others gain 3 Sharp", text: "It died facing the lamp." },
   straw:    { name: "Short Straw", icon: "straw", effect: "2 more free knocks on every board", text: "Everybody drew the same one." },
   splinter: { name: "Splinter", icon: "thorns", effect: "All your pieces always have 3 Thorns", text: "Under the nail. It has a grain." },
@@ -621,6 +625,25 @@ export const KEEPSAKES = {
   flies:    { name: "Jar of Flies", icon: "moth", effect: "When an enemy dies, all other enemies get its Rot, and 3 more", text: "They only stop when somebody else is in the room." },
   peg:      { name: "Clothes Peg", icon: "hinge", effect: "After a piece Guards, the next piece to act gets +6", text: "There is a line in the yard. Nobody has taken the washing in." },
   scraper:  { name: "Boot Scraper", icon: "shoe", effect: "When an enemy changes row, it takes 9 damage", text: "What is on it isn't mud." },
+};
+
+/**
+ * Small finds of the walk between two boards. now: it goes straight into your pieces (or your pocket) and is gone; it may turn up again.
+ * The others are a little help for the rest of the game, n: how much, and lie on the table: only one of them on each walk.
+ */
+export const SMALL = {
+  stone:   { name: "Whetstone", icon: "sharp", now: { atk: 1 }, effect: "All your pieces: Attack +1" },
+  cork:    { name: "Cork", icon: "shield", now: { guard: 1 }, effect: "All your pieces: Guard +1" },
+  stud:    { name: "Collar Stud", icon: "button", now: { max: 4 }, effect: "All your pieces: +4 max HP" },
+  balm:    { name: "Tin of Balm", icon: "heart", now: { heal: 12 }, effect: "All your pieces heal 12 HP" },
+  purse:   { name: "Coin Purse", icon: "purse", now: { buttons: 20 }, effect: "20 buttons" },
+  marble:  { name: "Glass Marble", icon: "knock", now: { knocks: 1 }, effect: "1 more free knock on every board" },
+  cushion: { name: "Pincushion", icon: "thorns", n: 3, effect: "The first skill you use in each fight gets +3", text: "Five pins. There were six." },
+  wax:     { name: "Sealing Wax", icon: "candle", n: 3, effect: "At the start of each fight, all your pieces gain 3 Guard", text: "The seal isn't broken." },
+  bait:    { name: "Rat Bait", icon: "rot", n: 2, effect: "At the start of each fight, all enemies get 2 Rot", text: "There are no rats. Not any more." },
+  top:     { name: "Spinning Top", icon: "die", n: 2, effect: "On the first turn of each fight, all your pieces: Attack +2", text: "Still a little warm from somebody's hand." },
+  horn:    { name: "Shoehorn", icon: "shoe", n: 4, effect: "When a piece moves to your front row, it gains 4 Guard", text: "For very small shoes." },
+  bone:    { name: "Wishbone", icon: "tooth", n: 2, effect: "All healing heals 2 HP more", text: "Nobody wanted to pull the other end." },
 };
 
 // ---------------------------------------------------------------- heirlooms: family things, found in the house, kept for ever. All of them work at once
@@ -671,7 +694,7 @@ export const LOOT = {
   shield:    { kind: "statue", role: "shield", place: "nursery", text: "It was standing in front of the bed. It had been told to, by somebody small." },
   minstrel:  { kind: "statue", role: "minstrel", place: "nursery", text: "He was standing on the rails. The train had stopped to listen." },
   wren:      { kind: "belonging", place: "nursery", name: "Wren's Phone", icon: "call", text: "It was ringing under the pillow. It said that it was you." },
-  oilcan:    { kind: "thing", place: "cellar", up: { lamp: 1 }, name: "A Can of Lamp Oil", icon: "lamp", effect: "The lamp lasts one find longer", text: "It is a very old house. It has given up a lot of oil." },
+  oilcan:    { kind: "thing", place: "cellar", up: { lamp: 1 }, name: "A Can of Lamp Oil", icon: "lamp", effect: "Between boards, the lamp lasts 15 seconds longer", text: "It is a very old house. It has given up a lot of oil." },
   watch:     { kind: "heirloom", id: "watch", level: 1, place: "cellar" },
   whetstone: { kind: "thing", place: "cellar", up: { atk: 1 }, name: "A Whetstone", icon: "sword", effect: "All your pieces: Attack +1", text: "Worn into a saddle. It fits what you are holding." },
   knuckle:   { kind: "heirloom", id: "knuckle", level: 1, place: "cellar" },
@@ -718,8 +741,8 @@ export const LOOT = {
   tongs:     { kind: "thing", drift: true, up: { rest: 1 }, name: "The Fire Tongs", icon: "fire", effect: "Your pieces heal more at a camp", text: "For picking things out again." },
   jewel2:    { kind: "thing", drift: true, up: { slots: 1 }, name: "A Coat with Deep Pockets", icon: "case", effect: "You can carry 1 more relic", text: "There is a hand in one of them. It is only cold, and lets go." },
 };
-/** Statues that stand in the cabinet, in the order of its niches. */
-export const NICHES = ["guard", "wizard", "hunter", "priest", "brute", "knight", "soldier", "gambler", "shield", "doctor", "mourner", "minstrel", "spear", "headsman", "chieftain", "monk", "abbess", "you"];
+/** Statues that stand in the cabinet, in the order of its niches: the six that can be brought are opposite the way in. */
+export const NICHES = ["soldier", "gambler", "shield", "doctor", "mourner", "minstrel", "guard", "wizard", "hunter", "priest", "brute", "knight", "spear", "headsman", "chieftain", "monk", "abbess", "you"];
 /** The study's desk: six drawers, each shut in its own way. what: what lies in it, shut: what is said when it won't open. */
 export const DRAWERS = [
   { what: "sideKey" }, { what: "purse", shut: "Locked. The keyhole is no bigger than a grain of rice." },
@@ -753,7 +776,7 @@ export const CLUE = {
   drawers: ["First drawer", "Second drawer", "Third drawer", "Fourth drawer", "Fifth drawer", "Sixth drawer"], wheels: ["First wheel", "Second wheel", "Third wheel"], notches: (n) => ["Five notches. All of them are empty.", "Five notches. One has a pin in it.", "Five notches. Two have pins in them.", "Five notches. Three have pins in them.", "Five notches. Four have pins in them. One more."][n],
   clock: "The clock", clockStill: "It has stopped. It is holding its breath.", clockOpen: "It strikes, once. The little door in the front swings open.", paper: "A sheet of paper", mirror: "Look in the mirror",
   suitcase: "A suitcase", suitcaseTitle: "Your name is on it. The lock wants a number.", suitcaseOpen: "How many times you have come home.", play: "Press play", played: ["Four of you, laughing. One go, somebody says.", "Then a click, and only three of you are laughing.", "The rest of the tape is somebody rolling a die."], noTape: "There's no tape in it. It is warm.",
-  bed: "Your bed", bedText: ["It is breathing.", "There is nobody in it. It's still warm."], stand: "Stand it on the table",
+  bed: "Your bed", bedText: ["It is breathing.", "There is nobody in it. It's still warm."],
 };
 /** What holds the front door: one nail for each of these, hung on its hook; the pliers pull the last. */
 export const NAILS = ["wren", "tobias", "ines", "pliers"];
@@ -767,11 +790,12 @@ export const NIGHT = {
       rocker: ["Somebody has put a hand on it. You haven't.", "The seat is worn on one side, where a child would sit by somebody."],
       tall: ["It likes to know where you are.", "It is much too big for her. She has never said so."],
       clock: ["It has gone back an hour. It will be the same hour again.", "It strikes one. It always strikes one."],
-    } }, owned: "It is yours.", ring: "A ring in the dust, where something stood.", guest: "It will stand at the table when you sit down.",
+    } }, owned: "It is yours.", ring: "A ring in the dust, where something stood.", guest: "You may meet it on the boards now.", brought: "It comes with you to the next game.", stays: "It stays in the cabinet. You may meet it on the boards.",
+  place: "Place on the table", which: "The table is full. Which one goes back?", three: "Six of them can come with you. Only three fit on the table.",
   hook: "A hook, and a name written over it in pencil.", hung: ["You hang it up. Behind you, a nail lets go of the door.", "You hang it up. Another nail.", "You hang it up. Three nails are on the floor. The last has been driven in too deep for fingers."],
   pull: "It comes out slowly, and it is much longer than the door is thick. The door is only shut now.", nails: ["Four nails, driven in from this side.", "Three nails.", "Two nails.", "One nail, and it is in to the head."], free: "Nothing holds it any more. It is only waiting for you to win.",
   shut: ["That was the last square. You run. You know the way by now.", "The door comes open.", "Behind it is the hall.", "It is only nailed. Nails come out."], short: "The board has stopped one square short.", noKnob: "There is no handle. There is a square hole, and a draught in it.", locked: "Locked. Water is running out under it.", dark: "It is too dark to go further without the lantern.",
-  sit: "Sit down at the table", go: "Go in", back: "Go back", keep: "Keep it", belongs: "There is a hook by the front door with a name over it.", drift: "Something in the house has been moved.", again: "You were outside. You are nearly sure that you were outside.", up: "Climb out", run: "Hold Shift to run.", choose: "Three of them play. Which?", chosen: "These three", eye: "Look in", chair: "Sit in the chair that is the right way up", key: "Unlock it",
+  sit: "Sit down at the table", go: "Go in", back: "Go back", keep: "Keep it", belongs: "There is a hook by the front door with a name over it.", drift: "Something in the house has been moved.", again: "You were outside. You are nearly sure that you were outside.", up: "Climb out", run: "Hold Shift to run.", eye: "Look in", chair: "Sit in the chair that is the right way up", key: "Unlock it",
   her: ["“You won,” says the one at the end of the table. “You never even asked me my name.”", "“Again,” she says. “And you still don't know what I'm called.”"],
   noLetters: "She will only talk to somebody who knows her name. It is somewhere in this house, and it is in pieces.",
   someLetters: (n) => `You have ${["", "one", "two", "three", "four"][n]} of the five letters of her name. The rest are still in the house.`,
@@ -780,7 +804,6 @@ export const NIGHT = {
   sampler: "The sampler", samplerText: "Her first sampler. The moths have had the middle of the name. It begins with an A, and it ends with an S.", herChair: "A small chair", herChairText: "It has been pulled out for somebody. There are three more, along the wall. They haven't been.",
   climb: "Climb", tiny: "A very small room. Somebody very small has bent down to look into a house.", diver: "It has let go of your hand.", below: "They have all come to look.",
 };
-export const ALWAYS_FOUND = ["priest", "brute", "knight"]; // the rest once found in the house; "you" after ending D
 export const DEATHS = [
   "You died. That isn't the way out.", "The door only opens inwards. You are already in.", "You can't leave by dying. Others have tried it.",
   "They waited for you. They haven't anywhere else to be.", "It is still the same night.", "You remembered to wipe your feet this time.",
@@ -928,11 +951,6 @@ export const VERSES = {
 };
 
 // ---------------------------------------------------------------- the house between boards
-export const FINDS = {
-  knife: { name: "A whittling knife", fx: [{ carve: 1 }] }, stone: { name: "A whetstone", fx: [{ sharpen: 1 }] }, oil: { name: "Linseed oil", fx: [{ heal: 12, who: "all" }] },
-  keep: { name: "Something small", fx: [{ keepsake: 2 }] }, book: { name: "A book, face down", fx: [{ skill: 3 }] }, hat: { name: "A hat box", fx: [{ head: 1 }] }, purse: { name: "A purse", fx: [{ buttons: 25 }] },
-};
-export const VISITS = [["knife", "keep", "oil", "book", "purse"], ["stone", "oil", "hat", "knife", "purse", "book"], ["knife", "keep", "stone", "oil", "hat", "book"]];
 export const PAGES = [ // the puzzles' pages. Clock, telephone, mirror
   "The pieces are supplied. You are not the first to supply them.", "Everybody leaves together. Or one leaves.", "If a player forgets who he is, the game will remember him."];
 export const PUZZLES = { clock: { answer: [4, 10], reward: { knocks: 1 }, got: "One more free knock on every board, for good." }, phone: { answer: "241", reward: { hp: 2 }, got: "All your pieces: +2 max HP, for good." }, mirror: { reward: { roll: 1 }, got: "All rolls +1 against whoever waits at the end of a board, for good." } };
@@ -998,7 +1016,7 @@ export const OFFER = {
 };
 /** The captions of the opening, in the order of its shots. far: heard from another room. */
 export const OPENING = [
-  { text: "The storm caught the four of us halfway home." }, { text: "There's a house at the end of Alder Lane that nobody has ever bought. It was only until the rain stopped." },
+  { text: "The storm caught the four of us halfway home." }, { text: "The house at the end of Alder Lane has been empty since its owner went missing. It was only until the rain stopped." },
   { text: "They'd only left one thing. Somebody had nailed it shut. Somebody had taken the nails out again." }, { who: "Ines", text: "There are names inside the lid." }, { who: "Tobias", text: "So we add ours." },
   { who: "Ines", text: "People don't nail a thing shut for nothing." }, { who: "Tobias", text: "It's a board game." }, { who: "Ines", text: "I'd rather get wet. I'm going home." },
   { who: "Ines", text: "Who locked the door?", far: true }, { who: "Tobias", text: "One go. Then we'll see her home." }, { who: "Ines", text: "Don't. Tobias, don't—", far: true },
@@ -1009,14 +1027,14 @@ export const DOOR_LINES = ["Locked. There isn't a keyhole on this side.", "It's 
 export const DOOR_FLOOR = "Four lines in the floorboards, from the front door back to the parlour. There is a shoe.";
 
 // The only hints there are. Each is shown once, ever, for a few seconds.
-export const HINTS = { item: "Use what you carry before you ring the bell.", knock: ["Don’t like the number?", "Knock on wood to throw the die again."], knocks: "{n} knocks on every board. If you like the number, do nothing.", lantern: "Find the lantern.", sit: "Sit down.", roll: "Throw the die.", fight: "Drag them where you want them. Click one and tell it what to do.", bell: "Ring the bell.", house: "The lamp won't last. Look around.", rows: "Swords can't get past a front row. Bows and magic can.", run: "Hold Shift to run.", night: "The house has changed. Whatever you find is yours to keep.", many: "The table only holds so much." };
+export const HINTS = { item: "Use what you carry before you ring the bell.", knock: ["Don’t like the number?", "Knock on wood to throw the die again."], knocks: "{n} knocks on every board. If you like the number, do nothing.", lantern: "Find the lantern.", sit: "Sit down.", roll: "Throw the die.", fight: "Drag them where you want them. Click one and tell it what to do.", bell: "Ring the bell.", house: "The lamp won't last long.", rows: "Swords can't get past a front row. Bows and magic can.", run: "Hold Shift to run.", night: "The house has changed. Whatever you find is yours to keep.", many: "The table only holds so much.", bring: "In the cabinet by the front door, you can choose which three come with you." };
 export const RULES = ["1. Everybody plays.", "2. What it lands on, happens.", "3. If you don't like it, knock.", "4. The game is over when somebody goes home."];
 
 export const FULL = { title: "The table is full", note: "One of them stays here.", leave: "Leave it here" };
 export const TEXT = {
   title: "KNOCK ON WOOD", note: "Horror. Teenagers in danger. Blood and death, nothing graphic. No jumpscares.", headphones: "Wear headphones.", desktop: "This one needs a mouse and a keyboard.",
   gap: "Nobody moves up. Its place on the board stays empty, for now.", dug: "What is dead can be dug up. It won't be quite the same.", rung: "The bell has rung.", captive: "It is held over there.", lost: ["It splits down the middle. It is dark red inside.", "It falls over. It doesn't get up.", "Two halves. They don't quite match."], allGone: "There is nobody left on the board.",
-  act: ["Something over there takes the board away. It has brought another.", "That one goes back into the dark, too. The next one is heavier.", "This is the last of them. You know this room."], sitDown: "You should sit down.", swallowed: "It can still hear you.",
+  act: ["Something over there takes the board away. It has brought another.", "That one goes back into the dark, too. The next one is heavier.", "This is the last of them. You know this room."], sitDown: "The lamp has gone out. You feel your way back to the table.", swallowed: "It can still hear you.",
 };
 export const UI = { order: "Order", takeBack: "Take it back", twice: "Again", heirlooms: "Yours",
   roll: "Roll", stops: "You stop here", lost: "Target gone", rowFront: "Front row", rowBack: "Back row", knock: "Knock", bell: "Ring the bell", attack: "Attack", basic: "Its Attack", guard: "Guard", back: "Back", leave: "Leave it", skip: "Walk on", done: "Close", takeOne: "Take one", pieces: "Pieces", onBoard: "On the board", onShelf: "On the shelf", carried: "Carried",

@@ -36,11 +36,11 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
 - Up to three consumables can be carried and used in a fight before the bell. Bosses lay out three relics of their own, and you take one.
 - The bosses of the later boards don't wait: their shadow comes up over the board, very large, and something is different in the next fight.
 - The dead can be called back once each, at a grave or an altar. They come back stronger in one way and worse in another.
-- Eighteen statues to play with. Eleven stand somewhere in the house, the strongest behind late rooms and wins.
+- Eighteen statues to play with. You choose three of the first six to bring. Eleven more stand somewhere in the house, the strongest behind late rooms and wins; once found, they turn up on the boards.
 - Lay a piece under the blade: it loses its head and all it knew, and goes on with one of three others. Feed a piece to the Mouth for what it carried. Give up your
   own eye. Something keeps count, and only the ending shows it.
 - Losing is quick: a thread of blood, your hands before your eyes, and dark. Win or lose, you wake by the front door, and **the house has
-  changed**: a longer hall, a room on its ceiling, a flooded cellar. What you find there is kept for good: statues, small advantages, keys, clues.
+  changed**: a longer hall, a room on its ceiling, a flooded cellar. What you find there is kept for good: statues, small advantages, keys, clues, and torn pages of the last owner's diary.
 - No skill tree and no shop between games. Rooms, keys, drawers and puzzles open each other over many games, and only then is there a last
   board, eight squares long, with somebody else at the end of it. Beating her once isn't enough: the house opens its attic, and she only
   offers you a way out once you know her name. Five endings, two of them in darker versions, depending on what you gave up and whom you take along.

@@ -124,7 +124,7 @@ export function startFight(run, kind, types, enc) {
   for (const id of run.party) {
     const p = run.pieces[id];
     if (piecesRow(f, p.row) >= D.ROW_SIZE) p.row = other(p.row);
-    f.pieces[id] = { row: p.row, guard: (relic(run, "headphones") ? D.RELIC_N.headphones : 0) + (has(run, "gamelight") ? D.TROPHY_N.guard : 0) + (has(run, "photo") ? 4 : 0), st: startsWith(run, p), cds: { ...p.slow }, acted: false, attacked: false };
+    f.pieces[id] = { row: p.row, guard: (relic(run, "headphones") ? D.RELIC_N.headphones : 0) + (has(run, "gamelight") ? D.TROPHY_N.guard : 0) + (has(run, "photo") ? 4 : 0) + C.small(run, "wax"), st: startsWith(run, p), cds: { ...p.slow }, acted: false, attacked: false };
   }
   const extra = run.foesNext;
   types.forEach((t, i) => addFoe(run, t, enc?.rows?.[i] ? { row: enc.rows[i] } : {}));
@@ -134,7 +134,7 @@ export function startFight(run, kind, types, enc) {
     if (extra.guard) e.guard += extra.guard;
     if (extra.held) e.st.held = extra.held;
     if (extra.cracked) e.st.cracked = extra.cracked;
-    const rot = (has(run, "matchbox") ? D.KEEP_N.matchbox : 0) + (relic(run, "watch") ? D.RELIC_N.watch : 0) + (has(run, "fourth") ? D.TROPHY_N.seep : 0);
+    const rot = (has(run, "matchbox") ? D.KEEP_N.matchbox : 0) + (relic(run, "watch") ? D.RELIC_N.watch : 0) + (has(run, "fourth") ? D.TROPHY_N.seep : 0) + C.small(run, "bait");
     if (rot) e.st.rot = rot;
     if (traitOf(e) === "asleep") { e.flags.sleep = D.TRAITS.sleepTurns; e.guard = D.TRAITS.sleepGuard; }
     if (relic(run, "shadow")) e.hp = Math.max(1, e.hp - D.RELIC_N.shadow);
@@ -913,6 +913,7 @@ export function baseParts(run, pid, id) {
     add(C.basicOf(p).name, basicPart(run, pid));
     if (D.EDGES[p.edge]?.atk) add(D.EDGES[p.edge].name, D.EDGES[p.edge].atk);
     add("Practice", up(run, "atk"));
+    if (f.turn === 1) add(D.SMALL.top.name, C.small(run, "top"));
     if (relic(run, "cap")) add(D.RELICS.cap.name, D.RELIC_N.cap);
     if (relic(run, "organ") && f.turn % 3 === 0) add(D.RELICS.organ.name, D.RELIC_N.organ);
     if (has(run, "nail") && q.row === "front") add(D.KEEPSAKES.nail.name, 2);
@@ -940,7 +941,7 @@ function bonusFor(run, pid, id, skill) {
   const p = run.pieces[pid];
   if (id === "attack" || id === "guard") return baseParts(run, pid, id).reduce((a, x) => a + x[1], 0);
   let n = anyBonus(run, pid) + (run.fight.pieces[pid].st.steady || 0) + (skill.base || 0) + rowParts(run, pid, kindOf(id, skill)).reduce((a, x) => a + x[1], 0);
-  if (!skill.slow) n += (has(run, "whistle") || relic(run, "whistle") ? 2 : 0) + (relic(run, "finger") ? 2 : 0) + (has(run, "reliquary") ? D.TROPHY_N.skill : 0) + (run.fight.pieces[pid].next || 0) + (firstSkill(run, pid) ? (C.heir(run, "watch") ? 5 : 0) + (has(run, "bell") ? D.KEEP_N.bell : 0) : 0);
+  if (!skill.slow) n += (has(run, "whistle") || relic(run, "whistle") ? 2 : 0) + (relic(run, "finger") ? 2 : 0) + (has(run, "reliquary") ? D.TROPHY_N.skill : 0) + (run.fight.pieces[pid].next || 0) + (firstSkill(run, pid) ? (C.heir(run, "watch") ? 5 : 0) + (has(run, "bell") ? D.KEEP_N.bell : 0) + C.small(run, "cushion") : 0);
   if (skill.ops.some((o) => o.dmg)) n += p.atk;
   else if (skill.ops.some((o) => o.guard === "roll")) n += p.guard + guardExtra(run);
   // what heals also gets whatever makes healing stronger, so that the sum on the order is what arrives
@@ -1067,6 +1068,7 @@ export function ringBell(run) {
   run.roll = null;
   const events = [];
   if (has(run, "rod")) for (const id of piecesIn(run, "front")) if (f.pieces[id].from === "back") guardUp(run, id, D.KEEP_N.rod, events);
+  if (C.small(run, "horn")) for (const id of piecesIn(run, "front")) if (f.pieces[id].from === "back") guardUp(run, id, C.small(run, "horn"), events);
   // without your voice, one of them may not have heard its order
   if (f.queue.length && toll(run, "voice")) {
     const { pid } = pick(run, f.queue);

@@ -171,7 +171,7 @@ anything is offered. Then `SAW_HEADS` (3) new heads, and loose ones from the cas
 one more it knows. The old head goes into the case. No swapping between two pieces, and no way back once the rope is let go. Loose heads come from bosses 1 to 3 (`head`), some events and the pedlar. Name: "The Guard", under
 it the head's name.
 
-**Statues.** Eighteen, yours to find. Three are there from the start, some stand on the boards, and eleven in the house (`LOOT`, kind `statue`). The four `great` ones are the strongest and are earned late:
+**Statues.** Eighteen. Six are yours from the start (`BRING`: Guard, Wizard, Hunter, Priest, Brute, Knight), and three of them come to a game: the first time the Guard, the Wizard and the Hunter, later whichever stand on the table in the cabinet (`meta.bring`). Those three are your friends in that game (`isStarter`). The other three can be met on the boards. Eleven more are found in the house (`LOOT`, kind `statue`) and one comes with an ending; these can never be brought, only met. When a statue is met (`meet`), the odds are `MEET`: 1 for each of the six that stayed behind, 4 for each one found, 7 for each great one. With everything found, 9 in 10 that join are from the house, and nearly every game has a great one. In simulated games no choice of three is far from the others (41 to 64% won, ±4). The four `great` ones are the strongest and are earned late:
 only one of them can be in a run.
 
 | Found in the house | Where | What it does | Asks for |
@@ -479,13 +479,13 @@ home after a loss is a scene worth having), and the common complaint about rogue
 unearned): so at least half of the finds open something, or change a rule, instead of adding one.
 
 ### The loop
-The house is walked between two boards as well. What is found there is chosen where you stand: the cards come up over what you see, and nobody is put back at the table for it.
+The house is walked between two boards as well, for 35 seconds (`LAMP`): that is how long the lantern burns. It goes down, the table knocks, and when it is out you are back in your chair. Reading something stops the clock. Three small finds (`SMALL`), drawn anew each time, lie on top of the furniture anywhere in the four rooms, somewhere else each time (`scatter` in `house.js`): never in or under anything, always within reach, and with a candle near it. Whatever you find is yours; the name and what it does stand under each before you take it. Most go straight into your pieces (+1 Attack, +1 Guard, +4 max HP, healing, buttons, a knock) and are gone. One of the three is a small lasting help (3 Guard at the start of a fight, 2 Rot on all enemies) and lies on the table with the relics: at most one from each walk, and it takes no relic's place. All of them are small: a run is won as often as with the old finds (59% with the first three). The clock, the telephone and the mirror can still be solved there, once each, by whoever is quick. More oil gives 15 seconds more, the House Key one more thing.
 
 1. A game ends, won or lost. You wake inside the front door with the lantern.
 2. **The house has changed.** Each return opens at most one new place, when its condition holds: the number of games, or
    the end of a board reached. A return with no new place still has one thing in it that was not there (`drift`).
 3. You walk, and find things. Everything found is kept for ever and works from the next game on. Nothing is missed for good.
-4. You sit down. If you found a statue this time, it stands at the table: choose three for this game. Otherwise the three as always.
+4. In the cabinet by the front door you can change which three come with you. Then you sit down.
 
 ### The old room
 You don't sit down at once: the hall ends at the open door of the room with the table (`src/oldroom.js`), and you walk in. E at the table sits you down for the next game. Until then there is
@@ -497,7 +497,7 @@ What is behind an opening can be seen from outside: no black doorways. The first
 
 | Place | Opens after | What it is | To be worked out |
 |---|---|---|---|
-| The cabinet | the first game | A round room by the front door, nineteen niches. Every statue you own stands in one, the empty ones have a ring in the dust; five candles on the table | Nothing: it is the memory of the house, and the only menu |
+| The cabinet | the first game | A round room by the front door, nineteen niches. Every statue you own stands in one, the empty ones have a ring in the dust. The three that come to the next game stand on the table, and their niches keep only the name | Place one of the six on the table, and say which of the three goes back |
 | The hall | the first game | Four times as long as it was. Later it turns over once along its length, and you with it | One picture hides a hollow. Later four pictures have to be turned to the wall, in the order of a verse |
 | The dining room | 2 games | You come in on its ceiling. The table is laid overhead, rain falls up the window | Sit in the one chair that is the right way up |
 | The nursery | the first boss, 4 games | A doll's house of this house, with a light on in one room | Look in. Then look at your own window. Later the window has to be wound up |
@@ -514,7 +514,7 @@ telephone), the last with the pliers from the workshop, and the workshop only op
 the door is not an ending:** the door opens, and behind it is the hall.
 
 ### Finds
-Statues (they join those that can be met on the boards, and stand at the table for the next game), family things (dice, a second chance),
+Statues (from then on they can be met on the boards), family things (dice, a second chance),
 things for the pieces, things for the house, keys, and the friends' belongings. One thing each, `LOOT` in `data.js`.
 
 ## The way to the last board
@@ -623,7 +623,7 @@ object, a hand or a face at a time, and cuts while something moves.
 | # | Shot | Line |
 |---|---|---|
 | 1 | Black, rain. A match; the lantern's wick takes. Close, the glass is wet on one side | The storm caught the four of us halfway home. |
-| 2 | From inside, rain running down the window, the street lamp behind it. Slow drift. Lightning: the bare tree | There's a house at the end of Alder Lane that nobody has ever bought. It was only until the rain stopped. |
+| 2 | From inside, rain running down the window, the street lamp behind it. Slow drift. Lightning: the bare tree | The house at the end of Alder Lane has been empty since its owner went missing. It was only until the rain stopped. |
 | 3 | The carved box on the bare table: low past the nails that shut it, lying bent where they were dropped, then up over its lid | They'd only left one thing. Somebody had nailed it shut. Somebody had taken the nails out again. |
 | 4 | The lid is lifted away from the camera. Inside of it: names, scratched, sixty of them, in many hands. The camera goes along them | INES (heard) There are names inside the lid. |
 | 5 | The last lines are empty. A hand's shadow falls on them | TOBIAS (heard) So we add ours. |

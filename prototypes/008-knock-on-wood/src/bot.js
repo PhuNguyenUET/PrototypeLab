@@ -436,9 +436,9 @@ export function step(run, meta, policy = "careful") {
   }
   if (run.house) {
     const h = run.house;
-    const want = D.VISITS[h.visit].filter((id) => !h.taken.includes(id));
-    const order = ["stone", "knife", "keep", "book", "oil", "purse", "hat"];
-    if (h.uses > 0 && want.length) R.takeFind(run, want.sort((a, b) => order.indexOf(a) - order.indexOf(b))[0]);
+    const want = R.smallFinds(run).filter((id) => !h.taken.includes(id));
+    const order = [...(hpShare(run) < 0.5 ? ["balm"] : []), "stone", "stud", "cork", "wax", "balm", "bait", "top", "cushion", "bone", "purse", "horn", "marble"];
+    if (want.length) R.takeFind(run, want.sort((a, b) => order.indexOf(a) - order.indexOf(b))[0]);
     else if (!h.solved && chance(run, 21) < 0.6) R.solvePuzzle(run);
     else R.leaveHouse(run);
     return { type: "house" };

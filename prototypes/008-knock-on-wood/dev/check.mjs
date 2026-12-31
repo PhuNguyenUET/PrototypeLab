@@ -138,8 +138,10 @@ console.log("every encounter fought OK");
   for (const id in D.LOOT) if (!meta.found[id]) wrong("never found: " + id);
   if (R.nailsLeft(meta) !== 0) wrong("nails left: " + R.nailsLeft(meta));
   if (R.statuesOf(meta).length !== D.NICHES.length - 1) wrong("statues: " + R.statuesOf(meta));
-  const run = R.newRun(6, meta, ["mourner", "doctor", "shield"]);
-  if (run.party.join() !== "mourner,doctor,shield" || !run.found.includes("shield") || run.heirlooms.milktooth !== 2 || C.relicRoom(run) !== D.RELIC_MAX + 3) wrong("what was found does not work");
+  if (R.bring(meta, "mourner", "guard") || R.bring(meta, "wizard", "guard") || !R.bring(meta, "brute", "guard") || !R.bring(meta, "priest", "hunter")) wrong("who can be brought");
+  const run = R.newRun(6, meta);
+  if (run.party.join() !== "brute,wizard,priest" || !run.found.includes("shield") || run.heirlooms.milktooth !== 2 || C.relicRoom(run) !== D.RELIC_MAX + 3) wrong("what was found does not work");
+  meta.bring = null;
   // the Carver falls: an ending only when nothing holds the door
   for (const nails of [0, 1]) {
     const r = R.newRun(7, meta);
@@ -392,7 +394,7 @@ function choices(run) {
     return out;
   }
   if (run.house) {
-    for (const id of D.VISITS[run.house.visit]) if (run.house.uses > 0 && !run.house.taken.includes(id)) add("find", (r) => R.takeFind(r, id));
+    for (const id of R.smallFinds(run)) if (!run.house.taken.includes(id)) add("find", (r) => R.takeFind(r, id));
     if (!run.house.solved) add("puzzle", (r) => R.solvePuzzle(r));
     add("leaveHouse", (r) => R.leaveHouse(r));
     return out;
@@ -426,8 +428,8 @@ while (Date.now() < end) {
   if (game % 7 === 0) meta.youUnlocked = true;
   if (game % 9 === 0) meta.heirlooms = Object.fromEntries(Object.entries(D.HEIRLOOMS).map(([id, h]) => [id, h.levels]));
   if (game % 9 === 4) meta.heirlooms = Object.fromEntries(Object.keys(D.HEIRLOOMS).map((id) => [id, 1]));
-  const owned = R.statuesOf(meta), picks = game % 2 ? [0, 1, 2].map((i) => owned[(game + i * 3) % owned.length]) : undefined;
-  const run = R.newRun(game * 7919, meta, picks);
+  if (game % 2) meta.bring = [0, 1, 2].map((i) => D.BRING[(game + i * (game % 3 ? 1 : 2)) % D.BRING.length]);
+  const run = R.newRun(game * 7919, meta);
   if (game % 3 === 1) for (const id of Object.keys(D.RELICS)) if (rnd() < 0.15 && C.carried(run) < C.relicRoom(run) - 1) C.gainRelic(run, id);
   C.gainRelic(run, Object.keys(D.RELICS)[game % Object.keys(D.RELICS).length]);
   if (game % 4 === 1) run.pieces[run.party[1]].head = Object.keys(D.HEADS)[(game >> 2) % Object.keys(D.HEADS).length];
@@ -496,7 +498,7 @@ const gaps = {
   trophies: missing(Object.keys(D.TROPHIES), seen.trophy),
   heirlooms: missing(Object.entries(D.HEIRLOOMS).flatMap(([id, h]) => Array.from({ length: h.levels }, (_, i) => id + (i + 1))), seen.heirloom),
   dice: missing(["milktooth4", "milktooth6", "knuckle4", "knuckle6"], seen.bonus),
-  squares: missing(["book", "fork", "event", "chest", "reward", "keepsake", "carve", "sharpen", "piece", "trophy", "camp", "saw", "mouth", "pedlar", "chair", "house", "final", "full"], seen.pending),
+  squares: missing(["book", "fork", "event", "chest", "reward", "keepsake", "sharpen", "piece", "trophy", "camp", "saw", "mouth", "pedlar", "chair", "house", "final", "full"], seen.pending),
   moves: missing([...new Set(Object.values(D.ENEMIES).flatMap((e) => e.moves.flat().map((m) => m.k)))], seen.move),
 };
 console.log(`${count.games} games, ${count.steps} choices, ${count.saves} save/load checks (${count.ringingSaves} while ringing), ${count.repeats} repeated orders, ${count.knocks} knocks, ${count.won} finished; endings ${[...seen.ending].sort().join("")}`);

@@ -131,7 +131,7 @@ export async function play(meta, told, commit, a) {
   const skip = U.button(D.UI.again, () => sat(), "tagbtn walk__again");
   skip.style.pointerEvents = "auto";
   if (meta.runs > 1) api.dom.extra.append(skip);
-  if (R.hint(meta, "night")) wait(1.5).then(() => gen === G.gen && U.hint(D.HINTS.night)).then(() => gen === G.gen && R.hint(meta, "run") && U.hint(D.HINTS.run));
+  if (R.hint(meta, "night")) wait(1.5).then(() => gen === G.gen && U.hint(D.HINTS.night)).then(() => gen === G.gen && now?.id !== "cabinet" && !meta.seen.hints.three && R.hint(meta, "bring") && U.hint(D.HINTS.bring)).then(() => gen === G.gen && R.hint(meta, "run") && U.hint(D.HINTS.run));
   await home;
   if (gen !== G.gen) return;
   const there = now?.id === "parlour";
@@ -202,7 +202,10 @@ async function take(id, obj) {
 }
 /** The same by day, between two boards: a = { walk, held, dom } of the house. */
 export function lookAt(obj, info, a) { api ??= a; return lift(obj, info); }
-/** Holds a thing up in front of you, turning in the light, until it is put away. Mouse: turn it. */
+/**
+ * Holds a thing up in front of you, turning in the light, until it is put away. Mouse: turn it.
+ * act: [label, fn], a second button. With a third, { title, options: [[label, fn], ...] }, that button asks first.
+ */
 async function lift(obj, { name, icon, effect, note, text, statue = false, take: keep = false, act = null }) {
   const gen = G.gen, w = api.walk, cam = W.camera, was = { parent: obj.parent, pos: obj.position.clone(), rot: obj.rotation.clone(), scale: obj.scale.clone() };
   w.on = false;
@@ -230,7 +233,18 @@ async function lift(obj, { name, icon, effect, note, text, statue = false, take:
   dim.append(U.el("p", "lifted__text", text || ""));
   let done;
   const kept = new Promise((r) => (done = r)), button = U.button(keep ? D.NIGHT.keep : D.UI.back, () => done(), "tagbtn");
-  if (act) dim.append(U.button(act[0], () => { act[1](); done(); }, "tagbtn"));
+  if (act) {
+    const first = U.button(act[0], () => {
+      if (!act[2]) { act[1](); done(); return; }
+      const row = U.el("div", "lifted__ask"), old = [...dim.children].filter((x) => x !== head);
+      for (const [label, fn] of act[2].options) row.append(U.button(label, () => { fn(); done(); }, "tagbtn"));
+      for (const x of old) x.hidden = true;
+      const title = U.el("p", "lifted__title", act[2].title), back = U.button(D.UI.back, () => { title.remove(); row.remove(); back.remove(); for (const x of old) x.hidden = false; first.focus({ preventScroll: true }); }, "tagbtn");
+      dim.append(title, row, back);
+      row.firstChild.focus({ preventScroll: true });
+    }, "tagbtn");
+    dim.append(first);
+  }
   dim.append(button);
   U.layers.screen.append(dim);
   button.focus({ preventScroll: true });

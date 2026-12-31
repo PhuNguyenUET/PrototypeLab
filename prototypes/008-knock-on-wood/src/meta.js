@@ -4,7 +4,7 @@ import * as C from "./core.js";
 import { posted } from "./fight.js";
 
 export function freshMeta() {
-  return { v: 6, heirlooms: {}, tally: C.freshTally(), found: {}, rooms: [], drift: [], hung: [], guests: [], runs: 0, wonAt: null, deaths: 0, puzzles: {}, endings: {}, pages: {},
+  return { v: 6, heirlooms: {}, tally: C.freshTally(), found: {}, rooms: [], drift: [], hung: [], bring: null, diary: {}, shade: false, runs: 0, wonAt: null, deaths: 0, puzzles: {}, endings: {}, pages: {},
     about: {}, runsWith: {}, marked: {}, greet: "none", seen: { kinds: {}, verses: {}, hints: {}, keepsakes: {} }, youUnlocked: false };
 }
 // what the marks on the doorframe used to buy, as things found in the house
@@ -39,8 +39,18 @@ export function upgradesOf(meta) {
   for (const id in meta.found) for (const [k, n] of Object.entries(D.LOOT[id]?.up || {})) u[k] = (u[k] || 0) + n;
   return u;
 }
-/** Every statue that is yours, those of the first evening included. */
-export const statuesOf = (meta) => [...D.STARTERS, ...D.ALWAYS_FOUND, ...Object.keys(meta.found).filter((id) => D.LOOT[id]?.kind === "statue").map((id) => D.LOOT[id].role), ...(meta.youUnlocked ? ["you"] : [])];
+/** The three that come to the next game. */
+export const bringing = (meta) => (meta.bring?.length === D.PARTY_MAX && new Set(meta.bring).size === D.PARTY_MAX && meta.bring.every((id) => D.BRING.includes(id)) ? meta.bring : D.STARTERS);
+/** One of the six takes the place of one of the three. */
+export function bring(meta, id, out) {
+  const three = [...bringing(meta)], i = three.indexOf(out);
+  if (i < 0 || three.includes(id) || !D.BRING.includes(id)) return false;
+  three[i] = id;
+  meta.bring = three;
+  return true;
+}
+/** Every statue that is yours, the six included. */
+export const statuesOf = (meta) => [...D.BRING, ...Object.keys(meta.found).filter((id) => D.LOOT[id]?.kind === "statue").map((id) => D.LOOT[id].role), ...(meta.youUnlocked ? ["you"] : [])];
 /** Can this place be walked into? */
 export const placeOpen = (meta, place) => meta.rooms.includes(place) && (!D.PLACES[place].needs || !!meta.found[D.PLACES[place].needs]);
 /** Can it be found yet? What it waits for: other finds, a room, something done in a game. */
@@ -65,7 +75,6 @@ export function find(meta, id) {
   if (!x || meta.found[id]) return null;
   meta.found[id] = true;
   if (x.kind === "heirloom") meta.heirlooms[x.id] = Math.max(meta.heirlooms[x.id] || 0, x.level);
-  if (x.kind === "statue") meta.guests.push(x.role);
   meta.drift = meta.drift.filter((d) => d.id !== id);
   return x;
 }
@@ -121,7 +130,7 @@ export function endRun(meta, run) {
     meta.runsWith[id] = (meta.runsWith[id] || 0) + 1;
     const cut = deeds.some((k) => ["fed", "sold", "head"].includes(k));
     meta.about[id] = Math.max(meta.about[id] || 0, meta.runsWith[id] >= 8 ? 3 : cut || meta.runsWith[id] >= 4 ? 2 : 1);
-    if (C.isStarter(id) || deeds.length) meta.marked[id] = worst(deeds);
+    if (C.isStarter(run, id) || deeds.length) meta.marked[id] = worst(deeds);
   }
   const all = Object.values(run.deeds).flat();
   meta.greet = worst(all);

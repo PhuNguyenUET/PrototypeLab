@@ -11,10 +11,13 @@ import * as Opening from "./opening.js";
 import * as T from "./table.js";
 import * as C from "./choices.js";
 import * as Night from "./night.js";
+import * as Relics from "./relics.js";
 import { onShelf, fill as fillShelf } from "./oldroom.js";
 import * as Feet from "./feet.js";
 import { FROM } from "./girl.js";
 import { haunt } from "./haunt.js";
+import { flame } from "./stage.js";
+import { candle } from "./things.js";
 
 const { THREE, G, mesh, plain, box, surface, model, canvasTex, tween, wait } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -58,7 +61,7 @@ export function init(parlour) {
     if (!document.pointerLockElement) { try { W.canvas.requestPointerLock?.()?.catch?.(() => {}); } catch {} }
   });
   addEventListener("pointerup", (e) => {
-    if (walk.on && drag && drag.moved < 6 && e.target === W.canvas && walk.near) use(walk.near);
+    if (walk.on && drag && drag.moved < 6 && e.target === W.canvas && walk.near && !walk.near.mute) use(walk.near);
     drag = null;
   });
   addEventListener("pointermove", (e) => {
@@ -75,7 +78,7 @@ const busy = () => !!U.layers.over.firstElementChild || !!U.layers.screen.firstE
 
 export function key(e) {
   if (e.key === " ") return U.skipLine();
-  if (Feet.press(e) === "e" && walk.near) use(walk.near);
+  if (Feet.press(e) === "e" && walk.near && !walk.near.mute) use(walk.near);
 }
 
 // ---------- walking ----------
@@ -99,7 +102,7 @@ function blocked(x, z) {
 }
 function update(dt) {
   dom.extra.hidden = !walk.on; // no way out in the middle of a scene
-  if (!walk.on) { if (dom.prompt.textContent) dom.prompt.textContent = ""; return; }
+  if (!walk.on) { prompt(null); return; }
   const ui = busy();
   if (document.pointerLockElement && ui) document.exitPointerLock();
   Feet.step();
@@ -142,11 +145,11 @@ function update(dt) {
     if (a < bestA && !walled(t.at)) { bestA = a; best = t; }
   }
   walk.near = best;
-  dom.prompt.textContent = ui || !best ? "" : `${best.label}  ·  E`;
+  prompt(ui ? null : best);
 }
 /** A wall stands between here and there. The last hand's breadth is left out: things hang on walls. */
-function walled(to) {
-  const { x, z } = walk.pos, dx = to.x - x, dz = to.z - z, l = Math.hypot(dx, dz);
+function walled(to, x = walk.pos.x, z = walk.pos.z) {
+  const dx = to.x - x, dz = to.z - z, l = Math.hypot(dx, dz);
   for (let s = 0.1; s < l - 0.25; s += 0.05) {
     const px = x + (dx * s) / l, pz = z + (dz * s) / l;
     for (const list of solids()) for (const c of list) if (c.wall && px > c.x0 && px < c.x1 && pz > c.z0 && pz < c.z1) return true;
@@ -170,6 +173,16 @@ export function face(at) {
   const d = at.clone().sub(walk.pos);
   walk.yaw = Math.atan2(-d.x, -d.z);
   walk.pitch = Math.max(-1.1, Math.atan2(d.y, Math.hypot(d.x, d.z)));
+}
+/** The name of what is in front of you, and for a find also what it does. */
+let shown = "";
+function prompt(t) {
+  const text = !t ? "" : t.mute ? t.label : `${t.label}  ·  E`, key = text + (t?.effect || "");
+  if (key === shown && (!text || dom.prompt.firstChild)) return;
+  shown = key;
+  dom.prompt.replaceChildren(text);
+  dom.prompt.classList.toggle("walk__prompt--find", !!t?.effect);
+  if (t?.effect) dom.prompt.append(U.rule(t.effect, "walk__does", "span"));
 }
 const thing = (t) => { walk.things.push(t); return t; };
 const drop = (t) => { walk.things = walk.things.filter((x) => x !== t); if (walk.near === t) walk.near = null; };
@@ -408,22 +421,82 @@ export async function wake(meta, told, commit) {
 }
 
 // ---------- the three visits ----------
-const SPOTS = [
-  [[-3.2, 0.93, 0.34], [-4.86, 0.67, -4.55], [-3.45, 0.96, -2.0], [-7.0, 0.87, 1.9], [-6.0, 0.62, -3.3], [-4.6, 0.05, 3.3]],
-  [[-7.0, 0.87, 1.9], [-3.3, 0.93, 0.34], [-6.0, 0.62, -3.5], [-4.6, 0.05, 3.3], [-3.45, 0.96, -2.2], [-7.0, 0.87, 2.85]],
-  [[-3.45, 0.93, 0.34], [-7.0, 0.87, 2.0], [-9.6, 0.05, 0.35], [-4.3, 0.55, 2.6], [-6.45, 0.05, -1.7], [-3.6, 0.05, -3.4]],
-];
+/** Where the small finds lie: all of it within a few steps of the door, so that the walk takes half a minute. */
+/**
+ * Where the finds of this walk lie: anywhere on top of the furniture, somewhere else each time, but never in or under anything and always within reach.
+ * more: what stands there only this time. Drawn from the run, so that it is the same again after a reload. Each is { at, candle }.
+ */
+function scatter(run, n, lie, more) {
+  let k = [...lie.join("") + (run.seed ?? "")].reduce((q, c) => (Math.imul(q, 31) + c.charCodeAt(0)) >>> 0, n + 7);
+  const rnd = () => { k = (k + 0x6d2b79f5) >>> 0; let t = Math.imul(k ^ (k >>> 15), 1 | k); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const soft = [outer.bed, outer.studyChair, P.rocking]; // no candle on these: it stands on the floor in front
+  const pieces = [outer.commode, outer.bed, outer.nightstand, outer.bedCommode, outer.desk, outer.studyChair, P.rocking, P.stand, ...more];
+  const things = [...pieces, outer.photo, outer.cassette, P.tv].filter(Boolean).map((o) => { o.updateWorldMatrix(true, true); return { o, box: new THREE.Box3().setFromObject(o) }; });
+  const ray = Object.assign(new THREE.Raycaster(), { camera: W.camera }), down = V(0, -1, 0);
+  const top = (x, z) => { // the first thing under the open air here
+    let best = null;
+    for (const t of things) {
+      if (x < t.box.min.x || x > t.box.max.x || z < t.box.min.z || z > t.box.max.z) continue;
+      ray.set(V(x, 2.6, z), down);
+      const hit = ray.intersectObject(t.o, true)[0];
+      if (hit && (!best || hit.point.y > best.y)) best = { y: hit.point.y, o: t.o };
+    }
+    return best;
+  };
+  const flat = (x, z, o, r) => { // the height of a place that is level for r around, or null
+    const m = top(x, z);
+    if (!m || m.o !== o || m.y < 0.3 || m.y > 1.05) return null;
+    for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const e = top(x + dx, z + dz); if (!e || e.o !== o || Math.abs(e.y - m.y) > 0.02) return null; }
+    return m.y;
+  };
+  const stand = (x, z) => { // somewhere to stand in front of it
+    for (let i = 0, a = rnd() * 6.3; i < 24; i++, a += 2.4) { const d = 0.5 + (i % 4) * 0.15, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; if (!blocked(px, pz) && !walled(V(x, 1, z), px, pz)) return [px, pz]; }
+    return null;
+  };
+  const out = [], left = [...things.slice(0, pieces.length)];
+  for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; }
+  for (const round of [0, 1]) for (const { o, box } of left) {
+    if (out.length >= lie.length) break;
+    if (box.min.y > 1.2) continue; // it hangs from the ceiling
+    for (let i = 0; i < 30; i++) {
+      const x = box.min.x + rnd() * (box.max.x - box.min.x), z = box.min.z + rnd() * (box.max.z - box.min.z);
+      if (out.some((q) => Math.hypot(q.at.x - x, q.at.z - z) < (round ? 0.35 : 1))) continue;
+      const y = flat(x, z, o, 0.075), front = y !== null && stand(x, z);
+      if (!front) continue;
+      let candle = null;
+      if (soft.includes(o)) { const [px, pz] = front, l = Math.hypot(px - x, pz - z); candle = V(px + ((pz - z) / l) * 0.22, 0.002, pz - ((px - x) / l) * 0.22); }
+      else for (let j = 0, a = rnd() * 6.3; j < 12 && !candle; j++, a += 0.52) { const cx = x + Math.sin(a) * 0.21, cz = z + Math.cos(a) * 0.21, h = flat(cx, cz, o, 0.045); if (h !== null) candle = V(cx, h, cz); }
+      out.push({ at: V(x, y + 0.001, z), candle });
+      break;
+    }
+  }
+  while (out.length < lie.length) out.push({ at: V(-3.0 - out.length * 0.35, 0.922, 0.3), candle: null }); // it has never come to this
+  return out;
+}
+/** The two lights that only the table and a fight need are lent to the candles nearest to you. Gives them back with the function it returns. */
+function candlelight(fires) {
+  const pool = [W.lights.fill, W.lights.back].map((l) => ({ l, was: [l.position.clone(), l.color.clone(), l.distance, l.decay], fire: null, k: 0 }));
+  for (const { l } of pool) { l.color.set(0xffb060); l.distance = 4; l.decay = 1.6; }
+  let on = true;
+  every((dt) => {
+    if (!on) return false;
+    const near = [...fires].sort((a, b) => a.distanceToSquared(walk.pos) - b.distanceToSquared(walk.pos)).slice(0, 2);
+    for (const p of pool) {
+      if (p.fire && !near.includes(p.fire)) { p.k -= dt * 3; if (p.k <= 0) p.fire = null; }
+      else if (p.fire) p.k = Math.min(1, p.k + dt * 2);
+      if (!p.fire) { p.k = 0; p.fire = near.find((f) => !pool.some((q) => q.fire === f)) || null; if (p.fire) p.l.position.copy(p.fire); }
+      p.l.intensity = 0.95 * p.k * (G.reducedFlicker ? 1 : 1 + 0.05 * Math.sin(G.time * 4 + p.l.position.x));
+    }
+  });
+  const back = () => { if (!on) return; on = false; for (const { l, was } of pool) { l.position.copy(was[0]); l.color.copy(was[1]); l.distance = was[2]; l.decay = was[3]; } };
+  cleanup.push(back);
+  return back;
+}
+/** A small find as it lies there: two or three times its size, so that it can be seen by a lantern. */
 function findProp(id) {
-  const g = new THREE.Group(), brass = plain(0xa8853a, { metalness: 0.8, roughness: 0.35 }), wood = plain(0x6b4526, { roughness: 0.55 });
-  const add = (w, h, d, m, x = 0, y = h / 2, z = 0) => g.add(mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z));
-  const round = (r0, r1, h, m, y) => g.add(mesh(new THREE.CylinderGeometry(r0, r1, h, 20), m, 0, y, 0));
-  if (id === "knife") { add(0.13, 0.008, 0.022, plain(0xc6c9cc, { metalness: 0.8, roughness: 0.3, emissive: 0x101214 }), 0.08, 0.008); add(0.09, 0.022, 0.028, wood, -0.03, 0.012); }
-  else if (id === "stone") { add(0.15, 0.035, 0.06, plain(0x6f7478, { roughness: 0.9 })); add(0.17, 0.012, 0.08, wood, 0, 0.006); }
-  else if (id === "oil") { const glass = plain(0x8a6a1c, { roughness: 0.15, metalness: 0.4, emissive: 0x1c1404 }); round(0.04, 0.045, 0.11, glass, 0.055); round(0.014, 0.022, 0.04, glass, 0.128); round(0.018, 0.018, 0.02, wood, 0.155); }
-  else if (id === "keep") { add(0.14, 0.07, 0.1, plain(0x9a7044)); add(0.145, 0.012, 0.105, brass, 0, 0.05); }
-  else if (id === "book") { add(0.15, 0.008, 0.2, plain(0x4a1712), 0, 0.004); add(0.14, 0.03, 0.19, plain(0xd8c8a0), 0.004, 0.022); add(0.15, 0.008, 0.2, plain(0x4a1712), 0, 0.04); }
-  else if (id === "hat") { const p = plain(0x7a3a34); round(0.14, 0.14, 0.16, p, 0.08); round(0.15, 0.15, 0.035, plain(0xc7b48c), 0.175); }
-  else { const s = mesh(new THREE.SphereGeometry(0.06, 14, 10), plain(0x3a2a4a), 0, 0.045, 0); s.scale.y = 0.75; g.add(s); g.add(mesh(new THREE.TorusGeometry(0.02, 0.006, 6, 12), brass, 0, 0.095, 0)); }
+  const g = new THREE.Group(), o = Relics.model("s:" + id), size = new THREE.Box3().setFromObject(o).getSize(V(0, 0, 0));
+  o.scale.multiplyScalar(0.13 / Math.max(size.x, size.y, size.z));
+  g.add(o);
   return g;
 }
 function coat(color) {
@@ -445,12 +518,12 @@ function dress(n, g) {
     for (const [x, z, ry] of [[-6.8, 1.3, -Math.PI / 2], [-4.0, 3.2, Math.PI / 2]]) movable.push(put(chair(), x, 0, z, ry));
   }
   if (n === 2) {
-    put(model("round_wooden_table_01", { max: 0.9 }), -5.6, 0, 2.4);
+    put(model("round_wooden_table_01", { max: 0.9 }), -5.6, 0, 2.4).userData.top = true;
     for (let i = 0; i < 3; i++) put(chair(), -5.6 + Math.sin(i * 2.1) * 0.65, 0, 2.4 + Math.cos(i * 2.1) * 0.65, i * 2.1 + Math.PI);
     put(model("WoodenChair_01", { h: 1.95 }), -4.6, 0.25, -2.2, 0.4).rotation.z = Math.PI / 2;
     const clock = put(model("vintage_grandfather_clock_01", { h: 1.8 }), -6.4, 1.8, -4.7);
     clock.rotation.z = Math.PI;
-    for (let i = 0; i < 3; i++) put(model("fancy_picture_frame_01", { h: 0.42 }), -3.4 - i * 1.3, 1.45, -1.22).rotation.z = i * 0.2 - 0.2;
+    [-3.4, -4.02, -5.85].forEach((x, i) => (put(model("fancy_picture_frame_01", { h: 0.42 }), x, 1.45, -1.22).rotation.z = i * 0.2 - 0.2)); // the bedroom door is between the last two
   }
   return movable;
 }
@@ -591,19 +664,6 @@ const PUZZLES = [
   },
 ];
 
-/** What was found asks for a decision (a cut, a sharpening, something to keep): it is made on the spot, with what you see still before you. */
-async function onTheSpot(run, commit) {
-  const gen = G.gen;
-  walk.on = false;
-  walk.keys.clear();
-  dom.hidden = true;
-  if (document.pointerLockElement) document.exitPointerLock();
-  while (run.pending.length && gen === G.gen) await C.resolve(run.pending[0], commit);
-  if (gen !== G.gen) return;
-  walk.on = true;
-  dom.hidden = false;
-}
-
 /** run.house, from wherever the save left it. Ends by leaving for the next board. */
 export async function visit(run, commit) {
   if (G.auto) return C.walkHouse(commit);
@@ -618,41 +678,53 @@ export async function visit(run, commit) {
   cleanup.push(() => W.scene.remove(group));
   begin(-0.75, 1.75, 0.75);
   face(V(-2.4, 1.35, -0.8));
-  const full = Math.max(D.LAMP_USES, h.uses + h.taken.length);
-  const level = () => (h.uses > 0 ? 1.2 + 3.6 * (h.uses / full) : 0.3);
+  // the lamp burns for as long as the walk may take; while you read something, it waits
+  const full = D.LAMP + D.LAMP_MORE * (run.up?.lamp || 0);
+  let time = Math.min(h.time ?? full, full), out = false;
   const lamp = () => {
-    const k = h.uses / full;
-    halo.scale.setScalar(h.uses > 0 ? 0.05 + 0.07 * k : 0.025);
-    held.userData.flame.scale.set(1, h.uses > 0 ? 0.8 + 1.4 * k : 0.5, 1);
-    W.lights.lanternLevel = level();
+    const k = out ? 0 : 0.18 + 0.82 * Math.min(1, time / (full * 0.6)); // the last half of it, it goes down
+    halo.scale.setScalar(0.02 + 0.1 * k);
+    held.userData.flame.scale.set(1, out ? 0.001 : 0.6 + 1.6 * k, 1);
+    W.lights.lanternLevel = 4.8 * k;
   };
-  onFoot(true, level());
+  onFoot(true);
   lamp();
   outer.bedDoor.set(1.7);
   outer.studyDoor.set(1.7);
   const movable = dress(n, group);
   unwatched(movable, n);
 
-  D.VISITS[n].forEach((id, i) => {
+  const fires = [], lies = scatter(run, n, R.smallFinds(run), group.children.filter((o) => o.userData.top));
+  R.smallFinds(run).forEach((id, i) => {
     if (h.taken.includes(id)) return;
     const p = findProp(id);
-    p.position.set(...SPOTS[n][i % 6]);
+    const { at, candle: wax } = lies[i];
+    if (wax) { // so that it is seen
+      const fire = flame(0, 0, 0, 0.05, 0.6, true), c = candle(0.014, fire, { dish: true });
+      fire.material.uniforms.own.value = 1;
+      c.userData.set(0.07 + 0.02 * ((i + n) % 3));
+      c.position.copy(wax);
+      cleanup.push(fire.userData.stop);
+      group.add(c);
+      fires.push(wax.clone().setY(wax.y + 0.27));
+    }
+    p.position.copy(at);
+    p.rotation.y = i * 1.9 + n;
     group.add(p);
-    const t = thing({ at: p.position.clone().setY(p.position.y + 0.08), label: D.FINDS[id].name, fn: async () => {
-      if (h.uses <= 0) return U.line(D.TEXT.sitDown);
+    const t = thing({ at: p.position.clone().setY(p.position.y + 0.08), label: D.SMALL[id].name, effect: D.SMALL[id].effect, find: true, fn: async () => {
+      if (out) return;
+      h.time = time;
       const events = R.takeFind(run, id);
       if (!h.taken.includes(id)) return;
       drop(t);
       group.remove(p);
       A.play("paper3", { gain: 0.3 });
       commit();
-      U.line(D.FINDS[id].name + ".", { hold: 2.5 });
-      if (run.pending.length) await onTheSpot(run, commit);
       await C.announce(events);
-      lamp();
-      if (h.uses <= 0) { A.play("air1", { gain: 0.3 }); await U.line(D.TEXT.sitDown); }
     } });
   });
+
+  const snuff = candlelight(fires);
 
   // what stands on the shelf can be taken down and looked at
   await fillShelf(P, meta).catch(() => {});
@@ -673,15 +745,34 @@ export async function visit(run, commit) {
   let leave;
   const left = new Promise((r) => (leave = r));
   thing({ at: SEAT_AT, label: H.sit, reach: 2, fn: () => leave() });
-  let knock = 6;
-  every((dt) => {
-    if (h.uses > 0 || !walk.on) return;
-    if (walk.pos.x < -2.5 && (knock -= dt) <= 0) { knock = 11; A.knocks(3, { pos: [0, 0.75, 0.3], gap: 0.5, gain: 0.4 }); }
-  });
+  let called = false;
   await fade(0, 1.2);
+  if (gen !== G.gen) return;
   if (R.hint(meta, "house")) U.hint(D.HINTS.house);
+  every((dt) => {
+    if (out) return false;
+    if (!walk.on || busy()) return;
+    time -= dt;
+    lamp();
+    if (time < 9 && !called) { called = true; A.knocks(3, { pos: [0, 0.75, 0.3], gap: 0.5, gain: 0.4 }); } // the table wants you back
+    if (time > 0) return;
+    out = true;
+    lamp();
+    A.play("air1", { gain: 0.3 });
+    leave();
+  });
   await left;
   if (gen !== G.gen) return;
+  if (out) { // in the dark you find the way by yourself
+    walk.on = false;
+    await Promise.all([fade(1, 0.9), U.line(D.TEXT.sitDown, { hold: 2 })]);
+    if (gen !== G.gen) return;
+    walk.pos.set(-0.35, EYE, 1.7);
+    face(V(0, 0.8, 0));
+    fade(0, 1.4);
+  }
+  out = true;
+  snuff();
   await sitDown();
   discard();
   const act = run.act;

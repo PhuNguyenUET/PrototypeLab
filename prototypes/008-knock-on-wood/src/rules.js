@@ -12,7 +12,7 @@ const { rand, randInt, pick, shuffle, has, relic, up, party } = C;
 export * from "./core.js";
 export * from "./fight.js";
 export * from "./meta.js";
-import { upgradesOf, nailsLeft, statuesOf, complete } from "./meta.js";
+import { upgradesOf, nailsLeft, statuesOf, bringing, complete } from "./meta.js";
 
 const ORDER = ["house", "turn", "final"];
 /** Choices queue up; the house and the last choice always come after the others. */
@@ -37,17 +37,16 @@ export function leaveRelic(run, id) {
 }
 
 /** picks: the three statues that play. Without it, the three as always. */
-export function newRun(seed, meta, picks) {
+export function newRun(seed, meta) {
   const u = upgradesOf(meta), owned = statuesOf(meta);
-  const three = picks?.filter((id) => D.ROLES[id]?.great).length <= 1 && picks.length === D.PARTY_MAX && new Set(picks).size === D.PARTY_MAX && picks.every((id) => owned.includes(id)) ? picks : D.STARTERS;
-  const found = [...D.ALWAYS_FOUND, ...owned.filter((id) => !D.ALWAYS_FOUND.includes(id))];
+  const three = bringing(meta);
   const solved = meta.puzzles || {};
   const perks = { hp: 0, knocks: 0, roll: 0 };
   for (const [id, z] of Object.entries(D.PUZZLES)) if (solved[id]) for (const k in z.reward) perks[k] += z.reward[k];
   const run = {
     v: D.VERSION, refit: 1, first: [...three], named: !!meta.found.card, seed: seed >>> 0, rng: seed >>> 0, act: 0, nodes: [], pos: 0, visited: [], trail: [], party: [], shelf: [], pieces: {}, heads: [],
     relics: [], keepsakes: [], trophies: [], items: [], buttons: 20 * (u.pocket || 0), knocks: 0, sanity: D.SANITY.start, usedEvents: [], pending: [], fight: null, house: null,
-    roll: null, over: null, up: u, perks, found, puzzles: { ...solved }, firstRun: !meta.runs, about: { ...meta.about }, marked: { ...meta.marked },
+    roll: null, over: null, up: u, perks, found: owned, puzzles: { ...solved }, firstRun: !meta.runs, about: { ...meta.about }, marked: { ...meta.marked },
     seen: { ...meta.seen?.kinds }, seenKeeps: {}, deeds: {}, fought: [], raised: [], met: [], lastTag: null, plain: 0, lastEvent: null, foesNext: {}, omens: C.freshOmens(), warmed: {},
     heirlooms: { ...meta.heirlooms }, tally: { ...C.freshTally(), ...meta.tally }, nails: nailsLeft(meta), whole: complete(meta), taken: null, ringUsed: false, dayPiece: null, selfTaken: 0,
     stats: { squares: 0, elites: 0, bosses: 0, pages: 0, fights: 0, lost: 0, knocks: 0 },
@@ -408,7 +407,7 @@ function eventState(run, id) {
   }
   if (id === "grave") return { digs: 0, back: theDead(run, e.raise.count) };
   if (id === "circle") return { back: theDead(run, e.call.count) };
-  if (id === "tree") { const all = shuffle(run, C.rolePool(run)).slice(0, e.count); return { bundles: all.length ? all : [null] }; }
+  if (id === "tree") { const all = C.meet(run, e.count); return { bundles: all.length ? all : [null] }; }
   if (id === "tv") return { step: 0 };
   return {};
 }
@@ -800,14 +799,13 @@ function runFx(run, list, events) {
     else if (x.buttons !== undefined) C.addButtons(run, x.buttons, events);
     else if (x.keepsake !== undefined) keepsakeChoice(run, x.keepsake, events);
     else if (x.skill !== undefined) freeSkill(run, x.skill);
-    else if (x.carve !== undefined) push(run, { type: "carve" });
     else if (x.sharpen !== undefined) { if (C.sharpenable(run).length) push(run, { type: "sharpen" }); }
     else if (x.head !== undefined) C.looseHead(run, events);
     else if (x.piece !== undefined) {
       const pool = C.rolePool(run);
       if (!pool.length) C.addButtons(run, 15, events);
-      else if (run.party.length + run.shelf.length >= D.PARTY_MAX + D.SHELF_MAX) push(run, { type: "piece", options: [pick(run, pool)], carved: x.piece > 1 ? 2 : 0 });
-      else { C.joinPiece(run, pick(run, pool), events, x.piece > 1 ? 2 : 0); toArrange(run); }
+      else if (run.party.length + run.shelf.length >= D.PARTY_MAX + D.SHELF_MAX) push(run, { type: "piece", options: C.meet(run, 1), carved: x.piece > 1 ? 2 : 0 });
+      else { C.joinPiece(run, C.meet(run, 1)[0], events, x.piece > 1 ? 2 : 0); toArrange(run); }
     } else if (x.lose !== undefined) {
       for (const id of who()) C.losePiece(run, id, x.lose === "sold" ? "sold" : "died", events);
       C.standIn(run, events);
@@ -832,7 +830,7 @@ function keepsakeChoice(run, n, events, text) {
   push(run, { type: "keepsake", options, ...(text && { text }) });
 }
 function pieceChoice(run, n, events) {
-  const options = shuffle(run, C.rolePool(run)).slice(0, n);
+  const options = C.meet(run, n);
   if (!options.length) { C.addButtons(run, 15, events); return; }
   push(run, { type: "piece", options });
 }
@@ -1102,7 +1100,7 @@ export function sawCut(run, pid) {
     C.noHead(p);
     p.learnt = p.learnt.filter((x) => x.extra);
     C.omen(run, "blood", events);
-    C.addSanity(run, D.SANITY[C.isStarter(pid) ? "sawStarter" : "saw"]);
+    C.addSanity(run, D.SANITY[C.isStarter(run, pid) ? "sawStarter" : "saw"]);
   }
   // heads that nobody here has worn: at least one that was never carved for a piece. Each still knows something of its own
   const worn = new Set([...run.heads, ...C.held(run).flatMap((q) => [q.id, q.head])]);
@@ -1173,7 +1171,7 @@ export function mouthGive(run, kind, pid) {
     if (p.head === "own") p.ownHead = false;
     C.noHead(p);
     C.deed(run, pid, "head");
-    C.addSanity(run, D.SANITY[C.isStarter(pid) ? "fedStarter" : "fed"]);
+    C.addSanity(run, D.SANITY[C.isStarter(run, pid) ? "fedStarter" : "fed"]);
     events.push({ t: "saw", who: pid, head: "bare", from: null, hp: p.hp, max: p.max });
     for (const id of [...run.party, ...run.shelf]) if (id !== pid) {
       run.pieces[id].roll += 2;
@@ -1269,15 +1267,22 @@ export function enterHouse(run) {
   const events = [], p = top(run, "house");
   if (!p) return events;
   done(run, p);
-  run.house = { visit: p.visit, uses: D.LAMP_USES + up(run, "lamp") + (has(run, "key") ? 1 : 0), taken: [], solved: false };
+  run.house = { visit: p.visit, time: D.LAMP + D.LAMP_MORE * up(run, "lamp"), taken: [], solved: false };
+  smallFinds(run);
   return events;
+}
+/** What lies there this time: drawn when you get up. One of them stays with you, so that they never crowd the table. */
+export function smallFinds(run) {
+  const h = run.house;
+  if (h.lie) return h.lie;
+  const all = shuffle(run, Object.keys(D.SMALL)), kept = all.filter((id) => D.SMALL[id].n && !run.small?.includes(id)).slice(0, 1);
+  return (h.lie = shuffle(run, [...kept, ...all.filter((id) => D.SMALL[id].now)].slice(0, D.SMALL_LIE + (has(run, "key") ? 1 : 0))));
 }
 export function takeFind(run, id) {
   const events = [], h = run.house;
-  if (!h || run.pending.length || h.uses <= 0 || h.taken.includes(id) || !D.VISITS[h.visit].includes(id)) return events;
-  h.uses--;
+  if (!h || run.pending.length || h.taken.includes(id) || !smallFinds(run).includes(id)) return events;
   h.taken.push(id);
-  runFx(run, D.FINDS[id].fx, events);
+  C.takeSmall(run, id, events);
   return events;
 }
 export const PUZZLE_IDS = ["clock", "phone", "mirror"];

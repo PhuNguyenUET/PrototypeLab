@@ -46,7 +46,7 @@ export async function announce(events, { won = false } = {}) {
       case "heal": if (e.n > 0) toast(`${who} +${e.n}`, "heart"); break;
       case "hit": if (e.n > 0) { toast(`${who} −${e.n}`, "heart"); A.clack(undefined, 0.5); } break;
       case "max": toast(`${who} ${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} max HP`, "heart"); break;
-      case "allUp": toast(`All pieces ${[e.atk && `Attack +${e.atk}`, e.max && `+${e.max} max HP`].filter(Boolean).join(", ")}`, STAT[e.atk ? "atk" : "max"]?.[0] || "heart"); break;
+      case "allUp": toast(`All pieces ${[e.atk && `Attack +${e.atk}`, e.guard && `Guard +${e.guard}`, e.max && `+${e.max} max HP`].filter(Boolean).join(", ")}`, STAT[e.atk ? "atk" : e.guard ? "guard" : "max"]?.[0] || "heart"); break;
       case "carve": toast(`${who} ${STAT[e.stat][1]} ${e.n < 0 ? "−" : "+"}${Math.abs(e.n)}`, STAT[e.stat][0]); break;
       case "omen": Unease.noticed(e.id); break;
       case "dropped": { const it = D.RELICS[e.id] || D.KEEPSAKES[e.id]; if (it) toast(`${it.name} stays here`, it.icon, e.id); Keep.sync(); break; }
@@ -56,6 +56,7 @@ export async function announce(events, { won = false } = {}) {
       case "lose": toast(`${who} is gone`, "skull"); T.syncSide(); break;
       case "die": await U.line(`${who}. ${D.TEXT.lost[0]}`); T.syncSide(); break;
       case "item": { const x = D.ITEMS[e.id]; toast(D.ITEM_TEXT.got.replace("{name}", x.name), x.icon, e.id); break; }
+      case "small": toast(D.SMALL[e.id].effect, D.SMALL[e.id].icon, "s:" + e.id); Keep.sync(); break;
       case "keepsake": await Keep.found(e.id, D.KEEPSAKES[e.id]); break;
       case "trophy": await Keep.found(e.id, D.TROPHIES[e.id]); break;
       case "relic": await Keep.found(e.id, D.RELICS[e.id]); break;
@@ -517,10 +518,10 @@ async function book(p) {
 async function house() {
   const r = run(), h = r.house;
   const id = await spread(({ put, cards, foot, done }) => {
-    put("The House", `The lamp lasts for ${h.uses} more ${h.uses === 1 ? "find" : "finds"}.`);
-    for (const id of D.VISITS[h.visit]) if (!h.taken.includes(id)) cards.append(card({ icon: "lamp", name: D.FINDS[id].name, off: h.uses <= 0, cls: "card--choice" }, () => done(id)));
+    put("The House", "Whatever you find is yours.");
+    for (const id of R.smallFinds(r)) if (!h.taken.includes(id)) cards.append(card({ icon: D.SMALL[id].icon, pic: "s:" + id, name: D.SMALL[id].name, value: D.SMALL[id].effect, cls: "card--choice" }, () => done(id)));
     foot.append(plainButton("Back to the table", () => done(null), true));
-  }, { auto: h.uses > 0 ? D.VISITS[h.visit].find((x) => !h.taken.includes(x)) : null });
+  }, { auto: R.smallFinds(r).find((x) => !h.taken.includes(x)) ?? null });
   return id ? R.takeFind(r, id) : R.leaveHouse(r);
 }
 

@@ -11,7 +11,7 @@ if (process.env.TUNE) new Function("D", process.env.TUNE)(D);
 const lists = {
   relics: [...Object.keys(D.TROPHIES).map((id) => ["trophy", id]), ...Object.keys(D.KEEPSAKES).map((id) => ["keepsake", id]), ...Object.keys(D.RELICS).filter((id) => !D.RELICS[id].self).map((id) => ["relic", id])],
   skills: Object.keys(D.SKILLS).filter((id) => !D.SKILLS[id].own).map((id) => ["skill", id]),
-  statues: Object.keys(D.ROLES).filter((id) => !D.ROLES[id].starter).map((id) => ["statue", id]),
+  statues: Object.keys(D.ROLES).filter((id) => !D.BRING.includes(id)).map((id) => ["statue", id]),
 };
 function game(seed, kind, id) {
   const meta = R.freshMeta();

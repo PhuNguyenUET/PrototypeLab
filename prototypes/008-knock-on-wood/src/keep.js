@@ -101,7 +101,8 @@ export const lying = (r) => (pile && owner === r && !G.auto ? shown : r.buttons)
 const list = (r) => [
   ...r.relics.map((id) => ({ key: "r:" + id, model: id, it: D.RELICS[id], effect: D.RELICS[id].effect, cost: D.RELICS[id].cost })),
   ...(r.trophies || []).map((id) => ({ key: "t:" + id, model: id, it: D.TROPHIES[id], effect: D.TROPHIES[id].effect })),
-  ...r.keepsakes.map((id) => ({ key: "k:" + id, model: id, it: D.KEEPSAKES[id], effect: D.KEEPSAKES[id].effect }))];
+  ...r.keepsakes.map((id) => ({ key: "k:" + id, model: id, it: D.KEEPSAKES[id], effect: D.KEEPSAKES[id].effect })),
+  ...R.smallKept(r).map((id) => ({ key: "s:" + id, model: "s:" + id, it: D.SMALL[id], effect: D.SMALL[id].effect }))];
 /** The i-th of n places, in rows from the front to the lantern, and how large a thing may be there: the fewer, the larger. */
 function place(i, n) {
   const cols = n > 15 ? 4 : n > 8 ? 3 : 2, rows = Math.max([4, 5, 6][cols - 2], Math.ceil(n / cols)), row = Math.floor(i / cols), col = i % cols;

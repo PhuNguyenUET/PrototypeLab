@@ -35,10 +35,15 @@ export function takeTrophy(run, id, events) {
 export const trophyOptions = (run, boss) => shuffle(run, Object.keys(D.TROPHIES).filter((k) => D.TROPHIES[k].boss === boss && !has(run, k))).slice(0, D.TROPHY_N.count);
 export const relic = (run, k) => run.relics.includes(k);
 export const up = (run, k) => run.up[k] || 0;
+/** What a small find of the walk between two boards adds: 0 when it isn't yours. */
+export const small = (run, id) => (run.small?.includes(id) ? D.SMALL[id].n || 0 : 0);
+/** The small finds that lie on the table. */
+export const smallKept = (run) => (run.small || []).filter((id) => D.SMALL[id]?.n);
 export const party = (run) => run.party.map((id) => run.pieces[id]);
 export const shelved = (run) => run.shelf.map((id) => run.pieces[id]);
 export const held = (run) => [...party(run), ...shelved(run)];
-export const isStarter = (pid) => D.STARTERS.includes(pid);
+/** One of the three that were brought: those are your friends. */
+export const isStarter = (run, pid) => (run.first || D.STARTERS).includes(pid);
 /** The three you sat down with, and who they are: [{ pid, who, fate }]. fate: "here" | "fell" (in a fight) | "given" (by you: laid down, fed, sold, buried). */
 export function friends(run) {
   const first = run.first || D.STARTERS, left = Object.values(D.FRIEND).filter((who) => !first.some((id) => D.FRIEND[id] === who));
@@ -164,6 +169,16 @@ export function newPiece(run, id) {
 /** Is one of the great ones with you? There is only ever one in a game. */
 export const greatHeld = (run) => held(run).some((p) => D.ROLES[p.id].great);
 export const rolePool = (run) => run.found.filter((id) => !run.pieces[id] && !(D.ROLES[id].great && greatHeld(run)));
+/** n of them, not two the same: what was found in the house comes sooner than what could have been brought. */
+export function meet(run, n) {
+  const left = rolePool(run), out = [], odds = (id) => D.MEET[D.ROLES[id].great ? "great" : D.BRING.includes(id) ? "bring" : "found"];
+  while (out.length < n && left.length) {
+    let at = rand(run) * left.reduce((s, id) => s + odds(id), 0), i = 0;
+    while (i < left.length - 1 && (at -= odds(left[i])) >= 0) i++;
+    out.push(...left.splice(i, 1));
+  }
+  return out;
+}
 export function joinPiece(run, id, events, carved = 0) {
   const p = newPiece(run, id);
   run.pieces[id] = p;
@@ -185,7 +200,7 @@ export function deed(run, pid, kind) {
 }
 
 // ---------- hp, buttons, sanity, knocks ----------
-export const healBonus = (run) => (relic(run, "ticket") ? D.RELIC_N.ticket : 0) + (has(run, "spoon") ? D.KEEP_N.spoon : 0) + (has(run, "saltlick") ? D.TROPHY_N.more : 0);
+export const healBonus = (run) => (relic(run, "ticket") ? D.RELIC_N.ticket : 0) + (has(run, "spoon") ? D.KEEP_N.spoon : 0) + small(run, "bone") + (has(run, "saltlick") ? D.TROPHY_N.more : 0);
 export function healPiece(run, pid, n, events) {
   const p = run.pieces[pid];
   if (!p || p.hp <= 0) return 0;
@@ -230,18 +245,26 @@ export function dropRelic(run, id, events) {
   run.relics = run.relics.filter((x) => x !== id);
   if (id === "frame") for (const p of Object.values(run.pieces)) { p.max = Math.max(1, p.max - D.KEEP_N.frame); p.hp = Math.min(p.hp, p.max); }
   if (id === "straw") addKnocks(run, -2);
-  if (id === "key" && run.house) run.house.uses = Math.max(0, run.house.uses - 1);
   events?.push({ t: "dropped", id });
   return true;
 }
 export const boardKnocks = (run) => D.KNOCKS + up(run, "knock") + run.perks.knocks + (has(run, "straw") ? 2 : 0);
+export function takeSmall(run, id, events) {
+  const x = D.SMALL[id].now;
+  if (!x) { (run.small ||= []).push(id); events?.push({ t: "small", id }); return; }
+  const all = [...run.party, ...run.shelf];
+  for (const p of all.map((pid) => run.pieces[pid])) { p.atk += x.atk || 0; p.guard += x.guard || 0; p.max += x.max || 0; p.hp += x.max || 0; }
+  if (x.atk || x.guard || x.max) events?.push({ t: "allUp", ...x });
+  if (x.heal) for (const pid of all) healPiece(run, pid, x.heal, events);
+  if (x.buttons) addButtons(run, x.buttons, events);
+  if (x.knocks) { run.perks.knocks += x.knocks; addKnocks(run, x.knocks); events?.push({ t: "small", id }); }
+}
 
 export function takeKeepsake(run, id, events) {
   if (!id || has(run, id)) return;
   run.keepsakes.push(id);
   if (id === "frame") for (const p of Object.values(run.pieces)) { p.max += D.KEEP_N.frame; if (p.hp > 0) p.hp += D.KEEP_N.frame; }
   if (id === "straw") addKnocks(run, 2);
-  if (id === "key" && run.house) run.house.uses++;
   events?.push({ t: "keepsake", id });
 }
 // ---------- small things that are used up ----------
@@ -302,7 +325,7 @@ export function losePiece(run, pid, how, events) {
   deed(run, pid, how);
   if (how === "fed" || how === "sold") mark(run, "given");
   const k = how === "died" ? "lost" : how === "fed" ? "fed" : "sold";
-  addSanity(run, D.SANITY[isStarter(pid) ? k + "Starter" : k]);
+  addSanity(run, D.SANITY[isStarter(run, pid) ? k + "Starter" : k]);
   if (how === "died") {
     run.stats.lost++;
     events?.push({ t: "die", who: pid });

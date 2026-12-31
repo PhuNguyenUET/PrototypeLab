@@ -4,6 +4,7 @@ import * as W from "./world.js";
 import { V, TAU, rbox, turn, sweep, cut, wrap, bend, put, metal, wood, pine, plain, gloss, glass, drawn } from "./make.js";
 import { nail } from "./box.js";
 import * as Goods from "./goods.js";
+import { SMALL } from "./small.js";
 
 const { THREE } = W;
 const UP = -Math.PI / 2;
@@ -703,6 +704,7 @@ export function candle(r, fire, { dish = true } = {}) {
   return g;
 }
 
+for (const id in SMALL) MAKE["s:" + id] = SMALL[id];
 /** An heirloom whose name a relic shares is another thing. */
 export const heirloomName = (id) => (MAKE[id + "Old"] ? id + "Old" : id);
 export const has = (id) => !!MAKE[id];
