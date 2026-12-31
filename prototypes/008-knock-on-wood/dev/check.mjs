@@ -26,6 +26,14 @@ for (let seed = 1; seed <= 500; seed++) for (let act = 0; act < 3; act++) {
   for (let x = nodes[0]; x.next.length; x = nodes[x.next[0]]) way++;
   if (way < 24 || way > 34) wrong(`${at}: ${way} squares to the boss`);
   for (let k = 0; k < 3; k++) for (const lane of ["L", "R"]) if (nodes.filter((x) => x.fork === k && x.lane === lane).length !== D.BOARD.side) wrong(`${at}: fork ${k}${lane}`);
+  // what is shown before the walk is where the walk ends, on either side of a fork
+  if (seed <= 6) for (const x of nodes.slice(0, -1)) for (let v = 1; v <= 6; v++) {
+    const from = () => Object.assign(structuredClone(run), { pos: x.id, visited: [...nodes.slice(0, x.id + 1).map((q) => q.id)], pending: [], fight: null, roll: { kind: "board", die: v, value: v } }), got = new Set();
+    const said = R.ahead(from(), v).ends.map((e) => e.id).sort((a, b) => a - b).join();
+    const go = (ways) => { const r = from(); R.move(r); let i = 0; while (r.pending[0]?.type === "fork") { if (i >= ways.length) return [0, 1].forEach((w) => go([...ways, w])); R.chooseFork(r, r.pending[0].options[ways[i++]]); } got.add(r.pos); };
+    go([]);
+    if (said !== [...got].sort((a, b) => a - b).join()) wrong(`${at}: from ${x.id} with ${v} it says ${said}, but it goes to ${[...got]}`);
+  }
   const without = [true];
   for (const x of nodes) if (without[x.id] && x.kind !== "book") for (const m of x.next) without[m] = true;
   if (without[L - 1]) wrong(`${at}: a way with no book`);

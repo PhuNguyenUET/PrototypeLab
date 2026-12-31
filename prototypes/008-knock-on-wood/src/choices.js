@@ -6,6 +6,7 @@ import * as Team from "./team.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
 import * as T from "./table.js";
+import * as Ahead from "./ahead.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as Relics from "./relics.js";
@@ -41,7 +42,7 @@ export async function announce(events, { won = false } = {}) {
     switch (e.t) {
       case "say": await U.line(e.text); break;
       case "verse": { const l = U.line(e.text, { cls: "verse", hold: 4 }); if (D.DOORS[e.kind]) door = l; break; }
-      case "move": await T.hop(e.from, e.to); break;
+      case "move": Ahead.pass(e.from, e.to); await T.hop(e.from, e.to); break;
       case "heal": if (e.n > 0) toast(`${who} +${e.n}`, "heart"); break;
       case "hit": if (e.n > 0) { toast(`${who} −${e.n}`, "heart"); A.clack(undefined, 0.5); } break;
       case "max": toast(`${who} ${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} max HP`, "heart"); break;

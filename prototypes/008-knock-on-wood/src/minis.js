@@ -323,7 +323,7 @@ export function board(key, side = 0.9, thick = 0.035) {
 }
 
 // Round bone tiles set into the trail, a picture burnt into each.
-const TILE_ICON = { fight: "fight", elite: "elite", event: "event", tree: "tree", altar: "altar", camp: "camp", saw: "saw", mouth: "mouth", pedlar: "button", book: "book", hand: "hand", chair: "chair", piece: "piece", start: "start" };
+export const TILE_ICON = { fight: "fight", elite: "elite", event: "event", tree: "tree", altar: "altar", camp: "camp", saw: "saw", mouth: "mouth", pedlar: "button", book: "book", hand: "hand", chair: "chair", piece: "piece", start: "start" };
 const TILE_LOOK = { wood: ["#a98f62", "#6d5532", "#1d1007"], chapel: ["#b9a67f", "#7a6647", "#3d0a07"], deep: ["#6f7f78", "#3b4a48", "#070d0f"], house: ["#a8845a", "#6a4a2c", "#1a0c06"], last: ["#b8a27a", "#5d4a32", "#120805"] };
 const tileMats = {};
 export function tileMaterial(kind, act) {

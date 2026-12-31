@@ -9,6 +9,7 @@ import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as S from "./state.js";
 import * as T from "./table.js";
+import * as Ahead from "./ahead.js";
 import * as C from "./choices.js";
 import * as F from "./field.js";
 import * as St from "./stage.js";
@@ -261,13 +262,14 @@ async function play() {
 }
 
 const chestNext = () => run?.pending[0]?.type === "chest" && T.T.view === "fight";
-/** Over the path: what a square is, once something like it has been landed on. */
+/** What a square is, once something like it has been landed on. */
+const squareName = (id) => { const kind = R.knownKind(run, id); return kind === "boss" ? D.ENEMIES[D.ACTS[run.act].boss].name : KIND[kind] || ""; };
+/** Over the path. */
 const boardHandlers = {
   cursor: (hit) => hit.kind === "die" ? !!rollNow : hit.kind === "side",
   move(hit) {
     if (hit?.kind === "node") {
-      const kind = R.knownKind(run, hit.id);
-      const name = kind === "boss" ? D.ENEMIES[D.ACTS[run.act].boss].name : KIND[kind];
+      const name = squareName(hit.id);
       return U.tip("node", name ? U.el("strong", "", name) : null);
     }
     if (hit?.kind === "side") {
@@ -314,11 +316,13 @@ async function turn() {
     await T.throwDie(roll.die);
     if (gen !== G.gen) return;
     Unease.roll(true);
-    const again = await T.knockWindow(roll.value, roll.fixed ? 0.7 : taught ? 4 : 1.4, first ? D.HINTS.knock : null);
+    Ahead.show(run, roll.value, squareName); // where that leads, as long as you can still say no
+    const again = await T.knockWindow(roll.value, roll.fixed ? 0.9 : taught ? 4.5 : 2.4, first ? D.HINTS.knock : null);
     if (gen !== G.gen) return;
     if (!again || roll.fixed) break;
     const next = R.knock(run, first);
     if (!next) break;
+    Ahead.clear();
     taught = first && R.hint(meta, "knock");
     first = false;
     if (taught) U.hint(D.HINTS.knocks.replace("{n}", run.knocks));
@@ -332,6 +336,7 @@ async function turn() {
   S.commit(meta, run);
   T.dieBack(0.5);
   await C.announce(events);
+  Ahead.clear();
   hud();
   if (!G.auto) await wait(0.25);
 }
@@ -346,30 +351,20 @@ async function fork(p) {
   const mats = [];
   let pick;
   const chosen = new Promise((resolve) => { pick = resolve; });
-  const light = (i) => mats.forEach((m, j) => m.forEach((x) => x.opacity = i === j ? 0.9 : x.userData.base));
+  Ahead.show(run, p.left, squareName); // where the rest of the throw leads, on either side
+  const light = (i) => { mats.forEach((m, j) => { m.opacity = i === j ? 0.95 : 0.55; }); Ahead.light(run, i < 0 ? null : p.options[i]); };
   p.options.forEach((id, i) => {
     // the arrow lies along the carving, where the two ways part
     const first = run.nodes[run.pos].via?.[run.nodes[run.pos].next.indexOf(id)]?.[0];
     const to = T.nodeWorld(id), dir = (first ? new THREE.Vector3(first[0] * T.SIDE, here.y, first[1] * T.SIDE) : to.clone()).sub(here).setY(0).normalize();
     const shape = new THREE.Shape([[0, 0.032], [0.022, 0], [0.008, 0.004], [0.008, -0.028], [-0.008, -0.028], [-0.008, 0.004], [-0.022, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
     const mat = new THREE.MeshBasicMaterial({ color: 0xd8b878, transparent: true, opacity: 0.55, depthWrite: false });
-    mat.userData.base = 0.55;
     const arrow = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2), mat);
     mat.side = THREE.DoubleSide;
     arrow.position.copy(here).addScaledVector(dir, 0.055).setY(T.BOARD_Y + 0.008);
     arrow.rotation.y = Math.atan2(dir.x, dir.z);
     group.add(arrow);
-    // the squares along this way, lit while it is pointed at
-    mats[i] = [mat];
-    let n = run.nodes[id];
-    for (let k = 0; n && k < 3; k++) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.026, 0.033, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0, depthWrite: false }));
-      ring.material.userData.base = 0;
-      ring.position.copy(T.nodeWorld(n.id, 0.009));
-      group.add(ring);
-      mats[i].push(ring.material);
-      n = n.next.length === 1 ? run.nodes[n.next[0]] : null;
-    }
+    mats[i] = mat;
     const b = U.button("", () => pick(id), "tagbtn way");
     const kind = R.knownKind(run, id);
     b.append(U.ico("arrow"), U.el("span", "", `${KIND[kind] || "This way"}`), U.el("kbd", "", i + 1));
@@ -386,9 +381,11 @@ async function fork(p) {
   if (gen !== G.gen) return;
   U.unpinAll("way");
   T.T.props.clear();
+  Ahead.light(run, id);
   const events = R.chooseFork(run, id);
   S.commit(meta, run);
   await C.announce(events);
+  Ahead.clear();
 }
 let forkPick = null;
 
@@ -590,6 +587,8 @@ const dev = {
     R.move(r, 1);
     if (r.pending[0]?.type === "fork") R.chooseFork(r, n.id);
   }),
+  /** On this square, with this throw just made. */
+  thrown: (id, value) => change((r) => { calm(r); r.pos = id; r.visited.push(id); r.stats.squares ||= 1; r.roll = { kind: "board", die: value, value }; }),
   chest: (kind = "plain") => change((r) => { calm(r); r.pending = [{ type: "chest", kind }]; }),
   event: (id) => change((r) => { calm(r); R.queueEvent(r, [], id); }),
   found: (options) => change((r) => { calm(r); r.pending = [{ type: "piece", options: options || Object.keys(D.ROLES).filter((x) => !r.pieces[x]).slice(0, 2), carved: 0 }]; }),

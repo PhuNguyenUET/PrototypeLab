@@ -235,6 +235,24 @@ export function chooseFork(run, id) {
   walk(run, p.left, events, id);
   return events;
 }
+/** Nobody goes past these: the boss, an elite, a gate, the last camp. */
+const halts = (run, id) => { const n = run.nodes[id]; return n.kind === "boss" || ((n.stop || n.kind === "elite" || (n.kind === "camp" && distance(run, id) === D.CAMP_BEFORE)) && !run.visited.includes(id)); };
+/** Where so many squares lead from here, without going: legs (from, to, at: the how manieth step) and ends (id, left: what is lost of the throw, stops: nobody goes past it). At a fork both ways. */
+export function ahead(run, value) {
+  const legs = [], ends = [];
+  const go = (id, left, at) => {
+    const n = run.nodes[id];
+    if (at && (left <= 0 || !n.next.length || halts(run, id))) { if (!ends.some((e) => e.id === id && e.left === left)) ends.push({ id, left, stops: halts(run, id) }); return; }
+    for (const to of n.next) { if (!legs.some((l) => l.from === id && l.to === to)) legs.push({ from: id, to, at }); go(to, left - 1, at + 1); }
+  };
+  if (value > 0) go(run.pos, value, 0);
+  return { legs, ends };
+}
+/** A square and every one that comes after it. */
+export function after(run, id, all = new Set()) {
+  if (!all.has(id)) { all.add(id); run.nodes[id].next.forEach((n) => after(run, n, all)); }
+  return [...all];
+}
 function walk(run, left, events, forced) {
   while (left > 0) {
     const n = run.nodes[run.pos];
@@ -246,8 +264,7 @@ function walk(run, left, events, forced) {
     run.pos = to;
     run.trail.push(to);
     left--;
-    const k = run.nodes[to].kind;
-    if (k === "boss" || ((run.nodes[to].stop || k === "elite" || (k === "camp" && distance(run) === D.CAMP_BEFORE)) && !run.visited.includes(to))) break;
+    if (halts(run, to)) break;
   }
   land(run, events);
 }

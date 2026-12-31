@@ -13,7 +13,7 @@ returns `[]`, `false` or `null` and changes nothing.
 2. else `run.over` (`{won, ending?, how?, friends?, nameless?, her?, act, by?, line?}`): `endRun(meta, run)` once. `how`: `cold`, `left`, `strange`. `her`: beaten without her place card, no ending.
 3. else `run.pending[0]`: the open choice.
 4. else `run.house`: walking (`takeFind`, `solvePuzzle`, `leaveHouse`).
-5. else `rollBoard(run)` (knock allowed), then `move(run)`.
+5. else `rollBoard(run)` (knock allowed), then `move(run)`. `ahead(run, value)` says where that will end, both ways at a fork: `{legs, ends: [{id, left, stops}]}`.
 
 ## A fight turn: orders, then the bell
 1. `setOrder(run, pid, actionId, target?) -> bool` for each piece. One per piece; a new one replaces the old and goes to the

@@ -63,7 +63,8 @@ act 1 or early act 2.
   start to boss, two on each side of a fork, about 9 on the last board. Tiles are larger (r about 0.031) with bare trail between them.
   The points in between stay as `via` on each edge, so that the statue walks along the carving and never across it.
 - **One die.** Roll, move that many squares one hop at a time, land. At a fork the player picks a side when the move
-  reaches it. **Knock** (K) right after a roll throws it again: `KNOCKS` free ones a board, then none.
+  reaches it. **The board shows where a throw leads** (`ahead.js`) while it can still be knocked, and again at a fork: dots along the carving, a ring on the
+  square where it ends, its picture above it. Red where nobody goes past, with *You stop here* if that costs part of the throw. **Knock** (K) right after a roll throws it again: `KNOCKS` free ones a board, then none.
   Never in a fight. The very first throw of all has to be knocked (`HINTS.knock`): two lines, and nothing else can be done. That one is free, and it is shown once.
 - **One statue**, a hooded figure with a small real light, stands for you. Nothing else of yours is on the path.
 - **Everybody stops** on an elite, at the three gates of a board (a small copy of the thing stands on the square) and at the boss.
@@ -702,6 +703,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/night.js`, `rooms.js`, `hall.js`, `oldroom.js`, `places.js`, `upstairs.js`, `attic.js`, `clues.js`, `goods.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
 | `src/altar.js`, `telly.js`, `sets3.js`, `three.js`, `team.js` | The altar's hall; the television; more sets with the boxes and the chest; choosing three at the table; who stands where |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
+| `src/ahead.js` | Where a throw leads: dots, rings and signs on the board |
 | `src/clearing.js` | Where the last fight is: wood, water, moon, the shadows that move, its phases, the way in and out |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |
