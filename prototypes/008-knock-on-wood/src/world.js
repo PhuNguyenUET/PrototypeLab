@@ -70,6 +70,36 @@ function step(dt) {
   P.fragmentShader = P.fragmentShader.replace("#include <transmission_fragment>", "{ float hot = max( totalSpecular.r, max( totalSpecular.g, totalSpecular.b ) ); if ( hot > 0.8 ) totalSpecular *= ( 0.8 + 0.4 * ( 1.0 - exp( ( 0.8 - hot ) * 2.5 ) ) ) / hot; }\n\t#include <transmission_fragment>");
 }
 
+// ---------- the shadows of lights that shine all round ----------
+// three keeps them as a cube of depth. Some graphics cards give back old 8 x 8 blocks of such a cube: shadows with jagged edges, of things that
+// stood somewhere else. Here the distance to the light is kept instead, as the colour of an ordinary picture, and compared by hand.
+{
+  const C = THREE.ShaderChunk, from = C.shadowmap_pars_fragment.indexOf("float getPointShadow( samplerCubeShadow"), to = C.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_BASIC )", from);
+  C.shadowmap_pars_fragment = (C.shadowmap_pars_fragment.slice(0, from) + `float getPointShadow( samplerCube shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord, float shadowCameraNear, float shadowCameraFar ) {
+    float far = length( shadowCoord.xyz ), shadow = 1.0;
+    if ( far > shadowCameraNear && far < shadowCameraFar ) {
+      vec3 way = shadowCoord.xyz / far, side = normalize( cross( way, abs( way.x ) > abs( way.z ) ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 ) ) ), up = cross( way, side );
+      // a hand's breadth away it gives way by a few millimetres, further off by more, as the picture gets coarser
+      float at = ( far + shadowBias * ( 1.0 + 4.0 * far ) - shadowCameraNear ) / ( shadowCameraFar - shadowCameraNear ), wide = shadowRadius / shadowMapSize.x, turn = interleavedGradientNoise( gl_FragCoord.xy ) * PI2, sum = 0.0;
+      for ( int i = 0; i < 12; i ++ ) { vec2 o = vogelDiskSample( i, 12, turn ) * wide; sum += step( at, textureCube( shadowMap, way + side * o.x + up * o.y ).r ); }
+      shadow = sum / 12.0;
+    }
+    return mix( 1.0, shadow, shadowIntensity );
+  }
+  ` + C.shadowmap_pars_fragment.slice(to)).replace("uniform samplerCubeShadow pointShadowMap", "uniform samplerCube pointShadowMap");
+}
+const cubes = new WeakMap();
+/** Gives such a light its shadow, n pixels to a side. Each size is made once and kept. */
+export function roundShadow(light, n) {
+  if (!cubes.has(light)) cubes.set(light, new Map());
+  const own = cubes.get(light), exact = renderer.extensions.has("EXT_color_buffer_float");
+  if (!own.has(n)) own.set(n, new THREE.WebGLCubeRenderTarget(n, { format: THREE.RedFormat, type: exact ? THREE.FloatType : THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }));
+  light.castShadow = true;
+  light.shadow.mapSize.set(n, n);
+  light.shadow.map = own.get(n);
+  light.shadow.camera.updateProjectionMatrix();
+}
+
 // ---------- renderer ----------
 export let renderer, scene, camera, canvas;
 let target, postScene, postCam, postMat, host;
@@ -400,8 +430,7 @@ function setupLights() {
   back.position.set(-0.5, 1.2, -0.72);
   // The light of an event's set: a fire, candles, a blade's cold gleam. Hidden (and free) unless a set stands.
   const stage = new THREE.PointLight(0xff8a30, 0, 4.5, 1.5);
-  stage.castShadow = true;
-  stage.shadow.mapSize.set(512, 512);
+  roundShadow(stage, 512);
   stage.shadow.camera.near = 0.03;
   stage.shadow.bias = -0.002;
   stage.shadow.normalBias = 0.006;

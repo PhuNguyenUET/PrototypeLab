@@ -31,16 +31,8 @@ function outdoors() {
   S.visible = true;
   S.color.set(0xffa552);
   S.distance = 13; S.decay = 1.6;
-  resizeShadow(S, 1024);
+  W.roundShadow(S, 1024);
   L.flick = 0.5; L.level = 0;
-}
-/** Each size has a map of its own that is kept: thrown away and made anew every time, a graphics card may still show what was in it before. */
-const maps = new Map();
-function resizeShadow(l, n) {
-  if (l.shadow.map) maps.set(l.shadow.mapSize.x, l.shadow.map);
-  l.shadow.mapSize.set(n, n);
-  l.shadow.map = maps.get(n) || null;
-  l.shadow.camera.updateProjectionMatrix();
 }
 /** Everything the night put up goes, and the lights are as they were. */
 export function leave() {
@@ -52,7 +44,7 @@ export function leave() {
   api.held.visible = false;
   Object.assign(W.rig, { warp: null, after: null });
   for (const [l, v] of before.vis) l.visible = v;
-  S.color.set(before.color); S.distance = before.dist; S.decay = before.decay; resizeShadow(S, before.size);
+  S.color.set(before.color); S.distance = before.dist; S.decay = before.decay; W.roundShadow(S, before.size);
   Object.assign(L, { glow: before.glow, flick: before.flick, level: before.level });
   L.hemi.intensity = before.hemi; L.hemi.color.set(before.hemiColor);
   fog.color.set(before.fog); fog.density = before.density; W.scene.background.set(before.bg);

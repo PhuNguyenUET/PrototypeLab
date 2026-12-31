@@ -120,7 +120,7 @@ function carry(cam) {
   const light = walk.space ? W.lights.stage : W.lights.lantern;
   light.userData.air = 0.3; // so near your eyes, its smoke would be all you see
   light.position.copy(cam.position).add(lamp.multiplyScalar(drawn).applyQuaternion(q));
-  light.intensity *= drawn ** 1.5;
+  light.intensity *= 0.4 + 0.6 * drawn; // nearer to the wall it needs less, but the room stays as light as it was
 }
 function blocked(x, z) {
   const r = 0.2;

@@ -134,6 +134,7 @@ Removed: `nailed`. Sanity never appears in events.
 - `oldroom.js`: `fill(P, meta)` (the shelf), `show(P, at)` (the room as seen from the hall; returns its undo), `parlour(ctx)` (the room on foot).
 - `loss.js`: `play(done)`. `blood.js`: `field` (a shape), `sheet` (blood in that shape), `pool`, `drop`, `release`.
 - `W.ready(scene, camera)` makes shaders before they are seen, `W.readyLater(things, go)` does it a little in each frame. Shader errors are off (`checkShaderErrors` in `world.js`): switch them on when you write one.
+- `W.roundShadow(light, n)` gives a point light its shadow (n pixels to a side). Never set `castShadow` on a point light by hand: three's own depth cube shows old blocks on some graphics cards.
 - `W.rest(…, {key})` remembers how far something had to be moved until it touched.
 
 ## Other changes the view will meet

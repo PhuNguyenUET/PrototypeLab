@@ -138,9 +138,9 @@ async function buried({ how = "", friends = [] } = {}) {
   }
   // a lantern on the ground, for the digging
   const lantern = W.model("Lantern_01", { h: 0.3 }), glow = new THREE.PointLight(0xffa04a, 1.5, 4, 1.5);
-  lantern.position.set(-0.82, wood.height(-0.82, 0.62) - 0.01, 0.62); glow.position.set(-0.78, 0.3, 0.6); glow.castShadow = true; glow.shadow.bias = -0.002; glow.shadow.normalBias = 0.02;
+  lantern.position.set(-0.82, wood.height(-0.82, 0.62) - 0.01, 0.62); glow.position.set(-0.78, 0.3, 0.6); W.roundShadow(glow, 512); glow.shadow.bias = -0.002; glow.shadow.normalBias = 0.02;
   g.add(lantern, glow);
-  undo.push(W.onFrame(() => { glow.intensity = 1.5 + Math.sin(G.time * 9) * 0.06 + Math.sin(G.time * 23) * 0.04; }));
+  undo.push(() => glow.shadow.map.dispose(), W.onFrame(() => { glow.intensity = 1.5 + Math.sin(G.time * 9) * 0.06 + Math.sin(G.time * 23) * 0.04; }));
   rain(g, 900);
   // filmed: cuts, a line under each, no buttons
   const at = (pos, look, fov, to) => () => ({ pos: V(...pos), look: V(...look), fov, to: V(...(to || pos)) });
