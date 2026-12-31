@@ -456,6 +456,15 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .does__title svg { width: 18px; height: 18px; }
 .does__title:not(:first-child) { margin-top: 5px; }
 .term { white-space: nowrap; border-bottom: 1.5px dotted #7c1d12; color: #7c1d12; cursor: help; }
+/* pointed at: what it does is what you came for, and grows with the window; what the words mean is the small print below */
+.tip .does { font-size: 1.12em; gap: 0.35em; margin-top: 2px; }
+.tip .does__line { grid-template-columns: 1.25em 1fr; gap: 0.5em; }
+.tip .does__line > svg { width: 1.25em; height: 1.25em; }
+.tip .does__line--rest { font-size: 0.86em; }
+.tip p.fact--word, .tip .does ~ p.fact { font-size: 0.8em; padding-left: 1.75em; margin-top: 3px; color: #4a3018; }
+.tip .fact--word .fact__ico, .tip .does ~ .fact .fact__ico { width: 1.2em; height: 1.2em; top: 0.05em; }
+.tip .does + p.fact { margin-top: 5px; padding-top: 6px; border-top: 1px solid #4c2a1440; }
+.tip .does + .fact .fact__ico { top: 6px; }
 .card .does { margin-top: 6px; }
 .card .does__line + .does__line { border-top: 1px solid #4c2a1430; padding-top: 6px; }
 

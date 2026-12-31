@@ -131,7 +131,7 @@ export function tip(owner, content) {
   const box = el("div", "paper tip");
   for (const c of [].concat(content)) if (c) box.append(typeof c === "string" ? rule(c) : c);
   // nobody can point at a word in here, so they are explained below
-  if (!box.querySelector(":scope > .fact:only-child")) box.append(...factsIn(box, [...box.querySelectorAll(".fact b")].map((b) => b.dataset.name)));
+  if (!box.querySelector(":scope > .fact:only-child")) for (const f of factsIn(box, [...box.querySelectorAll(".fact b")].map((b) => b.dataset.name))) { f.classList.add("fact--word"); box.append(f); }
   layers.tip.append(box);
   placeTip();
 }
