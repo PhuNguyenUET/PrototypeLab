@@ -90,7 +90,7 @@ export async function play(done) {
   A.scene({ rain: 0, dull: true, music: null }, { up: 0.3 });
   A.clock.on = false;
   A.play("break1", { gain: 0.4, rate: 0.7 });
-  await W.tween(0.28, (k) => (u.black.value = k));
+  await W.tween(0.28, (k) => (u.black.value = Math.max(u.black.value, k)));
   // without the hands it still works: nobody waits here for a slow line
   await Promise.race([prepare(), W.wait(2.5)]);
   if (gen !== G.gen) return;

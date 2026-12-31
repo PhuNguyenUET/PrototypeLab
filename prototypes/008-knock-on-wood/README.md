@@ -43,6 +43,7 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
   board, eight squares long, with somebody else at the end of it. Beating her once isn't enough: the house opens its attic, and she only
   offers you a way out once you know her name. Five endings, two of them in darker versions, depending on what you gave up and whom you take along.
 - Texts change with what you did to the pieces in earlier games. Somebody's shadow sits in the empty chair.
+- The last fight leaves the table: a clearing by black water under a moon that is too near, where the shadows move and nothing that throws them does.
 - A piece of music for each board, boss and kind of room, over rain that never stops. Nobody speaks: a line appears a syllable at a time, and begins with a few low croaks without words.
 - Smoke in the lamplight, the moon on the floors, a light of its own for every board, and somebody walking about upstairs.
 - Every relic you carry stands on the table as the thing it is; point at one to read what it does. Relics last for one run. Heirlooms are found in the house and stay, such as a tooth that adds a d4, later a

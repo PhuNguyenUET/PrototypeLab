@@ -485,7 +485,26 @@ Winning is not enough, and neither is searching. Everything hangs on something e
 With the door free and the Last Square found, the Carver's board is **turned over**. On the back are the names of everybody who played, crossed out; three aren't yet, and a
 fourth has been started. Eight squares in a line, no fork, and the die only shows one: every square is walked. What the friends left, a book, the Pedlar, the altar, the tray, a fire: here there is always a
 place to give up a piece and one to give up a part of yourself. What was given up on the boards before counts just as much. At
-the end stands **The One Opposite**, large, from the first moment. Its eyelids are yours: the picture gets black edges above and below, and now and then they sink a little further. The middle is never covered.
+the end stands **The One Opposite**, large, from the first moment.
+
+**This fight has no table and no board** (`clearing.js`). The lamp goes out, and you stand in the wood behind Alder Lane at the size of a piece, under a moon that is too near.
+The rows are drawn on the ground with salt, the bell stands on a stump, and the die rolls over the leaves. Rules and controls are the same as in every fight. While you plan
+you see everybody from a little above; once the bell has been rung the view goes down among the pieces, and comes back when it is your turn again.
+The water has come up between the trunks: the moon stands over it and in it. In the water people stand between the trees; when you look up there is nobody.
+
+**The shadows move, and nothing that throws them does.** Boughs feel their way over the ground, hands with long fingers come towards the pieces and draw back, and somebody goes past who isn't
+there. They fall over the pieces and over her like any other shadow, because the light really carries them (`theatre`: a picture of outlines before the moon's lamp). A heavy blow makes the hands lunge and the water shake.
+
+| Stands | Moon | Shadows and water | Music |
+|---|---|---|---|
+| She sits | White, low over the water | The boughs sway a little; now and then somebody goes past | "Come Play with Me": the piece from the opening |
+| She is up | Larger. In the water it is red already | The hands begin to come; her own shadow has antlers; a few crows, and leaves blow | "Rites" |
+| She asks | Dimmed | Nothing moves. One long shadow lies on the ground, and nobody throws it; those in the water come closer together | None |
+| She has risen | Goes into the earth's shadow: deep red, with a burning edge | Hands from all sides, her shadow stands over the pieces, crows round the moon, rings in the water | "Darkest Child" |
+| Won | The red draws off it | The shadows lie where they belong, and nobody stands in the water | None |
+
+She never drops onto the ground like other enemies: the light goes three times, and each time she is nearer. When she winds up for a blow the moonlight sinks with her.
+Inscryption's first finale was the model: it leaves its own rules of place behind, brings back who has gone before, and makes the moon part of the fight.
 
 **The first time is not an ending.** She has two phases, and when both are beaten she sits down again: *“Not until you can say who's asking.”* You wake, she has the last word, and one line says
 that she will only talk to somebody who knows her name. The hall has a new door: the attic. Five letter blocks have come up in the nursery, the cellar, the garden room, the workshop
@@ -605,7 +624,7 @@ everything is found opens the front door, and behind it is the hall.
 - **Air** (`src/air.js`): smoke that hangs in the light of whatever burns, and dark that gathers in corners and under things, both worked out from the
   depth of the picture. The hand lantern reaches only a few steps.
 - **The moon** comes in at every window, lays the panes on the floor, and flares with lightning far away.
-- **Every board has its light** (`mood.js`, `room`): warm in the wood, low and red in the parish, green and drowned in the deep, and on the last one hardly any.
+- **Every board has its light** (`mood.js`, `room`): warm in the wood, low and red in the parish, green and drowned in the deep, and on the last one hardly any. The last fight has only the moon (`clearing.js`): it stands behind her, so that shadows fall towards you and its light comes between the trunks.
 - **The table is old** (`marks.js`): open grain, knife cuts, rings of glasses, and on your side a tally in fives. The last five is not finished.
 - Full resolution, light grain and vignette. One warm lamp with real shadows, cool rim, fog to black.
 - **Boards:** four carved boards and four arenas (`assets/boards`: colour, normal, and AO/roughness/metal maps), raised frames, friezes and corner
@@ -683,6 +702,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/night.js`, `rooms.js`, `hall.js`, `oldroom.js`, `places.js`, `upstairs.js`, `attic.js`, `clues.js`, `goods.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
 | `src/altar.js`, `telly.js`, `sets3.js`, `three.js`, `team.js` | The altar's hall; the television; more sets with the boxes and the chest; choosing three at the table; who stands where |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
+| `src/clearing.js` | Where the last fight is: wood, water, moon, the shadows that move, its phases, the way in and out |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |
 

@@ -42,7 +42,7 @@ function rounded(geo) {
   return g;
 }
 export const load = (names = ["ines", "wren", "tobias"]) => Promise.all(names.map(async (n) => {
-  files[n] ??= new GLTFLoader().loadAsync(asset(`people/${n.replace(/\d$/, "")}.glb`) /* "wren2": somebody of her own, for when she is wanted in two places */).then((f) => { f.scene.traverse((o) => { if (o.isSkinnedMesh) o.geometry = rounded(o.geometry); }); return f; });
+  files[n] ??= new GLTFLoader().loadAsync(asset(`people/${n.replace(/\d$/, "")}.glb`) /* "wren2": somebody of her own, for when she is wanted in two places; "wren3": only as a small picture, as she comes */).then((f) => { f.scene.traverse((o) => { if (o.isSkinnedMesh && !n.endsWith("3")) o.geometry = rounded(o.geometry); }); return f; });
   await files[n];
 }));
 /** One step finer still, for when only the outline of somebody is to be seen. Returns the way back. */

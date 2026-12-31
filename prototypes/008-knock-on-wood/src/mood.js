@@ -1,5 +1,5 @@
 // What a great enemy does to your eyes. Only some do anything: lids, boughs, a veil, sight that comes apart, a view that turns to
-// wood. It is drawn in the last pass (world.js) and grows with its wounds.
+// wood. It is drawn in the last pass (world.js) and grows with its wounds. The last one of all needs none of this: clearing.js.
 import * as W from "./world.js";
 import * as A from "./audio.js";
 
@@ -14,8 +14,6 @@ export const MOODS = {
   reaper:  { id: 8, tone: [0.70, 0.88, 0.84, 0.6], sway: 0.012, rate: 0.35 },
   mouths:  { id: 9, tone: [0.95, 0.88, 0.90, 0.55], sway: 0.006, rate: 0.8, low: 0.02 },
   midwife: { id: 10, tone: [0.98, 0.82, 0.74, 0.35], low: 0.02 },
-  // the lids again, heavier, and the room goes away round the table
-  host:    { id: 2, tone: [0.93, 0.87, 0.82, 0.72], sway: 0.007, rate: 0.12, low: 0.045, spot: 0xd9c3a0, most: 0.45 },
   carver:  { id: 11, tone: [1.0, 0.88, 0.70, 0.5], still: 0.03, low: 0.03 },
 };
 // The light over each board: warm for the wood, low and red for the parish, drowned for the deep, almost none for the last.
@@ -26,7 +24,9 @@ const OVER = [
   { spot: 0xb4d2c4, fill: 0xd99a58, cold: 0x3f8a96, s: 4.2, f: 0.55, angle: 0.88, soft: 1, smoke: 1.3 },
   { spot: 0xffd9ac, fill: 0xff8636, cold: 0x4a5f92, s: 3.6, f: 0.7, angle: 0.74, soft: 1, smoke: 1.2 },
 ];
-let over = -1, turn = 0;
+let over = -1, turn = 0, rest = () => {};
+/** The light is where it is going, at once. */
+export const settle = () => rest();
 /** act: whose board lies on the table, or -1 for the plain light of the room. */
 export function room(act, dur = 3) {
   if (act === over || !lights.base) return;
@@ -34,6 +34,7 @@ export function room(act, dur = 3) {
   const to = OVER[act] || DAY, me = ++turn, C = (k) => [lights[k].color, lights[k].color.clone(), new THREE.Color(to[k])], cs = ["spot", "fill", "cold"].map(C);
   const s0 = lights.base.spot, f0 = lights.base.fill, a0 = lights.spot.angle, p0 = lights.spot.penumbra, m0 = W.air.thick;
   const set = (k) => { if (me !== turn) return; for (const [c, a, b] of cs) c.lerpColors(a, b, k); lights.base.spot = s0 + (to.s - s0) * k; lights.base.fill = f0 + (to.f - f0) * k; lights.spot.angle = a0 + (to.angle - a0) * k; lights.spot.penumbra = p0 + (to.soft - p0) * k; W.air.thick = m0 + (to.smoke - m0) * k; };
+  rest = () => { set(1); if (me === turn) turn++; };
   if (dur) tween(dur, set); else set(1);
 }
 let now = null;
@@ -51,7 +52,7 @@ export function start(types, deep = () => 0) {
   const spot = new THREE.Color(m.spot ?? me.base.spot), foe = new THREE.Color(m.foe ?? me.base.foe);
   me.off = W.onFrame((dt) => {
     const t = G.time, k = me.amt, calm = G.reducedFlicker ? 0.35 : 1;
-    me.deep += (Math.max(0, Math.min(1, deep())) * (m.most ?? 1) - me.deep) * Math.min(1, dt * 0.8);
+    me.deep += (Math.max(0, Math.min(1, deep())) * 1 - me.deep) * Math.min(1, dt * 0.8);
     u.amt.value = k; u.deep.value = me.deep; u.drain.value = m.tone[3] * k * (0.7 + 0.3 * me.deep);
     rig.roll = k * calm * ((m.still || 0) * (0.35 + 0.65 * me.deep) + (m.sway || 0) * Math.sin(t * (m.rate || 0.3)) * (0.6 + 0.5 * me.deep));
     if (m.id === 2) {

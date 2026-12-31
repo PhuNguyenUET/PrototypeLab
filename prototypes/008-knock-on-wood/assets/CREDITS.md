@@ -234,7 +234,7 @@ All by Kevin MacLeod (<https://incompetech.com>), licensed under Creative Common
 | File | Piece | Where it is heard |
 |---|---|---|
 | `m_title.ogg` | "SCP-x5x (Outer Thoughts)" | The menu |
-| `m_opening.ogg` | "Come Play with Me" | The opening, from the moment the lid comes off until the throw |
+| `m_opening.ogg` | "Come Play with Me" | The opening, from the moment the lid comes off until the throw; the last fight, first phase |
 | `m_wood.ogg` | "Unanswered Questions" | Board, act 1 |
 | `m_parish.ogg` | "Spider Eyes" | Board, act 2 |
 | `m_deep.ogg` | "Decay" | Board, act 3 |
@@ -245,8 +245,8 @@ All by Kevin MacLeod (<https://incompetech.com>), licensed under Creative Common
 | `m_fight4.ogg` | "SCP-x4x (Mind Leech)" | Fights, act 4 |
 | `m_elite.ogg` | "Western Streets" | Elites |
 | `m_gamekeeper.ogg` | "Constancy Part Two" | Boss 1 |
-| `m_saint.ogg` | "Darkest Child" | Boss 2 |
-| `m_choir.ogg` | "Rites" | Boss 3 |
+| `m_saint.ogg` | "Darkest Child" | Boss 2; the last fight, third phase |
+| `m_choir.ogg` | "Rites" | Boss 3; the last fight, second phase |
 | `m_carver.ogg` | "Eternal Terminal" | Boss 4 |
 | `m_camp.ogg` | "The Path of the Goblin King" | Camp |
 | `m_pedlar.ogg` | "Waltz of the Carnies" | The Pedlar |

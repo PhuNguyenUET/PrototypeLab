@@ -28,6 +28,7 @@ import * as Shatter from "./shatter.js";
 import { dress } from "./skin.js";
 import * as Keep from "./keep.js";
 import * as Night from "./night.js";
+import * as Clearing from "./clearing.js";
 
 const { THREE, G, wait, mesh } = W;
 const query = new URLSearchParams(location.search);
@@ -185,6 +186,7 @@ function toggleBox() {
 const SQUARE_MUSIC = { camp: "camp", pedlar: "pedlar", saw: "blade", mouth: "blade", event: "event", tree: "event", altar: "event", chair: "event" };
 function piece() {
   const f = run.fight, act = Math.min(3, run.act);
+  if (Clearing.isLast(f)) return null; // it brings its own (clearing.js)
   if (f) return f.kind === "boss" ? "boss" + act : f.kind === "elite" ? "elite" : "fight" + act;
   return SQUARE_MUSIC[run.pending[0]?.type] || "board" + act;
 }
@@ -218,6 +220,7 @@ async function play() {
     parlour.tall.visible = true;
     A.clock.on = true;
     A.scene({ rain: 0.16, music: piece() });
+    if (run.act === D.LAST.act && !G.auto) Clearing.prepare().catch(() => {});
     if (run.fight) Loss.prepare();
     if (!G.auto) fillShelf(parlour, meta).catch(() => {});
     const p = run.pending[0];
@@ -236,7 +239,7 @@ async function play() {
       await C.announce(events, { won: true });
       if (stale()) return;
       // what they leave stands where they stood: the board only comes back after it
-      if (!run.over && !chestNext()) await T.toPath();
+      if (!run.over && !chestNext()) { await T.toPath(); const u = W.uniforms().black; if (u.value) await W.tween(0.8, (k) => { u.value = 1 - k; }); if (stale()) return; }
     } else {
       if (!chestNext()) { if (T.T.view === "fight") await T.toPath(); T.syncBoard(); T.syncSide(); }
       hud();
@@ -406,7 +409,7 @@ async function finish() {
   }
   run = null;
   S.commit(meta, null);
-  if (done.over.won) await W.tween(1.4, (k) => (W.uniforms().black.value = k));
+  if (done.over.won) await W.tween(1.4, (k) => (W.uniforms().black.value = Math.max(W.uniforms().black.value, k)));
   else { await Loss.play(done); W.uniforms().black.value = 1; }
 }
 /** After an ending, the title. After a loss, the front door. Survives a reload: meta.between says which. */

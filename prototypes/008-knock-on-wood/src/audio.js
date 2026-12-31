@@ -207,13 +207,15 @@ const PIECES = {
   board0: ["m_wood", 0.34], board1: ["m_parish", 0.41], board2: ["m_deep", 0.41], board3: ["m_house", 0.37],
   fight0: ["m_fight1", 0.46], fight1: ["m_fight2", 0.46], fight2: ["m_fight3", 0.46], fight3: ["m_fight4", 0.46],
   elite: ["m_elite", 0.54], boss0: ["m_gamekeeper", 0.61], boss1: ["m_saint", 0.61], boss2: ["m_choir", 0.68], boss3: ["m_carver", 0.61],
+  // the last fight: what was played when it all began, then what they sing, then what is under it
+  last1: ["m_opening", 0.72], last2: ["m_choir", 0.74], last3: ["m_saint", 0.74],
   camp: ["m_camp", 0.44], pedlar: ["m_pedlar", 0.34], event: ["m_event", 0.8], blade: ["m_blade", 1.5],
   walk: ["m_walk", 0.34], loss: ["m_loss", 0.44], end: ["m_end", 0.51],
 };
 let song = null, tune = null, musicVolume = 0.8;
 export function setMusic(v) { musicVolume = v; if (ctx && song) glide(song.g, PIECES[tune][1] * v, 0.2); }
-/** Changes the piece; the old one goes under while the new one comes up. null: nothing is played. */
-export function music(name, { out = 1.8, up = 2.4 } = {}) {
+/** Changes the piece; the old one goes under while the new one comes up. null: nothing is played. from: the second it begins at. */
+export function music(name, { out = 1.8, up = 2.4, from } = {}) {
   if (name === tune) return;
   tune = name;
   if (!ctx) return;
@@ -228,7 +230,7 @@ export function music(name, { out = 1.8, up = 2.4 } = {}) {
     g.gain.value = 0;
     src.connect(g).connect(master);
     // a piece that comes back goes on where it was left
-    el.currentTime = left.get(file) || 0;
+    el.currentTime = from ?? (left.get(file) || 0);
     el.addEventListener("timeupdate", () => left.set(file, el.currentTime > el.duration - 12 ? 0 : el.currentTime));
     el.addEventListener("ended", () => { left.set(file, 0); if (!me.off) me.again = setTimeout(() => { if (!me.off) el.play().catch(() => {}); }, 3500); });
     song = me;

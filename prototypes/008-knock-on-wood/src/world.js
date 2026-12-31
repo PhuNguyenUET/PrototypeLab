@@ -99,10 +99,10 @@ export function init(container) {
   postScene = new THREE.Scene();
   postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   postMat = new THREE.ShaderMaterial({
-    uniforms: { tDiffuse: { value: target.texture }, tAir: { value: Air.texture() }, airy: { value: 1 }, res: { value: new THREE.Vector2(854, 480) }, time: { value: 0 }, black: { value: 0 }, exposure: { value: 1.15 }, eye: { value: 0 }, thin: { value: 0 }, blood: { value: 0 }, red: { value: 0 }, wood: { value: 0 }, mood: { value: 0 }, amt: { value: 0 }, deep: { value: 0 }, drain: { value: 0 }, tone: { value: new THREE.Vector3(1, 1, 1) }, cut: { value: null }, blink: { value: 0 } },
+    uniforms: { tDiffuse: { value: target.texture }, tAir: { value: Air.texture() }, airy: { value: 1 }, res: { value: new THREE.Vector2(854, 480) }, time: { value: 0 }, black: { value: 0 }, exposure: { value: 1.15 }, eye: { value: 0 }, thin: { value: 0 }, blood: { value: 0 }, red: { value: 0 }, wood: { value: 0 }, mood: { value: 0 }, amt: { value: 0 }, deep: { value: 0 }, drain: { value: 0 }, tone: { value: new THREE.Vector3(1, 1, 1) }, cut: { value: null }, blink: { value: 0 }, sun: { value: new THREE.Vector2(0.5, 0.8) } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: `
-      uniform sampler2D tDiffuse, tAir; uniform float airy; uniform vec2 res; uniform float time, black, exposure, eye, thin, blood, red, wood, mood, amt, deep, drain; uniform vec3 tone; uniform sampler2D cut; uniform float blink; varying vec2 vUv;
+      uniform sampler2D tDiffuse, tAir; uniform float airy; uniform vec2 res; uniform float time, black, exposure, eye, thin, blood, red, wood, mood, amt, deep, drain; uniform vec3 tone; uniform sampler2D cut; uniform float blink; uniform vec2 sun; varying vec2 vUv;
       float hash(vec2 p);
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
@@ -157,6 +157,12 @@ export function init(container) {
           vec2 e = 1.0 / res; vec3 m = vec3(0.0);
           for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; m = max(m, texture2D(tDiffuse, vUv + e * 1.9 * vec2(cos(a), sin(a))).rgb); }
           c = min(c, m * 1.12 + 0.002);
+        }
+        // the clearing: the moon's light comes between the trunks towards you
+        if (is(12.0)) {
+          vec2 way = (sun - vUv) / 26.0, q = vUv + way * hash(p + fract(time)); vec3 s = vec3(0.0); float w = 1.0;
+          for (int i = 0; i < 26; i++) { vec3 k = texture2D(tDiffuse, clamp(q, 0.001, 0.999)).rgb; vec2 in_ = smoothstep(vec2(-0.02), vec2(0.06), q) * smoothstep(vec2(1.02), vec2(0.94), q); s += max(k - 0.3, 0.0) * w * in_.x * in_.y; w *= 0.965; q += way; }
+          c += min(s / 26.0, 0.5) * 0.7 * amt * smoothstep(1.1, 0.1, length((vUv - sun) * vec2(1.0, 0.8))) * (1.0 - smoothstep(0.1, 0.5, max(c.r, c.g)));
         }
         // corners and undersides, and what hangs in the light
         vec4 hang = texture2D(tAir, vUv);

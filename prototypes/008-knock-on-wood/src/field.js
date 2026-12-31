@@ -14,6 +14,7 @@ import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as Mood from "./mood.js";
 import * as Bot from "./bot.js";
+import * as Clearing from "./clearing.js";
 import { linesNode, linesFor } from "./cards.js";
 import { said } from "./lines.js";
 import { shake } from "./stage.js";
@@ -362,6 +363,7 @@ function mark(u) {
 function refresh() {
   if (!F) return;
   syncRule();
+  Clearing.hold(run().fight?.foes.some((e) => e.plan?.some((m) => m.k === "wind")));
   for (const u of F.units.values()) mark(u);
   threads();
   tags();
@@ -905,11 +907,11 @@ async function play(events) {
         if (what || sum) { U.floater(over(u), [...(what ? [U.ico(what.icon)] : []), ...(skill ? [skill.name] : []), ...(sum ? [sum] : [])], sum ? "sum" : "name"); await beat(skill ? 0.6 : 0.4); }
         break;
       }
-      case "act": await home(); if (u) { u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); } break;
+      case "act": await home(); if (u) { if (u.side === "foe") Clearing.stir(run().fight?.foes.some((x) => x.key === e.who && x.plan?.some((m) => m.k === "all")) ? 1.6 : 0.5); u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); } break;
       case "skip": if (u) { U.floater(over(u), e.why === "watched" ? [U.ico("eye"), "Still"] : e.why === "behind" ? [U.ico("shift"), "Too far"] : [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
       // a part of you that you gave away: it stirs on the table, and one of them feels it
       case "toll": if (u) { Keep.stir(e.id); u.fig.userData.glow(0x7a2b8a, 0.5); rock(u, 0.35); U.floater(over(u), [U.ico(D.RELICS[e.id].icon), D.TOLL_SAY[e.id]], "curse"); tag(u); await beat(0.6); } break;
-      case "buttons": if (e.n) await Keep.buttons({ look: true }); break;
+      case "buttons": if (e.n && !Clearing.on()) await Keep.buttons({ look: true }); break;
       case "freed": if (u) { setCaptive(u, false); await layout(0.6); refresh(); } break;
       case "flee": if (u && !u.dead) { await home(); await flee(u); } break;
       case "wake": if (u) { U.floater(over(u), "It wakes", "curse"); rock(u, 0.5); await beat(0.35); } break;
@@ -930,6 +932,7 @@ async function play(events) {
         const n = makeUnit("foe", e.who, foe || { type: e.type });
         n.row = e.row; n.hp = e.hp; n.max = foe?.max || e.hp;
         syncWaiting();
+        if (Clearing.on()) { n.g.position.copy(slot(n)); n.placed = true; await Clearing.come(n.g, run().fight); refresh(); break; }
         n.g.position.copy(slot(n)).setY(Y + 0.4);
         n.placed = true;
         await layout(0.4);
@@ -976,6 +979,8 @@ async function offered(ask) {
   const r = run(), f = F, gen = G.gen;
   clearThreads();
   F.fast = false;
+  Clearing.eyes(false);
+  Clearing.look("asks");
   for (const u of living("you")) tag(u);
   const events = await ask(r);
   if (gen !== G.gen || F !== f) return;
@@ -1003,6 +1008,7 @@ async function ring() {
     if (first.length) { await play(first); if (gone()) return; }
   }
   await cast();
+  Clearing.eyes(true);
   for (;;) {
     if (gone()) return;
     if (!r.fight.over && (r.roll?.kind === "fight" || R.nextOrder(r))) {
@@ -1034,6 +1040,7 @@ async function ring() {
   await play(events);
   if (gone() || r.fight.offer) return;
   U.unpin("die");
+  Clearing.eyes(false);
   f.told = false;
   for (const k in T.T.extra || {}) T.T.extra[k].visible = false;
   sync();
@@ -1042,18 +1049,22 @@ async function ring() {
   refresh();
 }
 
+/** Everybody in their places. */
+function stand(r, hud) {
+  F = { run: r, fight: r.fight, gen: G.gen, units: new Map(), group: new THREE.Group(), markers: [], threads: [], fast: false, hud };
+  T.T.field.add(F.group);
+  rowPlanes();
+  sync();
+  layout(0);
+}
 /** Sets the table for run.fight and plays it out. */
 export async function fight({ policy, hud, offer }) {
   const r = run(), act = D.ACTS[r.act];
   if (!F || F.run !== r || F.fight !== r.fight || F.gen !== G.gen) {
-    await T.toArena(act.key, 1.3);
-    F = { run: r, fight: r.fight, gen: G.gen, units: new Map(), group: new THREE.Group(), markers: [], threads: [], fast: false, hud };
-    T.T.field.add(F.group);
-    rowPlanes();
-    rowSigns();
-    sync();
-    layout(0);
-    if (!G.auto) {
+    const wild = !G.auto && Clearing.isLast(r.fight);
+    if (wild) { await Clearing.enter(r.fight, () => stand(r, hud)); r.fight.shown = 1; }
+    else { await T.toArena(act.key, 1.3); stand(r, hud); }
+    if (!G.auto && !wild) {
       for (const u of F.units.values()) u.g.position.y += 0.25;
       await layout(0.3);
       A.clack([0, Y, 0], 0.6);
@@ -1064,6 +1075,7 @@ export async function fight({ policy, hud, offer }) {
     T.dieHome("fight");
   }
   T.handle(handlers);
+  rowSigns();
   refresh();
   const unframe = W.onFrame(frame);
   if (R.hint(T.meta(), "fight")) U.hint(D.HINTS.fight);
@@ -1096,12 +1108,13 @@ export async function fight({ policy, hud, offer }) {
   T.handle(null);
   T.T.pace = 1;
   T.T.bell.userData.brass.emissive.setRGB(0, 0, 0);
-  if (!r.fight) return [];
+  if (!r.fight) { await Clearing.leave(); return []; }
   const won = r.fight.over === "won";
   // the last one is dust before anybody leaves the table
   if (won) { await Promise.race([F.dust?.dust, wait(3.6)]); await beat(0.6); }
   else await wait(1.2);
   U.unpinAll("b:");
+  await Clearing.end(won);
   Blood.release(F.group);
   F.candle?.userData.fire.userData.stop();
   T.unpickable(F.candleHit);

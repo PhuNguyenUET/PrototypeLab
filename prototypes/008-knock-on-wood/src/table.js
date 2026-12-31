@@ -118,11 +118,13 @@ function pathView() {
   const lx = THREE.MathUtils.lerp(sx * 0.55 + 0.05, 0.04, k), lz = THREE.MathUtils.lerp(sz * 0.45 + 0.03, 0.03, k);
   return { pos: [lx, 1.56, lz + 0.8], look: [lx, 0.79, lz], fov: THREE.MathUtils.lerp(42, 54, k) };
 }
+// the last fight is seen from lower down: there is a sky behind it (clearing.js)
+const WILD_VIEW = { pos: [0.02, BOARD_Y + 0.375, 1.08], look: [0.02, BOARD_Y + 0.165, -0.12], fov: 42 };
 export const FIGHT_VIEW = { pos: [0.02, 1.7, 0.98], look: [0.02, 0.825, 0.015], fov: 33 };
 const TALL_VIEW = { pos: [0.02, 1.56, 1.2], look: [0.02, 0.888, 0.0], fov: 35 };
 /** Without your left eye you turn your head: what lies on the left comes out of the dark. */
 export function frameBoard(dur = 0.9) {
-  const v = T.view === "fight" ? (run()?.fight?.foes?.some((e) => e.type.startsWith("host")) ? TALL_VIEW : FIGHT_VIEW) : pathView(), turn = run()?.relics.includes("eye") ? -0.09 : 0;
+  const v = T.wild ? WILD_VIEW : T.view === "fight" ? (run()?.fight?.foes?.some((e) => e.type.startsWith("host")) ? TALL_VIEW : FIGHT_VIEW) : pathView(), turn = run()?.relics.includes("eye") ? -0.09 : 0;
   return W.camTo([v.pos[0] + turn, v.pos[1], v.pos[2]], [v.look[0] + turn, v.look[1], v.look[2]], dur, v.fov);
 }
 export function wheel(dir) { T.zoom = Math.max(0, Math.min(1, T.zoom + dir * 0.34)); frameBoard(0.35); }
@@ -191,6 +193,7 @@ export function syncBoard() {
     const t = T.tiles[n.id];
     if (!t || n.id === 0) continue;
     if (r.visited.includes(n.id) && n.id !== r.pos && t.tile && !t.dark) { t.dark = true; darken(t.tile); }
+    if (n.kind === "boss" && r.act === D.LAST.act) t.fig.visible = r.pending[0]?.type !== "final"; // beaten: nobody sits there any more
     if (t.gate) t.gate.visible = n.id !== r.pos && !r.visited.includes(n.id);
     if (n.kind === "elite" && t.fig && r.visited.includes(n.id) && !r.fight) { t.fig.rotation.z = Math.PI / 2 - 0.05; t.fig.position.set(n.x * SIDE + 0.035, 0.014, n.z * SIDE); }
   }
@@ -261,9 +264,11 @@ function leavings(deaths) {
 }
 
 // ---------- the die ----------
-export function restDie() { T.die.position.set(T.dieAt[0], TOP + T.die.size / 2, T.dieAt[1]); }
+/** What the die and the bell stand on: the table, or the ground of the clearing. */
+const low = () => (T.wild ? BOARD_Y : TOP);
+export function restDie() { T.die.position.set(T.dieAt[0], low() + T.die.size / 2, T.dieAt[1]); }
 export function dieHome(where) { T.dieAt = DIE_HOME[where]; restDie(); }
-const ground = (x, z) => (Math.abs(x) < SIDE / 2 && Math.abs(z) < (T.view === "fight" ? (SIDE / 2) * M.ARENA_Z : SIDE / 2) && (T.board.visible || T.arena?.visible) ? BOARD_Y : TOP);
+const ground = (x, z) => (T.wild || Math.abs(x) < SIDE / 2 && Math.abs(z) < (T.view === "fight" ? (SIDE / 2) * M.ARENA_Z : SIDE / 2) && (T.board.visible || T.arena?.visible) ? BOARD_Y : low());
 /** What a die would run into: figures standing on the board. */
 function posts() {
   const list = [], at = new THREE.Vector3();
@@ -402,7 +407,7 @@ export const turnDieAt = () => T.die.position.clone().setY(T.die.position.y + 0.
 export async function keepDie(value, extra = [], now = false) {
   const die = T.die, shown = Object.values(T.extra || {}).filter((d) => d.visible);
   const all = [[die, value, TURN_AT], ...extra.map((x, i) => [shown[i] || bonusDie(x.die), x.value, smallAt(i)])];
-  const to = all.map(([d, , [x, z]]) => new THREE.Vector3(x, TOP + d.size / 2, z));
+  const to = all.map(([d, , [x, z]]) => new THREE.Vector3(x, low() + d.size / 2, z));
   if (now || G.auto) { all.forEach(([d, v], i) => { d.show(v); d.position.copy(to[i]); }); return; }
   const was = all.map(([d]) => d.position.clone());
   await tween(0.42 * (T.pace || 1), (k) => all.forEach(([d], i) => { d.position.lerpVectors(was[i], to[i], k); d.position.y += Math.sin(k * Math.PI) * 0.08; }));
@@ -420,7 +425,7 @@ function bonusDie(sides) {
 }
 /** Back to your side of the table. */
 export async function dieBack(dur = 0.42) {
-  const die = T.die, from = die.position.clone(), q = die.quaternion.clone(), to = new THREE.Vector3(T.dieAt[0], TOP + die.size / 2, T.dieAt[1]);
+  const die = T.die, from = die.position.clone(), q = die.quaternion.clone(), to = new THREE.Vector3(T.dieAt[0], low() + die.size / 2, T.dieAt[1]);
   for (const k in T.extra || {}) T.extra[k].visible = false;
   const q2 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.25).multiply(q);
   await tween(dur * (T.pace || 1), (k) => { die.position.lerpVectors(from, to, k); die.position.y += Math.sin(k * Math.PI) * 0.09; die.quaternion.copy(q).slerp(q2, k); });
@@ -501,6 +506,13 @@ export async function toArena(key, dur = 1.2) {
   await tween(dur * 0.45, (k) => { T.arena.position.y = BOARD_Y + 0.4 * (1 - k); T.arena.rotation.x = 0.7 * (1 - k); });
   A.clack([0, 0.8, 0], 0.55);
   await cam;
+}
+/** The last fight has no arena: everything stands on the ground, or stands on the table again. bell: how high it stands there. */
+export function standWild(on, bell = BOARD_Y) {
+  T.wild = on;
+  if (on) { T.view = "fight"; U.unpinAll(); T.bell.visible = true; W.lights.fight = 1; }
+  T.bell.position.y = on ? bell : TOP;
+  if (on) dieHome("fight"); else restDie();
 }
 /** Clears the fight off the table. What stands there next comes after this. */
 export function clearFight() {

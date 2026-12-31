@@ -420,6 +420,9 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .chip .chip__row { margin-left: 3px; opacity: 0.9; }
 .rowsign { display: grid; place-items: center; width: 30px; height: 26px; color: #f0d08a; background: #17100ab8; border: 1px solid #b59a6a66; border-radius: 4px; opacity: 0.72; cursor: help; pointer-events: auto; filter: drop-shadow(0 1px 2px #000); transition: opacity 0.2s; }
 .rowsign--foe { opacity: 0.45; }
+/* the last fight has a sky, and the pieces stand low in the picture: what is said stands above */
+.wild .layer--lines { top: 12px; bottom: auto; }
+.low .rowsign { opacity: 0; pointer-events: none; }
 .rowsign:hover, .rowsign:focus-visible { opacity: 1; }
 .rowsign .ic { width: 21px; height: 21px; }
 
