@@ -9,6 +9,8 @@ import * as T from "./table.js";
 import * as Pocket from "./pocket.js";
 import * as Goods from "./goods.js";
 import * as People from "./people.js";
+import * as Ghost from "./ghost.js";
+import * as Her from "./her.js";
 import * as Mood from "./mood.js";
 
 const { THREE, G, tween, wait } = W;
@@ -17,24 +19,22 @@ const Y = T.BOARD_Y, K = 0.094; // a metre of the wood, on the table's scale
 const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 // ---------- the four looks of it ----------
-// moon: how large it stands. red: how far the shadow has gone over it; wet: the same for the moon in the water, which is ahead of it.
+// moon: how large it stands. red: how far the shadow has gone over it (and over the one in the water: they are always the same).
 // sway: how much the shadows of the boughs move. reach: how far those of the hands come. past: how many go past. deep: how many stand in the
-// water. hers: what her own shadow has become. whirl: the leaves go round. birds: how many are up. The fight glides from one to the next.
+// water. hers: how far her own shadow has stood up. whirl: the leaves go round. birds: how many are up. The fight glides from one to the next.
 const PALE = new THREE.Color(0xa9b8d8);
 const LOOKS = {
-  sits:  { moon: 1.0, red: 0, wet: 0, sway: 0.5, reach: 0.12, past: 2, deep: 3, hers: 0, whirl: 0, birds: 0, spot: 0xc4d6f6, power: 54, fill: 0.42, sky: 0x0a1626, thick: 0.8, music: "last1", at: 6 },
-  up:    { moon: 1.22, red: 0.1, wet: 0.72, sway: 1, reach: 0.6, past: 4, deep: 8, hers: 0.55, whirl: 0.3, birds: 9, spot: 0xc6d6f2, power: 57, fill: 0.38, sky: 0x0c1826, thick: 1.0, music: "last2" },
-  asks:  { moon: 1.28, red: 0.18, wet: 1, sway: 0, reach: 0, past: 0, deep: 14, hers: 0, whirl: 0, birds: 0, spot: 0xaebfe0, power: 38, fill: 0.16, sky: 0x070d17, thick: 0.6, music: null },
-  risen: { moon: 1.5, red: 1, wet: 1, sway: 1.7, reach: 1, past: 7, deep: 22, hers: 1, whirl: 1, birds: 26, spot: 0xff4a30, power: 60, fill: 0.34, sky: 0x0d0a16, thick: 0.9, music: "last3", at: 54 },
-  over:  { moon: 1.1, red: 0, wet: 0, sway: 0.25, reach: 0, past: 0, deep: 0, hers: 0, whirl: 0, birds: 0, spot: 0xd3def5, power: 66, fill: 0.4, sky: 0x101c2c, thick: 0.8, music: null },
+  sits:  { moon: 1.0, red: 0, sway: 0.5, reach: 0.12, past: 2, deep: 3, hers: 0.3, whirl: 0, birds: 0, spot: 0xc4d6f6, power: 54, fill: 0.42, sky: 0x0a1626, thick: 0.8, music: "last1", at: 0 },
+  up:    { moon: 1.22, red: 0.55, sway: 1, reach: 0.6, past: 4, deep: 8, hers: 0.55, whirl: 0.3, birds: 9, spot: 0xc6d6f2, power: 57, fill: 0.38, sky: 0x0c1826, thick: 1.0, music: "last2" },
+  asks:  { moon: 1.28, red: 0.62, sway: 0, reach: 0, past: 0, deep: 14, hers: 0, whirl: 0, birds: 0, spot: 0xaebfe0, power: 38, fill: 0.16, sky: 0x070d17, thick: 0.6, music: null },
+  risen: { moon: 1.5, red: 1, sway: 1.7, reach: 1, past: 7, deep: 22, hers: 1, whirl: 1, birds: 26, spot: 0xff4a30, power: 60, fill: 0.34, sky: 0x0d0a16, thick: 0.9, music: "last3", at: 6 },
+  over:  { moon: 1.1, red: 0, sway: 0.25, reach: 0, past: 0, deep: 0, hers: 0, whirl: 0, birds: 0, spot: 0xd3def5, power: 66, fill: 0.4, sky: 0x101c2c, thick: 0.8, music: null },
 };
-const GLIDES = ["moon", "red", "wet", "sway", "reach", "hers", "power", "fill", "thick", "whirl"];
+const GLIDES = ["moon", "red", "sway", "reach", "hers", "power", "fill", "thick", "whirl"];
 /** Which look belongs to where the fight stands. */
 export const lookOf = (f) => (f.offer ? "asks" : f.foes.some((e) => e.type === "host3") ? "risen" : f.foes.some((e) => e.type === "host2") ? "up" : "sits");
 export const isLast = (f) => !!f && (!!f.offer || !!f.foes?.some((e) => e.type.startsWith("host")));
 
-/** Down among them. */
-const EYE = { pos: [-0.2, Y + 0.18, 0.74], look: [0.05, Y + 0.18, -0.3], fov: 49 };
 const MOON = V(0.1, Y + 1.27, -9);
 
 // ---------- the ground ----------
@@ -55,7 +55,7 @@ const NOISE = `
 // ---------- what throws the shadows ----------
 // Outlines of real models, drawn once on one sheet. In the moon's light they stand as flat pictures that only the light sees: the light is
 // given a picture of them (as one holds something before a projector), so they fall over the ground, the pieces and her as shadows do.
-const CELL = 384, SIDE = 4, WHO = ["beech", "deadtree", "beechfar", "claw", "antler", "reaper", "ines3", "wren3", "tobias3", "ines3/", "wren3/", "tobias3/"];
+const CELL = 384, SIDE = 4, WHO = ["beech", "deadtree", "beechfar", "claw", "antler", "reaper", "ines3", "wren3", "tobias3", "ines3/", "wren3/", "tobias3/", "her", "her/"];
 let sheet = null, coming = null;
 const tall = {}; // how much of its cell each one fills from the ground up
 /** An arm that reaches up, with fingers that are too long. */
@@ -76,10 +76,11 @@ async function draw() {
   const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-0.5, 0.5, 0.99, -0.01, 0.1, 12), r = W.renderer, flat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   cam.position.set(0, 0, 5);
   sc.overrideMaterial = flat;
-  const things = WHO.filter((n) => !/3|claw/.test(n)), folk = WHO.filter((n) => /3$/.test(n)); // the friends as copies: they themselves may be wanted elsewhere
-  await Promise.all([M.load(things.filter((n) => !M.ready(n))), People.load(folk)]);
+  const things = WHO.filter((n) => !/3|claw|her/.test(n)), folk = WHO.filter((n) => /3$/.test(n)); // the friends as copies: they themselves may be wanted elsewhere
+  await Promise.all([M.load(things.filter((n) => !M.ready(n))), People.load(folk), Ghost.load()]);
   const people = {}, box = new THREE.Box3();
   for (const n of folk) { const p = await People.person(n, "stand", 0.4); p.calm = p.energy = 0; p.pose("stand", 0.4); p.update(0, true); people[n] = p; }
+  people.her = Ghost.ghost("stand");
   for (const [i, name] of WHO.entries()) {
     const spin = new THREE.Group(), own = name.replace("/", ""), o = people[own]?.root ?? (own === "claw" ? claw() : M.prop(own, { h: 1 }));
     spin.add(o); sc.add(spin);
@@ -137,8 +138,8 @@ function theatre() {
   hands.forEach((b, i) => p.set(BOUGHS + i, b[0], b[1] > 0 ? -1 : 1));
   const goes = Array.from({ length: PAST }, (_, i) => ({ who: ["tobias3/", "wren3/", "ines3/", "reaper", "tobias3/", "ines3/", "wren3/", "ines3/"][i], there: 0, k: (i * 0.377) % 1, z: [-0.34, 0.06, 0.24, -0.16, 0.36, -0.42, 0.16, -0.05][i], to: i % 2 ? 1 : -1 }));
   goes.forEach((g, i) => p.set(BOUGHS + HANDS + i, g.who, g.to));
-  p.set(BOUGHS + HANDS + PAST, "antler");
-  p.set(BOUGHS + HANDS + PAST + 1, "wren3");
+  p.set(BOUGHS + HANDS + PAST, "her");
+  p.set(BOUGHS + HANDS + PAST + 1, "her");
   return { p, sc, rt, boughs, hands, goes, lone: 0 };
 }
 /** One picture: where it stands, how high, and how it is. */
@@ -170,11 +171,11 @@ function play(dt) {
     const x = g.to * (1.25 - 2.5 * g.k), z = g.z + 0.05 * Math.sin(g.k * 9 + i), h = 0.2 + 0.03 * (i % 3) + 0.07 * now.red;
     stands(p, BOUGHS + HANDS + i, x, Y - 0.004 + 0.003 * Math.abs(Math.sin(g.k * 60)), z, h, g.who, face(x, z), g.there * 0.9 * smooth(0, 0.14, g.k) * smooth(1, 0.86, g.k), 0.03 * Math.sin(g.k * 60), 0.015, 0.007);
   });
-  // hers is not hers: something with horns stands up in it
-  { const h = (0.32 + 0.3 * now.hers) * (1 + 0.05 * Math.sin(t * 0.6)) + 0.16 * k * now.hers, x = 0.03 + 0.05 * Math.sin(t * 0.37) * now.hers; stands(p, BOUGHS + HANDS + PAST, x, Y - 0.01, -0.36, h, "antler", face(x, -0.36), now.hers * 0.95, 0.16 * Math.sin(t * 0.52) * now.hers, 0.07 * soft, 0.012); }
-  // when she asks, one shadow lies between you and the moon, and nobody stands there to throw it
+  // the shadow of a statue is no statue's: a girl stands in it, and she gets taller
+  { const h = (0.32 + 0.3 * now.hers) * (1 + 0.05 * Math.sin(t * 0.6)) + 0.16 * k * now.hers, x = 0.15 - 0.1 * now.hers + 0.04 * Math.sin(t * 0.37); stands(p, BOUGHS + HANDS + PAST, x, Y - 0.01, -0.36, h, "her", face(x, -0.36), Math.min(1, now.hers * 1.6) * 0.95, 0.16 * Math.sin(t * 0.52) * now.hers, 0.07 * soft, 0.012); }
+  // when she asks it is only hers
   S.theatre.lone += Math.max(-dt * 0.8, Math.min(dt * 0.5, (S.look === "asks" ? 1 : 0) - S.theatre.lone));
-  stands(p, p.n - 1, 0.33, Y, -0.6, 0.44, "wren3", face(0.33, -0.6), S.theatre.lone, 0, 0, 0.004);
+  stands(p, p.n - 1, 0.03, Y, -0.3, 0.3, "her", face(0.03, -0.3), S.theatre.lone, 0, 0, 0.004);
   p.mesh.instanceMatrix.needsUpdate = p.how.needsUpdate = true;
   p.mat.uniforms.t.value = t;
   spot.shadow.updateMatrices(spot);
@@ -232,7 +233,7 @@ const models = ["tree_stump_01", "dead_tree_trunk", "rock_moss_set_01"];
 /** Fetches and draws what is needed, in the background: from the moment the last board lies on the table. */
 export function prepare() {
   return (coming ??= (async () => {
-    await Promise.all([W.loadModels(null, models), Goods.need(["fern"]), M.load(["beech", "beechfar"].filter((n) => !M.ready(n))), W.texturesReady(["brown_mud_leaves_01"])]);
+    await Promise.all([Her.load(), W.loadModels(null, models), Goods.need(["fern"]), M.load(["beech", "beechfar"].filter((n) => !M.ready(n))), W.texturesReady(["brown_mud_leaves_01"])]);
     sheet = await draw();
   })().catch((e) => { coming = null; throw e; }));
 }
@@ -302,7 +303,7 @@ function mist(g) {
 
 // ---------- the water ----------
 const DOWN = 5; // the layer of what is seen in the water. Some of it is in this layer only: it isn't there when you look up
-/** Black water among the trunks. It shows the wood and the moon again, and not quite the same. */
+/** Black water among the trunks. It shows the wood and the moon again, and somebody between the trunks who isn't there. */
 function water(g) {
   const geo = new THREE.PlaneGeometry(10, 6.5, 140, 90).rotateX(-Math.PI / 2).translate(0, 0, -3.65), at = geo.attributes.position, deep = new Float32Array(at.count);
   for (let i = 0; i < at.count; i++) deep[i] = WET - height(at.getX(i), at.getZ(i));
@@ -346,12 +347,10 @@ function water(g) {
     const P = eye.projectionMatrix.elements, x = (Math.sign(cut.x) + P[8]) / P[0], y = (Math.sign(cut.y) + P[9]) / P[5], w = (1 + P[10]) / P[14];
     cut.multiplyScalar(2 / (cut.x * x + cut.y * y - cut.z + cut.w * w));
     P[2] = cut.x; P[6] = cut.y; P[10] = cut.z + 1; P[14] = cut.w;
-    const u = S.sky.material.uniforms, red = u.red.value, was = r.getRenderTarget(), shadows = r.shadowMap.autoUpdate;
-    u.red.value = Math.max(red, S.now.wet);
+    const was = r.getRenderTarget(), shadows = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false;
     r.setRenderTarget(rt); r.clear(); r.render(scene, eye);
     r.shadowMap.autoUpdate = shadows; r.setRenderTarget(was);
-    u.red.value = red;
   };
   g.add(m);
   // who stands in it
@@ -412,7 +411,7 @@ function leaves(g, n = 110) {
   return { m, all };
 }
 
-const tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = V(0, 0, 0), to = V(0, 0, 0), side = V(0, 0, 0), up = V(0, 1, 0), size = V(1, 1, 1), basis = new THREE.Matrix4(), e = new THREE.Euler();
+const tint = new THREE.Color(), tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = V(0, 0, 0), to = V(0, 0, 0), side = V(0, 0, 0), up = V(0, 1, 0), size = V(1, 1, 1), basis = new THREE.Matrix4(), e = new THREE.Euler();
 
 function step(dt) {
   if (!S) return;
@@ -428,6 +427,8 @@ function step(dt) {
   L.back.color.copy(now.spot); L.cold.color.copy(PALE);
   W.air.thick = now.thick;
   S.mist.mat.color.copy(now.spot).lerp(PALE, 0.35 * now.red).multiplyScalar((0.62 - 0.34 * now.red) * breath * lit); S.mist.veils.forEach((v, i) => { v.position.x = v.userData.x + Math.sin(t * 0.06 + i * 1.7) * 0.22; });
+  Her.under(tint.copy(now.spot).lerp(PALE, 0.35));
+  watches(dt);
   if (S.look === "over") S.clear = Math.min(1, S.clear + dt * 0.3);
   play(dt);
 
@@ -463,7 +464,7 @@ function step(dt) {
 
   // leaves
   S.leaves.all.forEach((l, i) => {
-    l.a += dt * (0.05 + wind * (0.75 - 0.35 * l.d)); l.w += dt * (1.2 + wind * 3.5) * l.s;
+    l.a += dt * (S.wrong ? -1.6 : 1) * (0.05 + wind * (0.75 - 0.35 * l.d)); l.w += dt * (1.2 + wind * 3.5) * l.s;
     l.y += dt * (wind * 0.16 * Math.sin(l.w * 0.31 + i) - l.v * (1 - 0.85 * now.whirl));
     if (l.y < 0) { l.y = 0.62 + Math.random() * 0.2; l.d = 0.22 + Math.random() * 0.95; }
     if (l.y > 0.85) l.y = 0.85;
@@ -538,13 +539,54 @@ export const hold = (on) => { if (S) S.hold = on ? 1 : 0; };
 export const on = () => !!S;
 export const peek = () => S; // for looking at it from the console
 
-/** Down among the pieces while things happen, and back to where you can see them all. */
+/** While everything is the wrong way round the leaves go the other way, and faster. */
+export const backwards = (on) => { if (!S || !!on === !!S.wrong) return; S.wrong = !!on; if (on) { S.kick = Math.max(S.kick, 1); rings(); A.play("wind", { gain: 0.3, rate: 0.6, dur: 4 }); } };
+/** She stands somewhere and looks on for a while, and then she doesn't. Never where you are looking for her. */
+const WATCHES = [[-0.62, -0.62, 0.3], [0.7, -0.5, 0.3], [-0.24, -1.0, 0.34], [0.46, -0.95, 0.34], [-0.55, -0.28, 0.27], [0.58, -0.2, 0.27]];
+function watches(dt) {
+  const w = (S.watch ??= { wait: 6, t: 0, i: -1, long: 5 });
+  if (w.fig) {
+    w.t += dt;
+    const near = Math.min(smooth(0, 1.6, w.t), smooth(w.long, w.long - 1.2, w.t));
+    if (w.fig.parent === S.g) Her.there(0.96 * near);
+    if (w.t > w.long || w.fig.parent !== S.g) { if (w.fig.parent === S.g) w.fig.removeFromParent(); w.fig = null; w.wait = S.look === "up" ? 7 + Math.random() * 8 : 11 + Math.random() * 11; }
+    return;
+  }
+  if (!/^(sits|up)$/.test(S.look) || !Her.free() || (w.wait -= dt) > 0) return;
+  w.i = (w.i + 1 + Math.floor(Math.random() * (WATCHES.length - 1))) % WATCHES.length; w.t = 0; w.long = 5 + Math.random() * 3;
+  const [x, z, h] = WATCHES[w.i];
+  stood(x, z, h);
+  w.fig = S.her;
+}
+function stood(x, z, h, y = height(x, z), there = 0.01) {
+  S.her = Her.figure(h, there);
+  S.her.position.set(x, y, z);
+  S.her.rotation.y = Math.atan2(W.camera.position.x - x, W.camera.position.z - z);
+  S.g.add(S.her);
+}
+/** The statue is gone, and in what is left of it she stands: she was in there the whole time. */
+export function herself(at) {
+  if (!S || !Her.ready()) return;
+  stood(at.x, at.z, 0.27, at.y);
+  tween(3.2, (k) => { if (S?.her?.parent === S?.g) Her.there(Math.max(0.01, k)); });
+}
+/** The light goes for a moment; what happens in the dark is not seen. */
+export async function shut(then) {
+  const me = S, dim = (to, dur) => { const a = me.shut; return tween(dur, (k) => { me.shut = a + (to - a) * k; }); };
+  await dim(1, G.reducedFlicker ? 0.8 : 0.3);
+  then();
+  A.play("creak", { gain: 0.2, rate: 0.5, dur: 1 });
+  await wait(0.7);
+  await dim(0, 0.8);
+}
+
+/** While things happen the marks on the ground go; the view stays where you can see them all. */
 export function eyes(low, dur = 0.9) {
   if (!S || G.auto) return;
   if (S.low === low) return;
   S.low = low;
   document.body.classList.toggle("low", low);
-  return low && !G.reducedFlicker ? W.camTo(EYE.pos, EYE.look, dur, EYE.fov) : T.frameBoard(dur);
+  return T.frameBoard(dur);
 }
 
 /** The lamp goes out, and it isn't a table that you are standing at. f: the fight. */
@@ -563,9 +605,11 @@ export async function enter(f, stand) {
   step(0.016);
   // only what is there is made ready, a little in each frame, and it isn't drawn until then
   const things = [S.g, T.T.die, T.T.bell, T.T.field, Pocket.things].filter((o) => o?.visible), me = S;
+  if (Her.free()) stood(0, -1, 0.3, Y, 1);
   things.forEach((o) => { o.visible = false; });
   await Promise.race([W.readyLater(things, () => gen === G.gen && S === me), wait(5)]);
   things.forEach((o) => { o.visible = true; });
+  if (S.her?.parent === S.g) Her.release();
   if (gen !== G.gen) return;
   A.play("wind", { gain: 0.3, dur: 7 });
   if (!first) return tween(0.8, (k) => { u.value = 1 - k; });
@@ -618,6 +662,7 @@ export function drop() {
   S.off();
   document.body.classList.remove("low", "wild");
   S.g.removeFromParent();
+  Her.release();
   L.spot.map = null;
   S.lights.forEach((l) => l.layers.disable(DOWN));
   for (const c of [S.theatre.p, S.water.folk]) c.mesh.dispose();

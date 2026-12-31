@@ -6,8 +6,9 @@ import * as U from "./ui.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as Girl from "./girl.js";
+import { EYES } from "./ghost.js";
 import { V, rbox, put, plain } from "./make.js";
-import { sheet, written, lines, EYES } from "./clues.js";
+import { sheet, written, lines } from "./clues.js";
 import { leaf } from "./leaf.js";
 
 const { THREE, G } = W;

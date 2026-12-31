@@ -52,12 +52,12 @@ export function finer(p) {
   return () => { for (const [o, g] of was) { o.geometry.dispose(); o.geometry = g; } };
 }
 /** Somebody made of dark: no face and no colour, thin at the edges like a shadow in the air. Returns the way back. */
-export function shadowed(p, { color = 0x020203, soft = 0.5 } = {}) {
+export function shadowed(p, { color = 0x020203, soft = 0.5, rim } = {}) {
   const m = new THREE.MeshBasicMaterial({ color, transparent: true, fog: false }), was = [], u = { value: 1 };
   m.onBeforeCompile = (s) => {
-    s.uniforms.there = u;
+    s.uniforms.there = u; if (rim) s.uniforms.rim = { value: rim }; // rim: light on the edges
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vN; varying vec3 vE;").replace("#include <project_vertex>", "vec3 n0 = normal;\n#ifdef USE_SKINNING\n{ mat4 bx = getBoneMatrix(skinIndex.x), by = getBoneMatrix(skinIndex.y); mat4 sm = bx * skinWeight.x + by * skinWeight.y; n0 = (bindMatrixInverse * sm * bindMatrix * vec4(n0, 0.)).xyz; }\n#endif\n#include <project_vertex>\nvN = normalMatrix * n0; vE = -mvPosition.xyz;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vN; varying vec3 vE; uniform float there;").replace("#include <opaque_fragment>", `#include <opaque_fragment>\ngl_FragColor.a = there * smoothstep(0., ${soft.toFixed(2)}, abs(dot(normalize(vN), normalize(vE))));`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vN; varying vec3 vE; uniform float there;" + (rim ? " uniform vec3 rim;" : "")).replace("#include <opaque_fragment>", `#include <opaque_fragment>\ngl_FragColor.a = there * smoothstep(0., ${soft.toFixed(2)}, abs(dot(normalize(vN), normalize(vE))));${rim ? "\ngl_FragColor.rgb += rim * pow(1. - abs(dot(normalize(vN), normalize(vE))), 3.2);" : ""}`);
   };
   p.root.traverse((o) => { if (o.isMesh) { was.push([o, o.material, o.castShadow]); o.material = m; o.castShadow = false; } });
   return Object.assign(() => { for (const [o, k, c] of was) { o.material = k; o.castShadow = c; } m.dispose(); }, { there: u });

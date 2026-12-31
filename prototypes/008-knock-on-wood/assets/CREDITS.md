@@ -25,10 +25,10 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 
 | File | Model | Author | Source | Licence |
 |---|---|---|---|---|
-| `abbess` | Unknown woman saint with a book | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-a2aecea000064543a8c7031504f041bc> | CC BY 4.0 |
+| `abbess` | Elven Princess miniature STL for 3d printing | The Mines | <https://sketchfab.com/3d-models/none-0656086fb9ed4163a349662e0ab96b28> | CC BY 4.0 |
 | `angel` | Angel | SebastianSosnowski | <https://sketchfab.com/3d-models/none-c290e37480d74a82a4e4dfb66235b25d> | CC BY 4.0 |
 | `antler` | Wendigo | DannyAg | <https://sketchfab.com/3d-models/none-28dea1b1f0eb4e348ab8a8afeae1b5ab> | CC BY 4.0 |
-| `boar` | "Wild boar”, a plaster cast of an antique figure | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-34a9f999ce2f4e47a13b05b65473ad23> | CC0 |
+| `boar` | Boar figurine (silver version) | SebastianSosnowski | <https://sketchfab.com/3d-models/none-759977a307234a37ac28f352939c2046> | CC BY 4.0 |
 | `boat` | Victorian Row Boat | Ashley Aslett | <https://sketchfab.com/3d-models/none-3e9093b6f0ce474da4d8cfea7e01f420> | CC BY 4.0 |
 | `brute` | Dwarven Axe Fighter | kawassass00 | <https://sketchfab.com/3d-models/none-d2031cc749ad43dfa8c12ad653181df1> | CC BY 4.0 |
 | `carver` | Old lime worker, Grinlow Woods, Buxton | RichardKM | <https://sketchfab.com/3d-models/none-7a696d5489cd4edb87af7bc37b2799c8> | CC BY 4.0 |
@@ -45,7 +45,7 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `eagle` | Eagle Sculpture | jerryfisher | <https://sketchfab.com/3d-models/none-811daf3a66fe4777a2d26b2fca951528> | CC BY 4.0 |
 | `effigy` | Cast of Aztec stone effigy | Bonn Center for Digital Humanities | <https://sketchfab.com/3d-models/none-81034f59f5134d78a62d64f4dcbfe3b4> | CC BY 4.0 |
 | `flagman` | Scary guy | Domindik | <https://sketchfab.com/3d-models/none-5f1a9c1b5bf94490b81b685636c515a3> | CC BY 4.0 |
-| `gambler` | Noble with cane miniature | Vindr Damsgard | <https://sketchfab.com/3d-models/none-54ecc50545434587aa0a7b2c489f20e4> | CC BY 4.0 |
+| `gambler` | Pirate | Mellodona | <https://sketchfab.com/3d-models/none-a01f1278ff4b406eb2bae9f3dcf30e3d> | CC BY 4.0 |
 | `goatskull` | Goat Skull | Bohnen | <https://sketchfab.com/3d-models/none-99b738abd7d34b27a38b363900856043> | CC BY 4.0 |
 | `guard` | Paladin | DJMaesen | <https://sketchfab.com/3d-models/none-4f1c320f2cec49dc9bf38c6aad2d8ea9> | CC BY 4.0 |
 | `hand` | The Creation of Adam | Loïc Norgeot | <https://sketchfab.com/3d-models/none-4d1727c7b83e4e6284bbadb63dbb537e> | CC BY 4.0 |
@@ -56,13 +56,13 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `hound` | Grimhound Rig | DM-913 | <https://sketchfab.com/3d-models/none-417f6ff2d90043a7ab061d560801be93> | CC BY 4.0 |
 | `howl` | Lycaon Werewolf Miniature Bust for 3d printing | nyxprints | <https://sketchfab.com/3d-models/none-5b5a79454d924c0aa4db94272125f225> | CC BY 4.0 |
 | `hunter` | Elven Archer | Jakatoa | <https://sketchfab.com/3d-models/none-8cf2507731a04e1cb74c01a1b5e094d1> | CC BY 4.0 |
-| `knight` | Knight Hospitaller - 3d printable | Andy Woodhead | <https://sketchfab.com/3d-models/none-7975ee5c47a94d35abf98070bfdd1ea8> | CC BY 4.0 |
+| `knight` | Knight - includes file for 3d printing | Andy Woodhead | <https://sketchfab.com/3d-models/none-58fc98f3223f4036b5570ae296e1be5d> | CC BY 4.0 |
 | `lady` | Fallen Angel | Giordani_Mathieu | <https://sketchfab.com/3d-models/none-80d17df5ba9a4cc69b4f0ed8b38eb6d6> | CC BY 4.0 |
 | `lighthouse` | Lighthouse | Troublesome. | <https://sketchfab.com/3d-models/none-3a479e4262384bbb95ff4058565fa6ea> | CC BY 4.0 |
 | `lioness` | Goddess Sekhmet, 1320-656 BCE | Minneapolis Institute of Art | <https://sketchfab.com/3d-models/none-160b5a18fa994fcdb4bef96e5c1f1c4a> | CC0 |
 | `midwife` | Tabletop Crab Monster | joansantus | <https://sketchfab.com/3d-models/none-a34489428dc54ffa9b41597ea0f17300> | CC BY 4.0 |
 | `minstrel` | "Gus" - Bard with Lute and Sword | Vindr Damsgard | <https://sketchfab.com/3d-models/none-9832a15171aa4c04b61ba1628a775804> | CC BY 4.0 |
-| `monk` | 10th C BCE Chinese monk | Minneapolis Institute of Art | <https://sketchfab.com/3d-models/none-c6efb650b99c45928b3f0c9b89006a60> | CC0 |
+| `monk` | Gregor | wardd | <https://sketchfab.com/3d-models/none-664c74c2f6584b969ee34172adf43233> | CC BY 4.0 |
 | `mouths` | LOVECRAFTIAN HORROR | alexalbinyana | <https://sketchfab.com/3d-models/none-6093cbb205444e9aa7b36d7be4ed9b58> | CC BY 4.0 |
 | `neighbour` | Lesser Cyclops Variant Rig | DM-913 | <https://sketchfab.com/3d-models/none-40d31731af1b46b59addd81ed5750db0> | CC BY 4.0 |
 | `nutcracker` | Nutcracker | Julia Lemke | <https://sketchfab.com/3d-models/none-bb182cd70cd244b291ba0e3020f132ce> | CC BY 4.0 |
@@ -89,6 +89,8 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `ironpliers` | Pliers | Alex Bes | <https://sketchfab.com/3d-models/none-a5e0295a1ad74ecea016e0ba50871d7c> | CC BY 4.0 |
 | `olddoll` | Doll 4 | IU Indianapolis University Library | <https://sketchfab.com/3d-models/none-5be2b6019f804566a8a390c6e0725e25> | CC BY 4.0 |
 | `people/wren` | The Bird Scientist - Sitting in Chair, Talking | LasquetiSpice | <https://sketchfab.com/3d-models/none-1d1e3ea959c94c1989083ac5b85b7a18> | CC BY 4.0 |
+| `people/her` (the gown) | Ballet costume, rococo style dress LOW RES | Theatre Museum | <https://sketchfab.com/3d-models/none-f302e244c90344fca3b7c7268c4e1dd0> | CC BY 4.0 |
+| `people/her` (head and hands; the long hair and the seated skirt were made for this game) | Forest Witch | Shinokez | <https://sketchfab.com/3d-models/none-32c90534fce847d5a8d9e14368e7daca> | CC BY 4.0 |
 | `people/ines` | Korean Girl ReadyPlayerMe Avatar | 4licia | <https://sketchfab.com/3d-models/none-4d9339b99a0345179f77528744e1c994> | CC BY 4.0 |
 | `people/tobias` | Gregory (Street Outfit) | Vladislav Kolesnikov | <https://sketchfab.com/3d-models/none-52ef2ba29871442ca92450a21c43f317> | CC BY 4.0 |
 | `people (talking and gestures)` | Talking Male Character with Pointing Gestures | LasquetiSpice | <https://sketchfab.com/3d-models/none-3dfa5b125b344d5fadb79120fa6a751c> | CC BY 4.0 |
@@ -102,7 +104,8 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `grave4` | Японское надгробие на о. Шикотан (2) | Mikhail Volkov | <https://sketchfab.com/3d-models/none-724053810df74618bbae96908b0f64b2> | CC BY 4.0 |
 | `host` | Over a grave | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-5de3e5e7338d4dab92f27ca2ba653d71> | CC BY 4.0 |
 | `idol` | Aztec Statue Sculpt | POLYCOSM | <https://sketchfab.com/3d-models/none-5d9c655f545b4e75bd9b965e28b38a7a> | CC BY 4.0 |
-| `mourner` | Sant Joan, Davallament d'Erill la Vall, MNAC | Giravolt | <https://sketchfab.com/3d-models/none-6e055ff33cb14a4193cdae9acda248bc> | CC BY 4.0 |
+| `mourner` | See Gud | Fredrick Nolting | <https://sketchfab.com/3d-models/none-f4e67cdc10af4d2c853966c2feade781> | CC BY 4.0 |
+| `weeper` | Sant Joan, Davallament d'Erill la Vall, MNAC | Giravolt | <https://sketchfab.com/3d-models/none-6e055ff33cb14a4193cdae9acda248bc> | CC BY 4.0 |
 | `mushroom` | Orange Birch Bolete | Nik | <https://sketchfab.com/3d-models/none-65602efb8e14441f8c05e0b93767dee1> | CC BY 4.0 |
 | `oldtree` | Big Hollow Tree Stump 2 | b_nealie | <https://sketchfab.com/3d-models/none-af9fcaf4228e419fa60ebe647ca3f155> | CC BY 4.0 |
 | `risen` | "In Death's embrace" Scanned statue | BozhidarKN | <https://sketchfab.com/3d-models/none-3b0840d263d94cf683a3ce527ec3094d> | CC BY 4.0 |
@@ -214,7 +217,7 @@ Cropped and darkened.
 
 ## Icons: game-icons.net, CC BY 3.0
 
-From <https://game-icons.net>, licence <https://creativecommons.org/licenses/by/3.0/>. Recoloured, paths only (`../src/icons.js`). The icon for a long rest was drawn for this game.
+From <https://game-icons.net>, licence <https://creativecommons.org/licenses/by/3.0/>. Recoloured, paths only (`../src/icons.js`). The icons for a long rest, the d4 and the bosses' own tricks were drawn for this game.
 
 - badges: heart, shield
 - carl-olsen: flame
@@ -253,7 +256,7 @@ All by Kevin MacLeod (<https://incompetech.com>), licensed under Creative Common
 | File | Piece | Where it is heard |
 |---|---|---|
 | `m_title.ogg` | "SCP-x5x (Outer Thoughts)" | The menu |
-| `m_opening.ogg` | "Come Play with Me" | The opening, from the moment the lid comes off until the throw; the last fight, first phase |
+| `m_opening.ogg` | "Come Play with Me" | The opening, from the moment the lid comes off until the throw |
 | `m_wood.ogg` | "Unanswered Questions" | Board, act 1 |
 | `m_parish.ogg` | "Spider Eyes" | Board, act 2 |
 | `m_deep.ogg` | "Decay" | Board, act 3 |
@@ -267,8 +270,9 @@ All by Kevin MacLeod (<https://incompetech.com>), licensed under Creative Common
 | `m_boss2.ogg` | "Metaphysik" | Boss 2 |
 | `m_boss3.ogg` | "Ice Demon" | Boss 3 |
 | `m_boss4.ogg` | "Giant Wyrm" | Boss 4 |
-| `m_choir.ogg` | "Rites" | The last fight, second phase |
-| `m_saint.ogg` | "Darkest Child" | The last fight, third phase |
+| `m_last1.ogg` | "Oppressive Gloom" | The last fight, first phase |
+| `m_last2.ogg` | "Interloper" | The last fight, second phase |
+| `m_last3.ogg` | "Final Battle of the Dark Wizards" | The last fight, third phase |
 | `m_camp.ogg` | "The Path of the Goblin King" | Camp |
 | `m_pedlar.ogg` | "Waltz of the Carnies" | The Pedlar |
 | `m_event.ogg` | "Nervous" | Events |

@@ -46,8 +46,14 @@ function incoming(run, rows, foes = run.fight.foes) {
         spread(weak ? [weak] : !m.far ? (front.length ? front : ids) : deep && back.length ? back : ids, m.n, m.x || 1);
       } else if (m.k === "all") for (const id of ids) out[id] += soft(id, m.n);
       else if (m.k === "crowd") for (const id of ids) out[id] += soft(id, m.base * crowded + (e.st.sharp || 0));
-      else if (m.k === "row") for (const id of ids) out[id] += rows[id] === m.row ? m.n : 0;
+      else if (m.k === "row" || m.k === "snare") for (const id of ids) out[id] += rows[id] === m.row ? m.n : 0;
     }
+  }
+  // one on strings, and one that has gone over: it is known what they hit for
+  for (const [id, q] of Object.entries(f.pieces)) {
+    const mates = ids.filter((x) => x !== id);
+    if (q.st.strings && mates.length && !(rows[id] === "back" && mates.some((x) => rows[x] === "front") && !R.headInfo(run.pieces[id]).far)) out[mates.reduce((a, b) => (run.pieces[b].hp > run.pieces[a].hp ? b : a))] += q.st.strings;
+    else if (q.hers) spread(mates, q.hers.blow);
   }
   return out;
 }
@@ -68,7 +74,7 @@ function arrange(run) {
     const rows = { ...now };
     ids.forEach((id, i) => { rows[id] = mask & (1 << i) ? "back" : "front"; });
     const inc = incoming(run, rows);
-    let score = 0;
+    let score = f.foes.some((e) => e.plan.some((m) => m.k === "snare" && !Object.keys(inc).some((id) => rows[id] === m.row))) ? -0.7 : 0;
     for (const id in inc) {
       const room = run.pieces[id].hp + f.pieces[id].guard;
       score += inc[id] / room + (inc[id] >= room ? 1 : 0) + (inc[id] / 100);
@@ -82,6 +88,7 @@ function arrange(run) {
 }
 
 function hitValue(run, e, dmg) {
+  if (e.st.backwards) return -12 - dmg;
   let n = dmg * (e.st.cracked ? D.CRACK : 1);
   n = Math.max(0, n - e.guard);
   if (n > 0 && e.st.ward > 0) return 2.5 + threat(e) * 0.1; // only takes the ward away
@@ -261,6 +268,8 @@ export function decide(run, policy = "careful") {
   for (const o of f.queue) view.value[o.pid] = o.id === "attack" || o.id === "guard" ? 7 : 10;
   let inc = incoming(run, rows, view.foes);
   if (!alive(view).length) inc = Object.fromEntries(Object.keys(inc).map((id) => [id, 0]));
+  // a vow is kept by all of them or it isn't kept
+  const vowed = (id) => (f.vow?.of !== (id === "attack" ? "attack" : id === "guard" ? "" : "skill") ? 0 : D.TRAITS.vowHurt * 1.2 + (f.vow.broken || f.queue.some((o) => (o.id === "attack" ? "attack" : o.id === "guard" ? "" : "skill") === f.vow.of) ? 0 : D.TRAITS.vowKept));
   let best = null;
   for (const pid of Object.keys(f.pieces)) {
     if (R.orderOf(run, pid)) continue;
@@ -268,7 +277,7 @@ export function decide(run, policy = "careful") {
       if (!a.ready || (policy === "noskills" && a.id !== "attack" && a.id !== "guard")) continue;
       for (const target of a.target === "none" ? [null] : R.targetsFor(run, pid, a.id)) {
         // a skill that would do about nothing is kept for later; the dead are aimed at only if there is nothing else
-        const s = score(run, view, pid, a, target, inc) * (a.id === "attack" || a.id === "guard" ? 1 : 1.1);
+        const s = score(run, view, pid, a, target, inc) * (a.id === "attack" || a.id === "guard" ? 1 : 1.1) - vowed(a.id);
         if (!best || s > best.s) best = { s, pid, id: a.id, target };
       }
     }

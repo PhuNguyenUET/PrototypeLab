@@ -17,6 +17,7 @@ import * as D from "./data.js";
 import * as Mood from "./mood.js";
 import * as Bot from "./bot.js";
 import * as Clearing from "./clearing.js";
+import * as Her from "./her.js";
 import { linesNode, linesFor, brewTip } from "./cards.js";
 import { said } from "./lines.js";
 import { shake } from "./stage.js";
@@ -46,12 +47,13 @@ function makeUnit(side, key, info) {
   } else {
     def = info.type === "piece" ? { ...D.ROLES[info.pid], h: 1, text: "You know this one.", raised: true } : D.ENEMIES[info.type];
     name = def.name;
+    if (info.flags?.copy) { def.trait = "copy"; def.text = D.TEXT.copy; name = D.TEXT.copied.replace("{name}", def.name.replace(/^The /, "")); }
     h = 0.25 * (def.h || 1);
-    fig = def.raised ? M.figure(info.pid, { h: 0.148, finish: "ebony" }) : M.figure(def.model || info.type, { h, finish: def.finish || (def.kind === "paint" ? "paint" : "stone"), base: def.kind === "paint" ? "disc" : null });
+    fig = info.type === "host3" && Her.ready() && !G.auto ? Her.figure(h) : def.raised ? M.figure(info.pid, { h: 0.148, finish: "ebony" }) : M.figure(def.model || info.type, { h, finish: def.finish || (def.kind === "paint" ? "paint" : "stone"), base: def.kind === "paint" ? "disc" : null });
     if (def.raised) h = 0.148;
   }
   g.add(fig);
-  h = new THREE.Box3().setFromObject(fig).max.y; // what is really seen, for the tags
+  h = fig.userData.her ? h : new THREE.Box3().setFromObject(fig).max.y; // what is really seen, for the tags
   const u = { key, side, g, fig, name, def, h, type: info?.type, hp: 0, max: 1, guard: 0, st: {}, row: "front", acted: false, dead: false, intent: null, turnSign: 1 };
   u.hit = T.pickable(g, { r: Math.min(0.085, h * 0.36), h: h * 1.05, kind: side === "you" ? "piece" : "foe", key });
   F.group.add(g);
@@ -66,6 +68,8 @@ function sync() {
     const u = unit(id) || makeUnit("you", id), p = run().pieces[id];
     Object.assign(u, { hp: p.hp, max: p.max, guard: q.guard, st: { ...q.st }, row: q.row, acted: !!(f.ringing && q.acted), swallowed: !!q.swallowed, cds: q.cds });
     setCaptive(u, !!q.captive);
+    setStrings(u, !!(q.st.strings || q.hers));
+    u.hers = !!q.hers;
   }
   for (const e of f.foes) {
     const u = unit(e.key) || makeUnit("foe", e.key, e);
@@ -83,6 +87,24 @@ function setCaptive(u, on) {
     for (const [y, r] of [[0.04, 0.036], [0.055, 0.033], [0.07, 0.031]]) { const t = mesh(new THREE.TorusGeometry(r, 0.0025, 6, 24), red, 0, y, 0, false); t.rotation.x = Math.PI / 2 + 0.14; u.cord.add(t); }
     u.g.add(u.cord);
   } else { u.cord?.removeFromParent(); u.cord = null; u.placed = true; }
+}
+/** Whoever is on her strings, or hers: threads go up from it into the dark, and it doesn't quite stand by itself. */
+function setStrings(u, on) {
+  if (!!u.strings === on) return;
+  if (!on) { u.strings.removeFromParent(); u.strings = null; u.fig.rotation.z = 0; return; }
+  u.strings = new THREE.Group();
+  const geo = new THREE.CylinderGeometry(0.0009, 0.0009, 0.75, 6, 8, true).translate(0, 0.375, 0), p = geo.attributes.position, c = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) c.set([1, 1, 1, Math.max(0, 1 - p.getY(i) / 0.7) ** 1.3], i * 4);
+  geo.setAttribute("color", new THREE.BufferAttribute(c, 4));
+  const mat = new THREE.MeshBasicMaterial({ color: 0xc02a1c, vertexColors: true, transparent: true, depthWrite: false });
+  for (const [x, y, z] of [[-0.03, 0.62, 0.006], [0.03, 0.62, 0.006], [0, 0.97, 0], [-0.012, 0.3, 0.012]]) { const m = new THREE.Mesh(geo, mat); m.position.set(x, u.h * y, z); m.userData.x = x; u.strings.add(m); }
+  u.g.add(u.strings);
+}
+/** The statue she sits in: the more it has lost, the higher the cracks go. */
+function crack(u) {
+  if (G.auto || !/^host2?$/.test(u.type) || !u.fig.userData.mats) return;
+  const k = 1 - u.hp / u.max, d = u.type === "host" ? 0.1 * k : 0.1 + 0.2 * k;
+  for (const m of u.fig.userData.mats) { const x = m.userData.u; x.uFoot.value = Y; x.uTall.value = u.h; x.uDust.value = d; }
 }
 /** The next group of a waves fight stands at the far edge, in the dark. */
 function syncWaiting() {
@@ -120,7 +142,7 @@ function syncRule() {
     F.candleHit = T.pickable(F.candle, { r: 0.04, h: h + 0.05, kind: "candle" });
   }
   // the rows that a plan names are lit: get out of it
-  const named = new Set(f.foes.filter((e) => !e.hidden && !e.st.held).flatMap((e) => e.plan.filter((m) => m.k === "row").map((m) => m.row)));
+  const named = new Set(f.foes.filter((e) => !e.hidden && !e.st.held).flatMap((e) => e.plan.filter((m) => m.k === "row" || m.k === "snare").map((m) => m.row)));
   for (const [row, m] of Object.entries(F.lit)) m.visible = named.has(row);
   // the lamp sinks when a fight goes on too long, and is almost out in the dark
   W.lights.level = f.rule === "dark" ? 0.4 : f.turn >= D.LATE ? Math.max(0.45, 1 - (f.turn - D.LATE + 1) * 0.12) : 1;
@@ -154,7 +176,7 @@ function ruleIcon(f) {
 function dieTag(big) {
   const fight = run().fight, box = U.el("div", "dietag" + (big ? " dietag--told" : ""));
   box.append(U.el("span", "paper dietag__value", "+" + fight.die));
-  for (const x of Object.values(fight.extra)) box.append(U.el("span", "paper dietag__bonus", `+${x.value}`));
+  for (const [from, x] of Object.entries(fight.extra)) { const tag = U.el("span", "dietag__bonus"); tag.append(`+${x.value}`, U.ico(from === "milktooth" ? "sword" : "shield")); box.append(tag); }
   U.pin("die", T.turnDieAt, box, { fixed: true });
 }
 /** The bell has been rung and the die goes by itself: one throw, and its number counts for every order. */
@@ -193,7 +215,7 @@ function sumNode(a, cls) {
   if (!a.needs) return box;
   box.append(U.el("b", "", a.known ? a.value : `${a.min}–${a.max}`));
   const sum = U.el("small", "", sumText(a));
-  if (!a.known) sum.append(U.ico("die"), `${a.extraDie ? ` + d${a.extraDie}` : ""}${a.mult > 1 ? " ×" + a.mult : ""}${a.sharp ? " +" + a.sharp : ""}`);
+  if (!a.known) sum.append(U.ico("die"), ...(a.extraDie ? [" + ", U.ico(a.extraDie === 4 ? "d4" : "die"), `d${a.extraDie}`] : []), `${a.mult > 1 ? " ×" + a.mult : ""}${a.sharp ? " +" + a.sharp : ""}`);
   box.append(sum);
   return box;
 }
@@ -257,9 +279,9 @@ function layout(dur = 0.3) {
 }
 
 // ---------- tags ----------
-const CHIP = { crowd: "dmg", clock: "dmg", sword: "dmg", far: "dmg", "sword-all": "dmg", "sword-row": "dmg", shield: "guard", shields: "guard", "shield-wall": "guard", ward: "guard", rot: "curse", cracked: "curse", dull: "curse", nail: "curse", hold: "curse", strip: "curse", swallow: "curse", skull: "curse", heal: "heal", sharp: "heal" };
+const CHIP = { snare: "dmg", strings: "curse", possess: "curse", backwards: "curse", vow: "curse", crowd: "dmg", clock: "dmg", sword: "dmg", far: "dmg", "sword-all": "dmg", "sword-row": "dmg", shield: "guard", shields: "guard", "shield-wall": "guard", ward: "guard", rot: "curse", cracked: "curse", dull: "curse", nail: "curse", hold: "curse", strip: "curse", swallow: "curse", skull: "curse", heal: "heal", sharp: "heal" };
 const { fact } = U;
-const NO_NUMBER = ["held", "hidden", "focus", "wall"];
+const NO_NUMBER = ["backwards", "silence", "peace", "held", "hidden", "focus", "wall"];
 const statusFact = (k, n) => fact(D.STATUS[k].icon, D.STATUS[k].name, D.STATUS[k].text, NO_NUMBER.includes(k) ? undefined : n);
 /** What it means to do. Each sign can be pointed at: what it is, and what the statuses it brings do. */
 function intentNode(u) {
@@ -365,6 +387,8 @@ function mark(u) {
   const lifted = F.lifted === u, target = (F.using?.targets || F.targets)?.includes(u.key);
   u.fig.userData.glow(target ? GLOW[F.using?.tone || toneOf(F.aim?.id, u.key)] : lifted ? 0xffa850 : 0x000000, target ? (F.over === u.key ? 0.9 : 0.42) : 0.42);
   u.fig.userData.tint.setScalar((u.side === "you" && u.acted) || outOfReach(u) ? 0.5 : u.def?.raised ? 0.8 : u.side === "foe" && u.def?.kind !== "paint" ? 0.82 : 1);
+  if (u.hers) u.fig.userData.tint.setRGB(0.26, 0.2, 0.32);
+  crack(u);
 }
 function refresh() {
   if (!F) return;
@@ -373,6 +397,7 @@ function refresh() {
   for (const u of F.units.values()) mark(u);
   threads();
   tags();
+  if (Clearing.on()) Clearing.backwards(run().fight?.foes.some((e) => e.st.backwards));
 }
 const describeUnit = (u) => {
   const out = [U.el("strong", "", u.name)];
@@ -382,7 +407,7 @@ const describeUnit = (u) => {
     out.push(U.rule(`{sword}${d.atk}${d.far ? " {far}" : ""}   {shield}${d.guard}   + {die}`, "tip__line"));
     if (d.post) out.push(fact(d.post.icon, d.post.name, d.post.text));
     for (const b of d.backs) out.push(fact(b.icon, b.name, `${b.good} ${b.bad}`.trim()));
-    if (u.captive) out.push("It is held on their side.");
+    if (u.captive) out.push(u.hers ? D.TEXT.hers : "It is held on their side.");
   } else {
     out.push(U.el("p", "tip__flavour", u.def.text));
     const own = D.PASSIVES[u.def.trait];
@@ -852,6 +877,9 @@ async function die(u) {
   A.clack(u.g.position.toArray(), 0.6);
   A.play("break1", { gain: mine || big ? 0.4 : 0.22, rate: mine ? 1 : 0.7, pos: u.g.position.toArray() });
   shake(mine || big ? 1.1 : 0.4, 0.5);
+  if (u.fig.userData.her) { A.play("ghostly", { gain: 0.4, rate: 0.5, low: 900 }); Clearing.stir(1.6); await u.fig.userData.goes(); u.g.visible = false; return; }
+  // the first time it only goes dark: it isn't done with
+  if (u.type === "host" && Clearing.on()) { u.fig.userData.glow(0x000000); await Clearing.shut(() => { u.g.visible = false; }); return; }
   if (!mine) {
     // theirs break: a statue is only as thick as its shell
     u.fig.userData.glow(0x000000);
@@ -941,6 +969,7 @@ async function play(events) {
         const s = D.STATUS[e.st];
         const had = u.st[e.st];
         if (e.n > 0) u.st[e.st] = e.n; else delete u.st[e.st];
+        if (e.st === "strings") { setStrings(u, e.n > 0); if (e.n > 0) { A.play("creak", { gain: 0.16, rate: 1.7, dur: 0.5, pos: u.g.position.toArray() }); rock(u, 0.35); } }
         tag(u);
         if (e.n > 0 && s) { U.floater(over(u), [U.ico(s.icon), s.name], "curse"); await beat(0.28); }
         else if (had && s) U.floater(over(u), [U.ico(s.icon), s.name + " gone"], "guard");
@@ -966,7 +995,27 @@ async function play(events) {
       // a part of you that you gave away: it stirs on the table, and one of them feels it
       case "toll": if (u) { Keep.stir(e.id); u.fig.userData.glow(0x7a2b8a, 0.5); rock(u, 0.35); U.floater(over(u), [U.ico(D.RELICS[e.id].icon), D.TOLL_SAY[e.id]], "curse"); tag(u); await beat(0.6); } break;
       case "buttons": if (e.n && !Clearing.on()) await Keep.buttons({ look: true }); break;
-      case "freed": if (u) { setCaptive(u, false); await layout(0.6); refresh(); } break;
+      // one of yours goes over
+      case "possess": if (u) {
+        await home();
+        A.play("ghostly", { gain: 0.3, rate: 0.7, low: 1300 }); Clearing.stir(1.2);
+        U.floater(over(u), [U.ico("possess"), D.STATUS.hers.name], "curse");
+        u.st.hers = e.n; delete u.st.strings; u.hers = true;
+        setStrings(u, true);
+        rock(u, 0.8); mark(u);
+        await beat(0.7);
+        setCaptive(u, true);
+        await layout(0.9);
+        refresh();
+        break;
+      }
+      case "echo": if (u) { u.fig.userData.glow(0x7a35ad, 0.6); rock(u, 0.5); A.play("murmur3", { gain: 0.3, rate: 0.8, pos: u.g.position.toArray() }); U.floater(over(u), [U.ico("voice"), D.TEXT.echo], "curse"); await beat(0.5); } break;
+      case "snared": if (u) { A.play("metal2", { gain: 0.4, rate: 0.8, pos: u.g.position.toArray() }); rock(u, 1.2); U.floater(over(u), [U.ico("snare"), D.TEXT.snared], "name"); await beat(0.6); } break;
+      case "vow": if (u) { rock(u, 0.5); U.floater(over(u), [U.ico("vow"), D.TEXT.broken], "curse"); await beat(0.35); } break;
+      case "kept": if (u) { await home(); rock(u, 0.9); A.play("crack2", { gain: 0.3, pos: u.g.position.toArray() }); U.floater(over(u), [U.ico("vow"), D.TEXT.kept], "name"); await beat(0.6); } break;
+      case "sulks": if (u) { await home(); U.floater(over(u), D.TEXT.sulks, "name"); await beat(0.5); } break;
+      case "slack": if (u) { U.floater(over(u), [U.ico("strings"), D.TEXT.slack], "guard"); rock(u, 0.3); await beat(0.4); } break;
+      case "freed": if (u) { u.hers = false; delete u.st.hers; setStrings(u, false); setCaptive(u, false); await layout(0.6); refresh(); } break;
       case "flee": if (u && !u.dead) { await home(); await flee(u); } break;
       case "wake": if (u) { U.floater(over(u), "It wakes", "curse"); rock(u, 0.5); await beat(0.35); } break;
       case "row": {
@@ -1001,6 +1050,7 @@ async function play(events) {
       case "wave": await beat(0.3); U.line(`Wave ${e.n} of ${e.of}`, { cls: "verse", hold: 2 }); break;
       case "turn":
         await home();
+        { const f = run().fight, say = D.TEXT.turn, all = living("you").filter((v) => f?.pieces[v.key]?.st.strings).length; const s = f?.foes.some((x) => x.st.backwards) ? say.backwards : f?.vow ? say[f.vow.of] : all > 1 && all === living("you").filter((v) => !v.captive).length ? say.everybody : null; if (s) U.line(s, { hold: 2.4 }); }
         for (const v of living("you")) v.acted = false;
         // now and then one of them has turned a little your way
         { const foes = living("foe"); const v = foes[Math.floor(Math.random() * foes.length)]; if (v && Math.random() < 0.5) v.bend = Math.max(-0.3, Math.min(0.3, (v.bend || 0) + (v.g.position.x < 0 ? 0.06 : -0.06))); }
@@ -1035,6 +1085,7 @@ async function offered(ask) {
   F.fast = false;
   Clearing.eyes(false);
   Clearing.look("asks");
+  Clearing.herself(new THREE.Vector3(0.025, Y, rowZ("foe", "back")));
   for (const u of living("you")) tag(u);
   const events = await ask(r);
   if (gen !== G.gen || F !== f) return;
@@ -1172,6 +1223,8 @@ export async function fight({ policy, hud, offer }) {
   if (won) { await Promise.race([F.dust?.dust, wait(3.6)]); await beat(0.6); }
   else await wait(1.2);
   U.unpinAll("b:");
+  // whoever doesn't know her name yet sees her only now, and only for a moment
+  if (won && !r.named && Clearing.on()) Clearing.herself(new THREE.Vector3(0.025, Y, rowZ("foe", "back")));
   await Clearing.end(won);
   Blood.release(F.group);
   F.candle?.userData.fire.userData.stop();
@@ -1187,7 +1240,12 @@ function frame() {
   for (const m of F.markers) m.rotation.y = G.time * 2;
   for (const u of F.units.values()) if (u.side === "you") { const to = u.st.hidden && !u.dead ? 1 : 0; if (to || u.pale) { u.pale = to > (u.pale || 0) ? Math.min(1, (u.pale || 0) + 0.03) : Math.max(to, u.pale - 0.03); M.ghost(u.fig, u.pale); } }
   for (const m of F.threads) m.userData.run?.(G.time);
-  for (const m of Object.values(F.lit)) m.material.opacity = G.reducedFlicker ? 0.2 : 0.17 + 0.07 * Math.sin(G.time * 2.4);
+  for (const u of F.units.values()) if (u.strings && !u.dead) {
+    const s = Math.sin(G.time * 1.1 + u.h * 40 + u.g.position.x * 9);
+    u.fig.rotation.z = 0.035 * s;
+    u.strings.children.forEach((m, i) => { m.rotation.z = -0.04 * s + m.userData.x * 1.6; m.rotation.x = 0.05 * Math.sin(G.time * 0.8 + i); });
+  }
+  for (const m of Object.values(F.lit)) m.material.opacity = G.reducedFlicker ? 0.34 : 0.31 + 0.1 * Math.sin(G.time * 2.4);
   Pocket.state(canOrder(), F.using?.i ?? -1);
   const mine = F.using && Pocket.at(F.using.i);
   if (mine) {

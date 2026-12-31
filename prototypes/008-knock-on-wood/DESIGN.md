@@ -233,7 +233,7 @@ cards that speak of "Attack" mean this one.
 | Spear Maiden | Straight Through | 3 to one behind it |
 | Minstrel | On the Beat | +2 for each order before it, up to 4 |
 | Chieftain | Here I Am | Takes the hits meant for the back row |
-| Abbess | Read Aloud | Takes 1 Sharp from it, 2 Guard for itself |
+| Abbess | Roll Call | Takes 1 Sharp from it, 2 Guard for itself |
 | Headsman | Chop | +4 if it is under half its HP |
 | Monk | Prayer Beads | Takes 3 Rot off each of yours |
 | You | And Again | +4 if the order before it was an Attack, too |
@@ -362,10 +362,12 @@ Every enemy that does something of its own accord has a named passive (`PASSIVES
 | `seesBack` | Looks Past Them | Attacks your back row first. |
 | `webs` | Threads | Every second turn, one of your pieces is Held. |
 | `counts` | The Count | Counts down from 3 on one of your pieces. At 0, that piece dies. Deal 42 damage to him to stop it. |
-| `gamekeeper` | His Animals | At half HP, he calls a Hare and a Boar into the fight. |
-| `halo` | The Light | Gains 5 Thorns every second turn. Below half HP she gains them every turn, and 3 Sharp once. |
-| `swallows` | Hungry | A swallowed piece loses 9 HP each turn. Deal 42 damage to free it. |
-| `carver` | His Set | At half HP, he gains 3 Sharp and all your pieces get 2 Cracked. |
+| `gamekeeper` | His Animals | At half HP, he calls a Hare and a Boar into the fight. If nobody stands in the row where he sets his snare, he steps into it: he loses 10 HP and gets 2 Cracked. |
+| `halo` | The Light | Gains 5 Thorns every second turn. Below half HP she gains them every turn, and 3 Sharp once. A piece that breaks her vow loses 10 HP. If nobody breaks it, she loses 16 HP. |
+| `swallows` | Hungry | A swallowed piece loses 9 HP each turn. Deal 42 damage to free it. Every turn it sings your hardest hit back at whoever dealt it, for a quarter of the damage. |
+| `carver` | His Set | At half HP, he gains 3 Sharp and all your pieces get 2 Cracked. If none of yours are dead, he carves a copy of a living one. |
+| `copy` | The Likeness | Does what the piece it is a copy of is told to do. Attack: it attacks. Guard: it guards all enemies. A skill: it does nothing. |
+| `hers` | Nobody Goes Home | While one of your pieces is hers, her HP can't fall below 1. At half HP, she takes the strings of all your pieces for one turn. |
 | `nest` | Nest | Never attacks. Every second turn, it calls another enemy until you kill it or the lamp burns down. |
 | `splits` | Splits | When it dies, two small ones take its place and wait a turn, unless a hit on its whole row killed it. |
 | `fuse` | Before Sunrise | Throws things while it counts down. Then it hits all your pieces and dies. |
@@ -380,6 +382,16 @@ Every enemy that does something of its own accord has a named passive (`PASSIVES
 Your statues have one each too, tied to a row (`ROLES[..].post`).
 
 Enemies on a side: at most five (three front, three back). `ai: cycle` starts at a random step for plain enemies and at the first for elites and bosses.
+
+**Every boss breaks a rule of its own,** says so a turn before, and pays for it when you play round it:
+
+| Boss | Its trick | How it turns against it |
+|---|---|---|
+| The Gamekeeper | `snare`: one of your two rows is lit, and everybody in it is hit | Empty the row, and he steps into it himself |
+| The Saint | `vow`: for a turn she forbids skills (Silence) or plain Attacks (Peace) | Breaking it costs that piece HP; if everybody keeps it, it costs her HP |
+| The Choir | `echo`: sings your hardest hit back at whoever dealt it | Let the one hit hardest that can bear it, or deal several middling hits |
+| The Carver | `set`: a copy of your strongest piece, which does what the original is told | Give the original a skill, or Guard, and the copy is harmless |
+| The One Opposite | `strings`, `possess`, `backwards`, see "The last fight" | |
 
 **What a boss takes away.** Some bosses have a move that ends what makes your pieces stronger (`STRIPS`: Sharp, Ward, Thorns, Steady, Breath held). The sign over its head shows it a turn before, so it can be spent first or held back.
 
@@ -561,7 +573,7 @@ the end stands **The One Opposite**, large, from the first moment.
 
 **This fight has no table and no board** (`clearing.js`). The lamp goes out, and you stand in the wood behind Alder Lane at the size of a piece, under a moon that is too near.
 The rows are drawn on the ground with salt, the bell stands on a stump, and the die rolls over the leaves. Rules and controls are the same as in every fight. While you plan
-you see everybody from a little above; once the bell has been rung the view goes down among the pieces, and comes back when it is your turn again.
+you see everybody from a little above, and the view stays there when the bell has been rung: from down among the pieces it was hard to see who did what. Only the marks on the ground go.
 The water has come up between the trunks: the moon stands over it and in it. In the water people stand between the trees; when you look up there is nobody.
 
 **The shadows move, and nothing that throws them does.** Boughs feel their way over the ground, hands with long fingers come towards the pieces and draw back, and somebody goes past who isn't
@@ -569,11 +581,24 @@ there. They fall over the pieces and over her like any other shadow, because the
 
 | Stands | Moon | Shadows and water | Music |
 |---|---|---|---|
-| She sits | White, low over the water | The boughs sway a little; now and then somebody goes past | "Come Play with Me": the piece from the opening |
-| She is up | Larger. In the water it is red already | The hands begin to come; her own shadow has antlers; a few crows, and leaves blow | "Rites" |
-| She asks | Dimmed | Nothing moves. One long shadow lies on the ground, and nobody throws it; those in the water come closer together | None |
-| She has risen | Goes into the earth's shadow: deep red, with a burning edge | Hands from all sides, her shadow stands over the pieces, crows round the moon, rings in the water | "Darkest Child" |
+| The statue sits | White, low over the water | The boughs sway a little; now and then somebody goes past. A girl's shadow lies in the statue's | "Oppressive Gloom": slow and heavy |
+| The statue is nearer, and cracked | Larger, and half in the earth's shadow | The hands begin to come; the girl's shadow is taller; a few crows, and leaves blow | "Interloper": it gathers |
+| She asks | Dimmed | The statue has broken, and she stands in what is left of it. Nothing moves; those in the water come closer together | None |
+| The girl herself | Quite in the earth's shadow: deep red, with a burning edge | Hands from all sides, her shadow stands over the pieces, crows round the moon, rings in the water | "Final Battle of the Dark Wizards" |
 | Won | The red draws off it | The shadows lie where they belong, and nobody stands in the water | None |
+
+The moon and the moon in the water are always the same. The music is dark and heavy all the way: nothing that sounds like a children's song.
+
+**She is there from the start** (`her.js`): the girl's shadow in a gown two hundred years old, wide at the hips, with loose hair to the waist and thin hands resting on the skirt (`ghost.js`; the same figure sits in the tall chair, looks out of the mirror and is in the portrait). She stands, with the moon on her edges and two pale eyes that follow you. While the statue fights she looks on from between the trees, now here,
+now there, for a few seconds. Cracks climb up the statue as it loses HP. When it breaks, she was in there the whole time, and the last phase is she herself. Whoever doesn't know her name yet sees her only for a moment, at the end.
+
+**She is a spirit, so she fights with your pieces.** Each phase teaches one trick more, always shown on her intent a turn before:
+
+| Phase | What she does | What you can do |
+|---|---|---|
+| The statue | `strings`: next turn one of your pieces can't be given an order. When the others are done it attacks your piece with the most HP | It can still change row: a sword behind a held front row reaches nobody. Or guard the one it will hit |
+| The cracked statue | `possess`: a piece goes over to her side for two turns and attacks yours. `strip`: takes all buffs | 36 damage to her and she lets go; spend the buffs before |
+| The girl | Both, and `backwards`: for a turn every hit heals her. While a piece is hers she can't fall below 1 HP. At half HP all your pieces are on strings for one turn, and she only watches | On the backwards turn guard, heal and get ready: if nobody hits her she gets 2 Cracked. Before the turn of the strings, look at your rows |
 
 She never drops onto the ground like other enemies: the light goes three times, and each time she is nearer. When she winds up for a blow the moonlight sinks with her.
 Inscryption's first finale was the model: it leaves its own rules of place behind, brings back who has gone before, and makes the moon part of the fight.
@@ -778,7 +803,8 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/surgeon.js` | What happens when a part of you is taken on the tray |
 | `src/pocket.js` | The consumables in their tray: laying them out, light, where they are |
 | `src/ahead.js` | Where a throw leads: dots and rings on the board |
-| `src/clearing.js` | Where the last fight is: wood, water, moon, the shadows that move, its phases, the way in and out |
+| `src/ghost.js` | The girl's figure, standing and seated: gown, hair, a head that turns slowly |
+| `src/clearing.js`, `her.js` | Where the last fight is: wood, water, moon, the shadows that move, its phases, the way in and out; the girl herself |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |
 
@@ -787,18 +813,18 @@ on where it was left. It is cut off dead when the blade falls and when the first
 **What a fight should feel like,** after what the makers of Slay the Spire say about theirs: nobody falls out of the blue, and nobody stands about. Your pieces have about 1.7 times the HP
 they had, enemies about 1.4 times. Every enemy does something on every turn, mostly a blow and one thing besides; the heavy blows are few, and are shown a turn before.
 
-A careful bot (no feeding or selling, saw rarely), campaigns with the house searched between games: The last column is the last measurement (40 campaigns, after board 1 got a few more fights again and Hidden came to mean not there; rows with "before": 60 campaigns, earlier).
+A careful bot (no feeding or selling, saw rarely), campaigns with the house searched between games: The last column is the last measurement (60 campaigns, after every boss got its own trick; rows with "before": 60 campaigns, earlier).
 
 | Measure | Target | Measured |
 |---|---|---|
-| Boss 1 beaten on run 1 | 25–40% | 25% |
+| Boss 1 beaten on run 1 | 25–40% | 35% |
 | Won on run 1 | about 2% at most | 0% |
 | Median run of the first win | 6–9 | 7 |
-| Won with everything found | 45–65% | 62% |
+| Won with everything found | 45–65% | 55% |
 | Same with a bot that feeds and takes from itself | first win 1–3 runs sooner | 4 |
-| Bot that never uses skills | clearly worse | 28% of campaigns ever win |
+| Bot that never uses skills | clearly worse | 37% of campaigns ever win |
 | HP lost in a plain fight, by board | rises with every board, 12–24% | 11, 18, 17, 17% |
-| HP lost to a boss, by board | | 37, 60, 66, 62% |
+| HP lost to a boss, by board | | 28, 56, 70, 60% |
 | Plain fights in which nothing of yours is hurt | under 10% | 3, 4, 6, 7% (15–35% before) |
 | Plain fights over by turn 2 | under 5% | 4, 2, 2, 0% (21% before) |
 | A piece with 60% of its HP or more falls within one turn | almost never | 0–2 in 100 plain fights, at most 4 against the last boss |

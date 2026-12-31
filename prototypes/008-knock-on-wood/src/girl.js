@@ -2,6 +2,7 @@
 // still; and now and then, for as long as the light lasts, there is the girl.
 import * as W from "./world.js";
 import * as People from "./people.js";
+import * as Ghost from "./ghost.js";
 
 const { THREE, G } = W;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -20,12 +21,11 @@ export function flicker(t) {
 }
 /** She sits at (x, 0, z), all shadow. there(k): how much of her there is. */
 export async function sitting(z = -1.38) {
-  await People.load(["wren"]);
-  const p = await People.person("wren", "sit", 6.6), rough = People.finer(p), back = People.shadowed(p, { soft: 0.12 });
+  await Ghost.load();
+  const p = Ghost.ghost("sit"), back = People.shadowed(p, { soft: 0.12 });
   p.root.position.set(0, 0.06, z);
   p.root.scale.setScalar(1.12);
-  p.calm = p.energy = 0;
-  return { p, root: p.root, there: (k) => { back.there.value = k; p.root.visible = k > 0.01; }, dispose: () => { back(); rough(); p.dispose(); } };
+  return { p, root: p.root, there: (k) => { back.there.value = k; p.root.visible = k > 0.01; }, dispose: () => { back(); p.dispose(); } };
 }
 /** The shadow that she and the chair throw on the floor when it lightens in the hall. Seen from the light once, then only shown. */
 export const FROM = V(-1.75, 2.5, -2.25);

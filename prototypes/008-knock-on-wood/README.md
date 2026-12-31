@@ -45,6 +45,7 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
   board, eight squares long, with somebody else at the end of it. Beating her once isn't enough: the house opens its attic, and she only
   offers you a way out once you know her name. Five endings, two of them in darker versions, depending on what you gave up and whom you take along.
 - Texts change with what you did to the pieces in earlier games. Somebody's shadow sits in the empty chair.
+- Every boss breaks a rule of its own, and pays for it if you play round it. The one at the end takes the strings of your pieces, borrows them, and turns a turn backwards.
 - The last fight leaves the table: a clearing by black water under a moon that is too near, where the shadows move and nothing that throws them does.
 - A piece of music for each board, boss and kind of room, over rain that never stops. Nobody speaks: a line appears a syllable at a time, and begins with a few low croaks without words.
 - Smoke in the lamplight, the moon on the floors, a light of its own for every board, and somebody walking about upstairs.
@@ -111,8 +112,8 @@ jumps to any board, fight, house visit or ending. `node dev/sim.mjs` runs the ba
   flat silhouettes fit better than anything realistic.
 - **Fights used to be over before the enemies had done anything, or one blow took a piece.** Both had one cause: little HP and large numbers on both sides. Everything was measured and set again: pieces have about 1.7 times
   the HP, enemies act every turn, heavy blows are announced. Fights that end unhurt fell from 15–35% to 3–7%, and a piece in good health almost never falls within one turn. Whether it is also more fun has to be played.
-- The balance bot (60 campaigns, careful player): first boss beaten on run 1 in 32%, first win on about run 8,
-  12% health lost in a plain fight on the first board and 21% on the last, and with everything found it wins 53% of its games.
+- The balance bot (60 campaigns, careful player): first boss beaten on run 1 in 35%, first win on about run 7,
+  12% health lost in a plain fight on the first board and 21% on the last, and with everything found it wins 55% of its games.
 - **About half of all orders are still an Attack:** 60% before there were cards from chests, 55% with them, 52% since skills rest one turn less. A piece has no skill ready in 18% of its turns (28% before).
   Shorter rests alone don't change that much, so every statue now has an Attack of its own, with an effect that depends on who acts when and who is hit. Whether that makes fights feel different has to be played.
 - **The walking keys failed next to UniKey.** In Telex it swaps W, A, S, D for ư, ă, á, đ, so presses were lost and a key could stay down for good. Keys are now read by their place.

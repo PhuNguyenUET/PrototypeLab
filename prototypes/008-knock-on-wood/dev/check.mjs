@@ -211,6 +211,20 @@ console.log("every encounter fought OK");
     r = offered(take("tooth")); r.pieces.wizard.status = "dead"; R.answer(r, "refuse"); same("fell", end(r, "all"), "all,leave A  false");
     r = offered(); r.pieces.guard.status = r.pieces.wizard.status = r.pieces.hunter.status = "sold"; R.answer(r, "refuse"); same("nobody", end(r, "go"), "go B  false");
   }
+  { // what the bosses do with the rules
+    const boss = (foe, ...plan) => { const r = R.newRun(5, R.freshMeta()); r.pending = []; R.startFight(r, "boss", [foe]); const e = r.fight.foes[0]; e.plan = plan; return { r, e, f: r.fight }; };
+    const turn = (r, ...orders) => { for (const [p, id, t = null] of orders) if (!R.setOrder(r, p, id, t)) wrong(`${p} can't be told to ${id}`); const ev = [...R.ringBell(r)]; R.throwTurn(r); while (!r.fight.over && R.nextOrder(r)) ev.push(...R.applyAction(r)); if (!r.fight.over) ev.push(...R.endTurn(r)); r.roll = null; return ev; };
+    const has = (ev, t) => ev.some((e) => e.t === t), wait = { k: "wait" };
+    { const { r, e, f } = boss("antler", { k: "snare", n: 14, base: 14, row: "back" }); for (const q of Object.values(f.pieces)) q.row = "front"; const hp = e.hp; if (!has(turn(r), "snared") || e.hp !== hp - D.TRAITS.snareHurt || e.st.cracked !== 2) wrong("his own snare"); }
+    for (const [of, id, kept] of [["skill", "attack", true], ["attack", "guard", true], ["attack", "attack", false]]) { const { r, e } = boss("saint", { k: "vow", of }); turn(r); const ev = turn(r, ["wizard", id, id === "attack" ? e.key : null]); if (has(ev, "kept") !== kept || has(ev, "vow") === kept) wrong(`the vow of ${of} with ${id}`); }
+    { const { r, e } = boss("mouths", wait); if (!has(turn(r, ["wizard", "attack", e.key]), "echo")) wrong("no echo"); }
+    { const { r, f } = boss("carver", { k: "set" }); turn(r); const c = f.foes[1]; if (!c?.flags.copy) wrong("no copy"); else { R.setOrder(r, c.pid, "guard", null); if (c.plan[0].k !== "guard") wrong("the copy doesn't copy"); } }
+    { const { r, e, f } = boss("host3", { k: "strings" }); turn(r); const id = Object.keys(f.pieces).find((k) => f.pieces[k].st.strings); if (!id || R.setOrder(r, id, "attack", e.key)) wrong("the strings"); e.plan = [wait]; const ev = turn(r); if (!ev.some((x) => x.t === "slack" || (x.by === id && f.pieces[x.who])) || f.pieces[id].st.strings) wrong("on strings it does nothing"); }
+    { const { r, e, f } = boss("host3", { k: "possess" }); turn(r); const id = Object.keys(f.pieces).find((k) => f.pieces[k].hers); if (!id || !f.pieces[id].captive) wrong("nobody is hers"); for (let i = 0; i < 2; i++) { e.plan = [wait]; if (!turn(r).some((x) => x.by === id)) wrong("hers, and doesn't strike"); } if (f.pieces[id].hers || f.pieces[id].captive) wrong("she keeps it"); }
+    { const { r, e, f } = boss("host3", { k: "possess" }); turn(r); e.hp = 5; R.hurtFoe(r, e, 20, "test", []); if (e.hp !== 1 || f.over) wrong("she falls while one is hers"); R.hurtFoe(r, e, 20, "test", []); if (Object.values(f.pieces).some((q) => q.hers)) wrong("she doesn't let go"); R.hurtFoe(r, e, 20, "test", []); if (f.over !== "won") wrong("she doesn't fall"); }
+    { const { r, e } = boss("host3", { k: "backwards" }); turn(r); e.hp -= 50; const hp = e.hp; e.plan = [wait]; turn(r, ["wizard", "attack", e.key]); if (e.hp <= hp || e.st.cracked) wrong("backwards"); e.plan = [{ k: "backwards" }]; turn(r); e.plan = [wait]; if (!has(turn(r), "sulks") || e.st.cracked !== 2) wrong("left alone"); }
+    { const { r, e, f } = boss("host3", wait); e.hp = Math.ceil(e.max / 2) + 1; R.hurtFoe(r, e, 5, "test", []); turn(r); if (!Object.values(f.pieces).every((q) => q.st.strings) || e.plan[0].k !== "wait") wrong("everybody plays"); }
+  }
   // whatever can be given up can be given up on the last board
   for (let i = 0; i < 20; i++) { const { r } = last(true); r.fight = null; const got = []; for (let q = 1; q < D.LAST.squares.length - 1; q++) { r.pending = []; R.rollBoard(r); R.move(r); got.push(r.pending[0]?.id || r.pending[0]?.type); } same("the last board", got.join(), "friends,book,pedlar,circle,tray,camp"); }
   // a save from before the house

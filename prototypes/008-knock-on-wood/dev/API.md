@@ -106,6 +106,11 @@ The blade: offers `{head, stroke, skill}`; `p.stroke` one of `STROKES`, `p.broug
 - Pending `{type:"trophy", boss, options}`: three of `TROPHIES` with that `boss`, one is taken. None after the Carver.
 - `STALK[boss]`: what a boss does on its own board (`stalk.js` shows it); it is kept for the next fight like `foesNext`.
 - `lastCamp(run, nodeId)`: the one camp where everybody stops. `STRIPS`: the statuses a boss can take away.
+- Bosses' tricks (moves): `snare {n,row}`, `vow {of:"skill"|"attack"}`, `strings`, `possess`, `backwards`. Fight state: `fight.vow {of,by,broken?}`, `fight.echo {pid,n}`, `fight.everybody`;
+  `fight.pieces[id].st.strings` (what it will hit for), `.hers {by,dmg,blow}` with `.captive` and `.st.hers` (turns left); a foe with `flags.copy` and `pid` copies that piece's order.
+  Events: `possess {who,by,n}`, `freed`, `snared`, `vow` (broken by), `kept`, `echo`, `sulks`, `slack` (on strings, but reaches nobody), `heal` with `wrong:true` (a hit that healed her).
+- `ghost.js`: `load()`, `ghost("stand"|"sit")` (root, bones.Head, look, update, snap, dispose), `EYES` (in the head's space). `makeDie(size, 4)`: a pyramid; `show(value, down)`, `flat` (how it lies on side 1), `high` (middle above the ground).
+- `her.js`: `load()`, `figure(h, there)` (there is only one of her), `there(k)`. `clearing.js`: `herself(at)`, `shut(then)`, `backwards(on)`.
 - `__kow.trophy(boss, options?)`, `__kow.stalk(i)`, `__kow.encounter(act, i)` in the dev panel's API.
 
 ## Balance

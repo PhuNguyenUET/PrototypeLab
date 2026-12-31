@@ -6,6 +6,7 @@ import * as U from "./ui.js";
 import * as D from "./data.js";
 import { drawIcon } from "./icons.js";
 import * as People from "./people.js";
+import * as Ghost from "./ghost.js";
 import { windowGlass } from "./rain.js";
 import { V, rbox, moulding, put, metal, wood, plain, drawn, bend, gloss } from "./make.js";
 
@@ -126,21 +127,21 @@ export const digitDraw = (x, d, cx, cy, s) => { x.font = `bold ${Math.round(s * 
 // Who is in the mirrors: you, and you are a shadow; and one more, who only comes when you keep still. They are seen through
 // the glass as if there were a room behind it. There is one pair of them, and whichever mirror you stand at has them.
 let she = null;
-export const EYES = [[-0.031, 0.078, 0.098], [0.031, 0.078, 0.098]];
 async function other() {
   if (she) return she;
   she = { ready: false, of: null };
-  await People.load(["wren2", "tobias2"]);
+  await Promise.all([Ghost.load(), People.load(["tobias2"])]);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), rt = new THREE.WebGLRenderTarget(384, 512, { samples: 4 });
-  const flat = async (name, color) => { // red: her. green: you
-    const p = await People.person(name, "stand", 1.2), m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false });
-    People.finer(p);
+  const flat = (p, color) => { // red: her. green: you
+    const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false });
     p.root.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = false; o.frustumCulled = false; } });
     p.calm = p.energy = 0.35;
     scene.add(p.root);
     return p;
   };
-  const p = await flat("wren2", 0xff0000), me = await flat("tobias2", 0x00ff00);
+  const you = await People.person("tobias2", "stand", 1.2);
+  People.finer(you);
+  const p = flat(Ghost.ghost("stand"), 0xff0000), me = flat(you, 0x00ff00);
   rt.texture.colorSpace = THREE.NoColorSpace;
   scene.background = new THREE.Color(0x000000);
   me.bones.Head.updateWorldMatrix(true, false);
@@ -164,7 +165,7 @@ function through(eye, w, h, up, yaw, u, dt, moving) {
   cam.projectionMatrix.makePerspective((-w / 2 - eye.x) * k, (w / 2 - eye.x) * k, (h / 2 - eye.y) * k, (-h / 2 - eye.y) * k, n, 12, cam.coordinateSystem);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   p.bones.Head.updateWorldMatrix(true, false);
-  EYES.forEach((e, i) => { head.set(...e); p.bones.Head.localToWorld(head).project(cam); u.eyes.value[i].set(head.x, head.y); });
+  Ghost.EYES.forEach((e, i) => { head.set(...e); p.bones.Head.localToWorld(head).project(cam); u.eyes.value[i].set(head.x, head.y); });
   const was = r.getRenderTarget(), shadows = r.shadowMap.autoUpdate;
   r.shadowMap.autoUpdate = false;
   r.setRenderTarget(rt); r.clear(); r.render(scene, cam); r.setRenderTarget(was);

@@ -6,7 +6,7 @@ const { rand, randInt, pick, has, relic, up } = C;
 const other = (row) => (row === "front" ? "back" : "front");
 export const foeDef = (e) => (e.type === "piece" ? { name: D.ROLES[e.pid].name, row: "front" } : D.ENEMIES[e.type]);
 const foeName = (e) => foeDef(e).name;
-const traitOf = (e) => foeDef(e).trait;
+const traitOf = (e) => (e.flags?.copy ? "copy" : foeDef(e).trait);
 const foe = (run, key) => run.fight.foes.find((e) => e.key === key);
 const inRow = (run, row) => run.fight.foes.filter((e) => e.row === row);
 const pids = (run) => Object.keys(run.fight.pieces);
@@ -182,6 +182,13 @@ function movesFor(run, e) {
   e.step++;
   return [].concat(def.moves[i]);
 }
+/** What it hits for when somebody else tells it to: its plain Attack, with a middling throw. */
+const ownBlow = (run, pid) => Math.max(3, 3 + baseParts(run, pid, "attack").reduce((a, x) => a + x[1], 0));
+/** The copy does what the one it was carved after is told to do. */
+function copyPlan(run, e) {
+  const o = run.fight.queue.find((x) => x.pid === e.pid), hit = [{ k: "strike", n: D.ROLES[e.pid].atk + 4, far: !!D.ROLES[e.pid].far }];
+  e.plan = scaled(run, e, !o || o.id === "attack" ? hit : o.id === "guard" ? [{ k: "guard", n: D.TRAITS.copyGuard, all: true }] : [{ k: "wait" }]);
+}
 // hits are scaled by the board they are on
 const scaled = (run, e, moves) => moves.map((m) => ({ ...m, ...(m.n !== undefined && { base: isHit(m.k) && e.type !== "piece" ? Math.max(1, Math.round(m.n * D.ACTS[run.act].dmg * (run.fight.d || 1))) : m.n }) }));
 /** The Neighbour does what your last order does. Before any order it only waits. */
@@ -212,12 +219,15 @@ function planFoe(run, e) {
     e.flags.age = (e.flags.age || 0) + 1;
     e.plan = e.flags.age < D.TRAITS.fuse ? [{ k: "fuse", left: D.TRAITS.fuse - e.flags.age }, ...scaled(run, e, [].concat(D.ENEMIES[e.type].while || []))] : [...scaled(run, e, D.ENEMIES[e.type].moves), { k: "break" }];
   } else if (traitOf(e) === "mirror") mirrorPlan(run, e);
+  else if (e.flags.copy) copyPlan(run, e);
+  else if (e.flags.claps) { e.plan = [{ k: "wait" }]; delete e.flags.claps; }
   else e.plan = sensible(run, e, scaled(run, e, movesFor(run, e)));
+  for (const m of e.plan) if (m.k === "snare") m.row = rand(run) < 0.5 ? "front" : "back";
   for (const m of e.plan) if (m.k === "wind") m.n = m.base = Math.round(D.ENEMIES[e.type].hp * m.part * D.ACTS[run.act].hp * f.k);
   const named = traitOf(e) === "names";
   if (named || (has(run, "glasses") && f.turn === 1)) for (const m of e.plan) if (m.k === "strike") m.aim = Array.from({ length: m.x || 1 }, () => aimAt(run, e, m)).filter(Boolean);
 }
-const isHit = (k) => k === "strike" || k === "all" || k === "row" || k === "crowd";
+const isHit = (k) => k === "strike" || k === "all" || k === "row" || k === "crowd" || k === "snare";
 /** The number on the plan: already changed by Sharp, Dull, pack and Held. */
 function refresh(run) {
   const f = run.fight;
@@ -261,6 +271,11 @@ export function intentOf(run, e) {
     } else if (m.k === "all") add("sword-all", "Attack on everybody", `Deals ${m.n} damage to all your pieces, in both rows.${also(m)}`, { n: m.n, ...inf(m) });
     else if (m.k === "crowd") add("crowd", "Attack on everybody", `Deals ${m.n} damage to all your pieces: ${m.base} for each piece in the fuller of your two rows.`, { n: m.n });
     else if (m.k === "row") add("sword-row", "Attack on a whole row", `Deals ${m.n} damage to all your pieces in the row that is lit.`, { n: m.n, row: m.row });
+    else if (m.k === "snare") add("snare", "Sets a snare", `Deals ${m.n} damage to all your pieces in the row that is lit. If nobody stands there, he steps into it himself: he loses ${D.TRAITS.snareHurt} HP and gets 2 Cracked.`, { n: m.n, row: m.row });
+    else if (m.k === "vow") add("vow", D.STATUS[D.VOWS[m.of][0]].name, `Next turn: ${D.STATUS[D.VOWS[m.of][0]].text.replace(" this turn", "")}`, { st: [D.VOWS[m.of][0]] });
+    else if (m.k === "strings") add("strings", "Takes the strings", "Next turn, one of your pieces can't be given an order, and attacks your piece with the most HP. It can still change row.", { st: ["strings"] });
+    else if (m.k === "possess") add("possess", "Gets into one of them", `One of your pieces goes over to her side for ${D.TRAITS.hersTurns} turns and attacks your pieces. Deal ${D.TRAITS.hersBreak} damage to her to get it back sooner.`, { n: D.TRAITS.hersTurns, st: ["hers"] });
+    else if (m.k === "backwards") add("backwards", "Backwards", "Next turn, every hit of yours heals her instead. If none of your pieces hits her, she gets 2 Cracked.", { st: ["backwards"] });
     else if (m.k === "fuse") add("clock", "Before Sunrise", `In ${m.left} ${m.left === 1 ? "turn" : "turns"} it hits all your pieces.`, { n: m.left, tag: "fuse" });
     else if (m.k === "wall") add("shield-wall", "Shields the others", "Gains Shielding this turn.", { st: ["wall"] });
     else if (m.k === "ward") add("ward", "Ward", `${who(m)} ${m.n} Ward.`, { n: m.n, st: ["ward", m.n], ...(m.all && { tag: "all" }) });
@@ -277,7 +292,7 @@ export function intentOf(run, e) {
     else if (m.k === "whittle") add("skull", "Whittles", `The next piece it hits loses ${m.n} max HP, for good.`, { n: m.n });
     else if (m.k === "swallow") add("swallow", "Swallows", "Swallows one of your pieces. It can't act until you free it.");
     else if (m.k === "sleep") add("sleep", "Asleep", `Does nothing. Turns until it wakes up: ${e.flags.sleep}.`, { n: e.flags.sleep });
-    else if (m.k !== "break") add("wait", "Waits", traitOf(e) === "mirror" ? "It wants to see what you do." : "It does nothing.");
+    else if (m.k !== "break") add("wait", "Waits", traitOf(e) === "mirror" ? "It wants to see what you do." : e.flags.copy ? "It wasn't carved to do that." : "It does nothing.");
   }
   if (e.brk) add("focus", "Can be stopped", `Deal ${e.brk} damage to it this turn to stop its attack.`, { n: e.brk, tag: "break" });
   return done();
@@ -341,6 +356,8 @@ function startTurn(run, events) {
     for (const k in q.cds) if (q.cds[k] > 0) rests(run, id, k, q.cds[k] - 1);
     delete q.st.hidden; delete q.st.thorns; delete q.st.taunt;
   }
+  f.echo = null;
+  if (f.everybody) { delete f.everybody; for (const id of free(run)) strung(run, id, events); }
   if (has(run, "splinter2") && f.turn % D.TROPHY_N.wardEvery === 0 && free(run).length) { const low = free(run).reduce((a, id) => (run.pieces[id].hp < run.pieces[a].hp ? id : a)); status(run, low, "ward", 1, events); }
   for (const id of free(run)) {
     const x = D.HABITS[run.pieces[id].passive];
@@ -352,6 +369,8 @@ function startTurn(run, events) {
   for (const e of [...f.foes]) {
     e.flags.shy = false;
     e.flags.aimed = false;
+    if (e.flags.turns) { delete e.flags.turns; delete e.flags.touched; status(run, e.key, "backwards", 1, events, true); }
+    if (e.flags.vow) { f.vow = { of: e.flags.vow, by: e.key }; delete e.flags.vow; status(run, e.key, D.VOWS[f.vow.of][0], 1, events, true); }
     if (f.turn >= D.LATE) status(run, e.key, "sharp", D.LATE_SHARP, events);
     if (traitOf(e) === "ritual" && f.turn > 1) status(run, e.key, "sharp", D.TRAITS.ritual, events);
     if (traitOf(e) === "halo" && (e.flags.halo || f.turn % 2 === 0)) status(run, e.key, "thorns", D.TRAITS.halo, events, true);
@@ -398,16 +417,27 @@ export function hurtFoe(run, e, n, by, events, through = false, parts) {
   const f = run.fight;
   if (!e || e.hp <= 0 || !f.foes.includes(e)) return 0;
   if (f.pieces[by]) e.flags.seen = true;
+  // the wrong way round: your hits do her good, and nothing else reaches her
+  if (e.st.backwards) {
+    if (!f.pieces[by]) return 0;
+    const got = Math.min(e.max - e.hp, n);
+    e.hp += got; e.flags.touched = true; e.flags.spill = 0;
+    events.push({ t: "heal", who: e.key, by, n: got, hp: e.hp, wrong: true });
+    return 0;
+  }
   let blocked = 0;
   if (!through) { blocked = Math.min(e.guard, n); e.guard -= blocked; n -= blocked; }
   if (blocked) events.push({ t: "block", who: e.key, by, n: blocked, guard: e.guard, hp: e.hp });
   // Ward stops a blow (not thorns, splinters or rot), and only what got past the Guard
   if (n > 0 && parts && wardOff(e, e.key, by, events)) { e.flags.spill = 0; return 0; }
-  const lost = Math.min(e.hp, n);
+  // nobody goes home while she has one of yours
+  const lost = Math.min(traitOf(e) === "hers" && pids(run).some((id) => f.pieces[id].hers) ? e.hp - 1 : e.hp, n);
   e.flags.spill = n - lost;
   e.hp -= lost;
   events.push({ t: "hit", who: e.key, by, n: lost, hp: e.hp, guard: e.guard, ...parts });
   const trait = traitOf(e);
+  // counted even when she can't lose any more of it
+  for (const id of pids(run)) { const h = f.pieces[id].hers; if (h?.by === e.key && (h.dmg += n) >= D.TRAITS.hersBreak) letGo(run, id, events); }
   if (f.captive && e.key === f.keeper && e.hp * 3 <= e.max * 2) freeCaptive(run, events);
   if (lost > 0) {
     if (e.flags.sleep > 0) {
@@ -419,6 +449,7 @@ export function hurtFoe(run, e, n, by, events, through = false, parts) {
       f.doom.dmg += lost;
       if (f.doom.dmg >= D.TRAITS.doomBreak) endDoom(run, events);
     }
+    if (trait === "swallows" && f.pieces[by] && lost > (f.echo?.n || 0)) f.echo = { pid: by, n: lost };
     for (const id of pids(run)) {
       const q = f.pieces[id];
       if (q.swallowed && trait === "swallows") {
@@ -434,6 +465,7 @@ export function hurtFoe(run, e, n, by, events, through = false, parts) {
     events.push({ t: "plan", who: e.key, ...intentOf(run, e) });
   }
   const half = e.hp * 2 <= e.max;
+  if (half && trait === "hers" && !e.flags.half) { e.flags.half = true; e.flags.claps = true; f.everybody = true; }
   if (half && trait === "furious" && !e.flags.half) { e.flags.half = true; status(run, e.key, "sharp", D.TRAITS.furious, events); }
   if (half && trait === "gamekeeper" && !e.flags.half) { e.flags.half = true; for (const t of ["hare", "boar"]) planNew(run, addFoe(run, t, {}, events), events); }
   if (half && trait === "halo" && !e.flags.halo) { e.flags.halo = true; status(run, e.key, "sharp", D.TRAITS.haloSharp, events); status(run, e.key, "thorns", D.TRAITS.halo, events, true); }
@@ -443,6 +475,29 @@ export function hurtFoe(run, e, n, by, events, through = false, parts) {
     for (const id of free(run)) status(run, id, "cracked", 2, events);
   }
   return lost;
+}
+/** One of yours is on her strings for your next turn. */
+function strung(run, pid, events) {
+  const q = run.fight.pieces[pid];
+  if (q) status(run, pid, "strings", ownBlow(run, pid), events, true);
+}
+/** One that was hers is yours again. */
+function letGo(run, pid, events) {
+  const q = run.fight.pieces[pid];
+  if (!q?.hers) return;
+  delete q.hers; delete q.captive; delete q.st.hers;
+  if (piecesRow(run.fight, q.row) > D.ROW_SIZE) q.row = other(q.row);
+  events.push({ t: "freed", who: pid });
+}
+/** One of yours strikes one of yours, because somebody else says so. */
+function turncoat(run, pid, n, events) {
+  const f = run.fight, near = !C.headInfo(run.pieces[pid]).far, q = f.pieces[pid], mates = seen(run).filter((id) => id !== pid);
+  // hers: like any of her own. On strings: from where it stands, and never past its own front row from behind
+  const list = !near || !seen(run, "front").some((id) => id !== pid) ? mates : q.hers ? mates.filter((id) => f.pieces[id].row === "front") : q.row === "back" ? [] : mates;
+  if (!list.length) { events.push({ t: "slack", who: pid }); return; }
+  const t = q.hers ? pick(run, list) : list.reduce((a, b) => (run.pieces[b].hp > run.pieces[a].hp ? b : a));
+  events.push({ t: "act", who: pid });
+  hitPiece(run, { key: pid, type: "piece", pid, hp: 0, st: {}, flags: {} }, t, n, events);
 }
 function freeCaptive(run, events) {
   const f = run.fight;
@@ -460,6 +515,8 @@ function killFoe(run, e, events) {
   const f = run.fight;
   f.foes = f.foes.filter((x) => x !== e);
   events.push({ t: "die", who: e.key });
+  for (const id of pids(run)) { if (f.pieces[id].hers?.by === e.key) letGo(run, id, events); if (f.pieces[id].st.strings) { delete f.pieces[id].st.strings; events.push({ t: "status", who: id, st: "strings", n: 0 }); } }
+  if (f.vow?.by === e.key) f.vow = null;
   if (has(run, "knife") && f.foes.length) for (const id of free(run)) status(run, id, "sharp", D.TROPHY_N.sharp, events);
   if (has(run, "flies")) for (const o of f.foes) if (!shielded(run, o)) status(run, o.key, "rot", (e.st.rot || 0) + D.KEEP_N.flies, events);
   if (f.pieces.headsman && posted(run, "headsman")) heal(run, "headsman", D.POST.headsman, events);
@@ -565,7 +622,7 @@ function fall(run, pid, events) {
   C.losePiece(run, pid, "died", events);
   if (has(run, "moth")) for (const id of pids(run)) status(run, id, "sharp", 3, events);
   if (!free(run).length) {
-    if (pids(run).length) { for (const id of pids(run)) if (f.pieces[id].swallowed) release(run, id, events); freeCaptive(run, events); }
+    if (pids(run).length) { for (const id of pids(run)) { if (f.pieces[id].swallowed) release(run, id, events); letGo(run, id, events); } freeCaptive(run, events); }
     else {
       f.over = "lost";
       C.lose(run, events, f.types);
@@ -666,6 +723,32 @@ function foeMove(run, e, m, events, ctx) {
       break;
     }
     case "all": case "crowd": for (const id of seen(run)) if (e.hp > 0) hitPiece(run, e, id, m.n, events, m); break;
+    case "snare": {
+      const list = seen(run, m.row);
+      if (list.length) { for (const id of list) if (e.hp > 0) hitPiece(run, e, id, m.n, events); break; }
+      events.push({ t: "snared", who: e.key });
+      status(run, e.key, "cracked", 3, events); // one of them goes with this turn
+      hurtFoe(run, e, D.TRAITS.snareHurt, "snare", events, true);
+      break;
+    }
+    case "vow": e.flags.vow = m.of; break;
+    case "backwards": e.flags.turns = true; break;
+    case "strings": {
+      const list = seen(run);
+      if (list.length > 1) strung(run, pick(run, list), events);
+      else if (list.length) hitPiece(run, e, list[0], Math.round(D.TRAITS.hersAlone / 2), events);
+      break;
+    }
+    case "possess": {
+      const list = seen(run);
+      if (list.length > 1 && !pids(run).some((id) => f.pieces[id].hers)) {
+        const t = pick(run, list), q = f.pieces[t], n = list.length > 2 ? D.TRAITS.hersTurns : 1;
+        q.captive = true; q.hers = { by: e.key, dmg: 0, blow: ownBlow(run, t), fresh: true }; q.st.hers = n;
+        delete q.st.strings;
+        events.push({ t: "possess", who: t, by: e.key, n });
+      } else if (list.length) hitPiece(run, e, aimAt(run, e), D.TRAITS.hersAlone, events);
+      break;
+    }
     case "break": killFoe(run, e, events); break;
     case "row": for (const id of seen(run, m.row)) if (e.hp > 0) hitPiece(run, e, id, m.n, events); break;
     case "guard": for (const o of all) guardUp(run, o.key, m.n, events); break;
@@ -735,6 +818,10 @@ function foeMove(run, e, m, events, ctx) {
         const p = pick(run, gone), hp = Math.ceil(p.max / 2);
         added = addFoe(run, "piece", { pid: p.id, hp, max: hp }, events);
         if (added) run.raised.push(p.id);
+      } else if (seen(run).length > 1 && !f.foes.some((o) => o.flags.copy)) {
+        // nobody is missing: he makes one after whoever strikes hardest
+        const t = seen(run).reduce((a, b) => (ownBlow(run, b) > ownBlow(run, a) ? b : a)), hp = Math.ceil(run.pieces[t].max * D.TRAITS.copyHp);
+        added = addFoe(run, "piece", { pid: t, hp, max: hp, flags: { copy: true } }, events);
       } else added = addFoe(run, "urchin", {}, events);
       planNew(run, added, events);
       break;
@@ -754,6 +841,25 @@ export function endTurn(run) {
   // your side's turn ends
   if (has(run, "chalice")) for (const e of [...f.foes]) if (e.st.rot || e.st.cracked || e.st.dull) hurtFoe(run, e, D.TROPHY_N.chalice, "chalice", events);
   if (f.over) return events;
+  // whoever is on strings does as it is made to, when the others are done
+  for (const id of pids(run)) {
+    const q = f.pieces[id], n = q?.st.strings;
+    if (!n) continue;
+    if (!q.st.held && !q.swallowed && !q.captive) turncoat(run, id, n, events);
+    if (f.pieces[id]) { delete f.pieces[id].st.strings; events.push({ t: "status", who: id, st: "strings", n: 0 }); }
+    if (f.over) return events;
+  }
+  if (f.vow) {
+    const e = foe(run, f.vow.by), broken = f.vow.broken;
+    if (e) { const st = D.VOWS[f.vow.of][0]; delete e.st[st]; events.push({ t: "status", who: e.key, st, n: 0 }); }
+    f.vow = null;
+    if (e && !broken) { events.push({ t: "kept", who: e.key }); hurtFoe(run, e, D.TRAITS.vowKept, "vow", events, true); if (f.over) return events; }
+  }
+  for (const e of f.foes) if (e.st.backwards) {
+    delete e.st.backwards;
+    events.push({ t: "status", who: e.key, st: "backwards", n: 0 });
+    if (!e.flags.touched) { events.push({ t: "sulks", who: e.key }); status(run, e.key, "cracked", D.TRAITS.sulk + 1, events); } // one of them goes with this turn
+  }
   if (relic(run, "shoe") && f.turn <= D.SHOE_TURNS) for (const id of free(run)) heal(run, id, D.RELIC_N.shoe, events);
   for (const id of [...pids(run)]) {
     const q = f.pieces[id];
@@ -784,6 +890,7 @@ export function endTurn(run) {
     refresh(run);
     events.push({ t: "act", who: e.key });
     const ctx = {};
+    if (f.echo && traitOf(e) === "swallows") { const { pid, n } = f.echo; f.echo = null; if (f.pieces[pid]) { events.push({ t: "echo", who: e.key }); hitPiece(run, e, pid, Math.ceil(n * D.TRAITS.echo), events); if (f.over) return events; } }
     for (const m of e.plan) {
       if (f.over || !f.foes.includes(e)) break;
       foeMove(run, e, m, events, ctx);
@@ -791,6 +898,16 @@ export function endTurn(run) {
     delete e.st.held;
   }
   if (f.over) return events;
+  // those that are hers, and the turn they have left with her
+  for (const id of pids(run)) {
+    const q = f.pieces[id];
+    if (!q?.hers) continue;
+    if (q.hers.fresh) { delete q.hers.fresh; continue; }
+    turncoat(run, id, q.hers.blow, events);
+    if (f.over) return events;
+    if (!f.pieces[id]?.hers) continue;
+    if (--q.st.hers <= 0) letGo(run, id, events); else events.push({ t: "status", who: id, st: "hers", n: q.st.hers });
+  }
   for (const e of [...f.foes]) {
     delete e.st.loose;
     for (const k of ["cracked", "dull"]) if (e.st[k] && --e.st[k] <= 0) delete e.st[k];
@@ -1016,7 +1133,7 @@ export function targetsFor(run, pid, actionId) {
 export function actionsFor(run, pid) {
   const f = run.fight, q = f?.pieces[pid];
   if (!q) return [];
-  const blocked = f.over ? "It's over." : f.ringing ? D.TEXT.rung : q.captive ? D.TEXT.captive : q.swallowed ? D.TEXT.swallowed : q.st.held ? "Held." : "";
+  const blocked = f.over ? "It's over." : f.ringing ? D.TEXT.rung : q.hers ? D.TEXT.hers : q.captive ? D.TEXT.captive : q.swallowed ? D.TEXT.swallowed : q.st.strings ? D.TEXT.strings : q.st.held ? "Held." : "";
   const mk = (id, name, icon, cd, left, target, skill) => {
     const needs = needsDie(id, skill), known = f.die !== null;
     const { x, face, ...t } = terms(run, pid, id, skill), all = (n, way) => (needs ? ((q) => q.value + q.sharp)(terms(run, pid, id, skill, n, way)) : 0);
@@ -1064,6 +1181,7 @@ export function setOrder(run, pid, actionId, target = null) {
 }
 /** The Neighbour's plan follows your orders as they are given. */
 function remirror(run) {
+  for (const e of run.fight.foes) if (e.flags.copy && e.plan.length) copyPlan(run, e);
   for (const e of run.fight.foes) if (traitOf(e) === "mirror" && e.plan.length && !(e.flags.sleep > 0)) mirrorPlan(run, e);
   refresh(run);
 }
@@ -1121,7 +1239,7 @@ export function nextOrder(run, events = []) {
   if (f.queue.length) throwTurn(run);
   while (f.queue.length) {
     const o = f.queue.shift(), q = f.pieces[o.pid];
-    if (!q || q.swallowed || q.captive || q.st.held) continue;
+    if (!q || q.swallowed || q.captive || q.st.held || q.st.strings) continue;
     const skill = skillFor(run, o.pid, o.id);
     let target = o.target;
     if (target !== null) {
@@ -1236,6 +1354,12 @@ export function applyAction(run) {
       doOp(run, pid, op, skill, id, target, value, events);
       delete f.wide;
     }
+  }
+  // what she had made you promise
+  if (f.vow && !f.over && f.pieces[pid] && f.vow.of === (id === "attack" ? "attack" : id === "guard" ? "" : "skill")) {
+    f.vow.broken = true;
+    events.push({ t: "vow", who: pid });
+    hurtPiece(run, pid, D.TRAITS.vowHurt, "vow", events);
   }
   // once more, if it was asked for. A repeat is never repeated
   if (!rep && (q.twice || key) && !q.repeated && !f.over && f.pieces[pid]) {
