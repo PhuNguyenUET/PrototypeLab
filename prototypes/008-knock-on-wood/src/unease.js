@@ -193,7 +193,7 @@ function update(dt) {
   Mood.room(r && T.T.root.visible && !document.querySelector(".film") ? r.act : -1, r ? 3 : 0);
   const eye = r && R.relic(r, "eye") ? 1 : 0;
   const u = W.uniforms();
-  u.eye.value = eye;
+  u.eye.value = W.rig.whole ? 0 : eye * (W.rig.fresh || 1); // not before it is really gone; and just after it more is dark than later
   u.thin.value = G.thinView ? 1 : 0;
   candle.visible = !!r && T.T.root.visible && P.group.visible && T.T.view !== "stage";
   if (!r) { print.visible = false; if (flash >= 0) calm(); return; }

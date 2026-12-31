@@ -14,6 +14,7 @@ import * as D from "./data.js";
 import { MORE } from "./sets2.js";
 import { LATER } from "./sets3.js";
 import { altar } from "./altar.js";
+import * as Surgeon from "./surgeon.js";
 
 const { THREE, G, mesh, plain, tween, wait } = W;
 const { V, rnd, light, dark, stutter, shake, burst, blood, drip, flame, candle, man, carry, goHome, tremble } = St;
@@ -124,8 +125,6 @@ export function gift(kind, y = 0.02, id = null) {
   return g;
 }
 
-/** What is taken from the body. The rest of what the tray asks for isn't. */
-const FLESH = new Set(["tooth", "eye", "finger"]);
 export const SETS = {
   // ------------------------------------------------ the fire
   camp: {
@@ -427,8 +426,8 @@ export const SETS = {
       const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0x9a9890, metalness: 0.85, roughness: 0.28 });
       if (id === "tooth") { const p = M.prop("ironpliers", { h: 0.058, finish: "iron" }); g.add(p); g.userData.glow = p.userData.glow; return g; }
       if (id === "eye") {
-        const bowl = mesh(new THREE.SphereGeometry(0.017, 24, 12, 0, 6.2832, Math.PI / 2, Math.PI / 2), steel, 0, 0.011, -0.042); bowl.scale.set(0.85, 0.55, 1.2); steel.side = THREE.DoubleSide;
-        const h = mesh(new THREE.CylinderGeometry(0.0022, 0.0034, 0.085, 10), steel, 0, 0.011, 0.02); h.rotation.x = Math.PI / 2; g.add(bowl, h);
+        const bowl = mesh(new THREE.SphereGeometry(0.017, 72, 32, 0, 6.2832, Math.PI / 2, Math.PI / 2), steel, 0, 0.011, -0.042); bowl.scale.set(0.85, 0.55, 1.2); steel.side = THREE.DoubleSide;
+        const h = mesh(new THREE.CylinderGeometry(0.0034, 0.002, 0.085, 28), steel, 0, 0.0096, 0.02); h.rotation.x = Math.PI / 2; g.add(bowl, h);
       } else if (id === "voice") {
         const n = mesh(new THREE.CylinderGeometry(0.0016, 0.0003, 0.085, 8), steel, 0, 0.003, 0); n.rotation.x = Math.PI / 2;
         const c = new THREE.CatmullRomCurve3([V(0, 0.003, 0.04), V(0.012, 0.004, 0.052), V(0.024, 0.003, 0.03), V(0.012, 0.004, 0.004), V(0.026, 0.003, -0.02), V(0.014, 0.003, -0.04)]);
@@ -447,63 +446,11 @@ export const SETS = {
       await this.cut(act);
       s.scalpel = own; o.position.copy(p);
     },
-    /** Quick, and mostly in the dark. What is of the body is taken; what isn't only stops being yours. */
+    /** What is of the body is taken; what isn't only stops being yours (surgeon.js). */
     async take(act) {
       const { id, g } = S().tools[act.i];
-      await (FLESH.has(id) ? this.pulled(id, g) : this.parted(id, g));
-      await wait(0.5);
-    },
-    async pulled(id, g) {
-      const b = W.uniforms().black, a = g.position.clone(), eye = S().g.worldToLocal(W.rig.pos.clone()).add(V(id === "eye" ? -0.012 : 0, -0.05, -0.16)), mid = V(0, 0.22, 0.1);
-      A.play("wooden_02", { gain: 0.2, rate: 0.7 });
-      await tween(0.45, (k) => { g.position.lerpVectors(a, mid, k); g.rotation.x = 0.7 * k; });
-      await tween(0.42, (k) => { g.position.lerpVectors(mid, eye, k * k); g.rotation.x = 0.7 + 0.4 * k; b.value = Math.max(0, k * 3 - 2); }, (k) => k);
-      b.value = 1;
-      A.play(id === "tooth" ? "crack2" : id === "eye" ? "wooden_03" : "lock", { gain: 0.4, rate: 0.65 });
-      g.visible = false;
-      add(this.taken(id), -0.02, 0.04, 0.3, 0.0095); // small and clean, on the tray
-      St.view(0, { pos: [0, 1.26, 0.6], look: [0, 0.8, 0.03], fov: 38 });
-      await wait(0.6);
-      await tween(0.7, (k) => { b.value = 1 - k; });
-    },
-    async parted(id, g) {
-      const it = this.taken(id), a = g.position.clone(), up = V(0, 0.17, 0.11), rest = V(-0.02, 0.0095, 0.04), b = W.uniforms().black;
-      St.view(1, { pos: [0, 1.26, 0.6], look: [0, 0.83, 0.05], fov: 38 });
-      if (id === "shadow") { // the lamp goes out, and when it is back there is one thing more on the tray
-        A.play("switch", { gain: 0.3, rate: 0.6 });
-        await tween(0.35, (k) => { b.value = k; });
-        g.visible = false; add(it, rest.x, rest.z, 0.3, rest.y);
-        await wait(0.7);
-        await tween(0.8, (k) => { b.value = 1 - k; });
-        return;
-      }
-      g.visible = false;
-      add(it, a.x, a.z, 0, a.y);
-      const lift = (k) => { it.position.lerpVectors(a, up, k); it.rotation.set(id === "voice" ? 0.15 * k : 0.95 * k, 0, 0); };
-      if (id === "day") { // for a moment it is that afternoon again, and then you couldn't say which
-        light({ lamp: 1, glow: 2.4 }, 0.9);
-        A.play("birds", { gain: 0.1, dur: 2.4, low: 5000 });
-        await tween(0.9, lift);
-        await wait(1);
-        light({ lamp: 0.3, glow: 0.5 }, 1.1);
-        await tween(1.1, (k) => { it.traverse((o) => { if (o.isMesh) { o.userData.own ??= (o.material = o.material.clone()).color.clone(); o.material.color.copy(o.userData.own).multiplyScalar(1 - 0.72 * k); } }); });
-      } else if (id === "voice") { // and nothing makes a sound
-        A.numb(1.9);
-        await tween(0.7, lift);
-        await wait(1.2);
-        A.play("wooden_01", { gain: 0.25, rate: 0.6 });
-      } else { // one line, through your name
-        await tween(0.7, lift);
-        A.play("paper2", { gain: 0.3, rate: 0.6 });
-        const line = mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0x0c0806 }), -0.032, 0.012, 0.002, false);
-        line.rotation.x = -Math.PI / 2; it.add(line);
-        await tween(0.5, (k) => { line.scale.set(0.064 * k + 1e-4, 0.0022, 1); });
-        await wait(0.4);
-      }
-      const p = it.position.clone(), r = it.rotation.x;
-      await tween(0.7, (k) => { it.position.lerpVectors(p, rest, k); it.rotation.x = r * (1 - k); it.rotation.y = 0.3 * k; });
-      A.play("wooden_02", { gain: 0.14, rate: 0.8 });
-      light({ lamp: 0.42, glow: 1 }, 0.8);
+      await Surgeon.take(id, g, this);
+      await wait(0.4);
     },
     taken(id) {
       const g = new THREE.Group();
@@ -516,7 +463,7 @@ export const SETS = {
         if (id === "finger") it.rotation.y = 0.75 + Math.PI; // the nail towards you, not where it was
         g.add(it);
         if (it.userData.update) S().offs.push(W.onFrame(() => it.userData.update(G.time)));
-        if (FLESH.has(id)) blood(it.position.x, 0.004, 0.016, { y: 0.0006, parent: g, dur: 0 });
+        if (Surgeon.BODY.has(id)) blood(it.position.x, 0.004, 0.016, { y: 0.0006, parent: g, dur: 0 });
         return g;
       }
       if (id === "shadow") { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.1), new THREE.MeshBasicMaterial({ map: W.canvasTex(64, 128, (x) => { x.filter = "blur(2px)"; x.fillStyle = "#000"; x.beginPath(); x.arc(32, 26, 13, 0, 7); x.fill(); x.beginPath(); x.moveTo(8, 126); x.quadraticCurveTo(12, 42, 32, 42); x.quadraticCurveTo(52, 42, 56, 126); x.fill(); }), transparent: true })); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; g.add(m); }

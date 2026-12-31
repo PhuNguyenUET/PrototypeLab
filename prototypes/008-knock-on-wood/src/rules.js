@@ -641,7 +641,7 @@ const DO = {
       run.selfTaken++;
       C.addSanity(run, D.SANITY.self);
       C.omen(run, "blood", events);
-      say(events, e.take.say);
+      say(events, e.take.body.includes(p.tools[act.i]) ? e.take.say : e.take.still);
       say(events, D.SELF_HINT[p.tools[act.i]]);
       // and what it adds up to
       const n = C.selfGiven(run), was = n - (p.tools[act.i] === "name" ? 2 : 1), less = D.SELF_LESS.findLast(([k]) => was < k && n >= k);

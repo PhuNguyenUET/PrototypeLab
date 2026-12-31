@@ -456,6 +456,11 @@ twice. With `SELF_LOST` (4) gone, or Sanity below `SANITY.lowEnding`, you can't 
 
 ### How they look
 
+**The tray** (`src/surgeon.js`). You stay in your chair and the view stays as it is. For the tooth, the eye and the finger the tool gets up and comes to you by itself, shaking more the nearer it is, and stops
+three times; then red, a pull in two goes, and black at the crunch. Nothing is seen to be cut; what was yours falls into the tray. After the eye half of the room stays dark and a little of it comes back: the
+left edge is gone for the rest of the run. What is not of the body is quiet: your shadow is cut off along its edge and walks away, three of four fade from a photograph and then the last, a pen takes a name back, a thread is drawn
+out of you while every sound goes.
+
 What was taken from you must look taken from somebody. `src/relics.js` builds the eye, the finger, the teeth (yours, the Milk Tooth), the Knucklebone and the voice as real
 shapes, and photographs them for every card, tag and list where a flat icon stood before.
 - **Eye:** wet, slightly out of round; a separate clear cornea that bulges and catches the lamp; an iris of drawn fibres with a dark rim; veins that thicken
@@ -770,6 +775,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/small.js`, `altar.js`, `telly.js`, `sets3.js`, `team.js` | The models of the small finds; the altar's hall; the television; more sets with the boxes and the chest; who stands where |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
 | `src/stalk.js` | The later bosses on their own boards: the shadow from below, what it says and changes |
+| `src/surgeon.js` | What happens when a part of you is taken on the tray |
 | `src/pocket.js` | The consumables in their tray: laying them out, light, where they are |
 | `src/ahead.js` | Where a throw leads: dots and rings on the board |
 | `src/clearing.js` | Where the last fight is: wood, water, moon, the shadows that move, its phases, the way in and out |

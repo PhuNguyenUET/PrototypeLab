@@ -214,7 +214,7 @@ export function init(container) {
         if (eye > 0.0) {
           float beat = 0.5 + 0.5 * sin(time * 1.3);
           float wob = (noise(vec2(vUv.y * 5.0, time * 0.12)) - 0.5) * 0.09 + (noise(vec2(vUv.y * 17.0, 7.0 - time * 0.2)) - 0.5) * 0.03;
-          float edge = mix(0.2, 0.045, thin) + wob + 0.006 * beat - 0.04 * pow(abs(vUv.y - 0.5) * 2.0, 2.0);
+          float edge = mix(0.2, 0.045, thin) * max(eye, 1.0) + wob + 0.006 * beat - 0.04 * pow(abs(vUv.y - 0.5) * 2.0, 2.0);
           float x = vUv.x - edge;
           // black, then a soft dark, then the room
           float wet = smoothstep(-0.11, -0.015, x) * (1.0 - smoothstep(-0.015, 0.07, x));

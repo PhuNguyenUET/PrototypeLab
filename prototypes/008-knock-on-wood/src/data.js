@@ -949,7 +949,7 @@ export const EVENTS = {
     call: { note: "This piece comes back to life with full HP, but changed. {state}. Your other pieces lose {hurt} HP", hurt: 5, sanity: -6, share: 1, count: 2, say: "It comes up out of the basin. It looks at every one of you, and counts." },
     leave: { label: "Go back down", note: "Nothing is given", sanity: 4, say: "Nobody stops you. All the way down the steps, nobody breathes out." } },
   tray: { name: "The Tray", text: "A tray and a white cloth. Instruments, laid out by size.",
-    offers: 3, take: { note: "You lose this part of yourself. {effect}. {cost}", say: "It doesn't hurt. You keep waiting for it to hurt." },
+    offers: 3, take: { note: "You lose this part of yourself. {effect}. {cost}", say: "It hurts for a moment. Then it only feels as if somebody else were hurting.", still: "It doesn't hurt. You keep waiting for it to hurt.", body: ["tooth", "eye", "finger"] },
     cut: { label: "Cut one", note: "One of your pieces loses {max} max HP. Then sharpen {skills} skills", max: 13, skills: 2, sanity: -5, say: "It holds very still for you." },
     open: { label: "Open one up", note: "One of your pieces loses a skill you choose. Choose 1 of {options} sharpened skills with an extra effect to replace it", options: 3, sanity: -3, say: "There is a place for it already. It fits as if it had been measured." },
     leave: { label: "Cover it", note: "Nothing is taken", sanity: 4, say: "You put the cloth back. Something under it moves to its place." } },
