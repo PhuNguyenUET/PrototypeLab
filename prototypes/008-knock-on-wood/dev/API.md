@@ -21,7 +21,7 @@ returns `[]`, `false` or `null` and changes nothing.
    `setRow`/`canMove` stay free until the bell, orders or not.
    `startTurn` has already thrown the turn's die: `fight.die`, `fight.extra {milktooth|knuckle: {die,value}}`, event `throw{die,extra}`.
 2. `ringBell(run)` -> events (currently empty); sets `fight.ringing`.
-3. Loop: `nextOrder(run) -> run.roll|null` (no throw: the turn's die; retargets or skips on its own) ->
+3. Loop: `nextOrder(run) -> run.roll|null` (no throw: the turn's die; an order whose target has died is lost, `{t:"lost"}` in the optional second argument; one that is only out of reach takes another) ->
    `applyAction(run)` -> events. **No knock in a fight** (`knock` returns null unless `run.roll.kind === "board"`).
 4. When `nextOrder` returns null and `!fight.over`: `endTurn(run)`.
 On load: `fight.ringing` with `run.roll` -> `applyAction`; without -> `nextOrder`. If `run.fight.over` -> `finishFight`.

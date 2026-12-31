@@ -199,7 +199,7 @@ small jolt of the view, which follows it for a moment. A six rings the bell by i
 2. Each of your pieces may be **moved between your two rows freely until the bell**, and is given **one order**: Attack, Guard, or a
    skill that is ready. A number on each piece shows its place in the order, a line of moving dots what it goes for: **red** deals damage, **green** heals, **blue** is any other help
    for one of yours, **purple** only leaves something bad on them. The chosen order and whoever it can reach glow in the same colour; once the pointer moves on, the order's button lets clicks through to whoever stands behind it. Orders can be changed or taken back.
-3. The bell, then the throw. **Your pieces act in the order you chose,** without another pause: name and sum in one, a step, the blow. A turn with three orders takes about 14 seconds with the enemies' answer; a click makes it faster. A target that has fallen is replaced by the next.
+3. The bell, then the throw. **Your pieces act in the order you chose,** without another pause: name and sum in one, a step, the blow. A turn with three orders takes about 14 seconds with the enemies' answer; a click makes it faster. **An order whose target has died is lost** (*Target gone*), and costs no cooldown: whom to kill with how many is part of the plan. If the target stands but can't be reached any more, the blow goes to another.
    Then enemies act front row first, left to right. Then statuses tick, cooldowns go down by one, Guard goes.
 
 **Every statue has an Attack of its own** (`BASIC`, by head). It never rests, uses the die, and does one small thing besides its damage. Its name and icon stand on the order; relics and

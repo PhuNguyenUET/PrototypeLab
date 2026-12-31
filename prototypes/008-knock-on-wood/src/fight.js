@@ -1041,7 +1041,9 @@ export function throwTurn(run) {
   for (const x of Object.values(f.extra)) x.value = 1 + randInt(run, x.die);
   return [{ t: "throw", die: f.die, extra: Object.values(f.extra) }];
 }
-/** Another target when the chosen one is gone. */
+/** Whoever or whatever row this order was for has died since. */
+const targetDead = (run, target) => { const f = run.fight; return target in D.ROW ? !f.foes.some((e) => e.row === target) : !f.foes.some((e) => e.key === target) && !f.pieces[target]; };
+/** Another target when the chosen one still stands but can't be reached any more. */
 function retarget(run, pid, id, legal) {
   if (!legal.length) return null;
   const skill = skillFor(run, pid, id);
@@ -1049,8 +1051,8 @@ function retarget(run, pid, id, legal) {
   if (skill?.target === "enemyRow") return legal[0];
   return legal.reduce((a, b) => (foe(run, b).hp < foe(run, a).hp ? b : a));
 }
-/** While ringing: takes the next order, with the turn's die. run.roll, or null when nothing is left. */
-export function nextOrder(run) {
+/** While ringing: takes the next order, with the turn's die. run.roll, or null when nothing is left. An order whose target has died is lost: {t:"lost", who, id} in events. */
+export function nextOrder(run, events = []) {
   const f = run.fight;
   if (!f || !f.ringing || f.over || f.offer) return null;
   if (run.roll?.kind === "fight") return run.roll;
@@ -1061,6 +1063,7 @@ export function nextOrder(run) {
     const skill = skillFor(run, o.pid, o.id);
     let target = o.target;
     if (target !== null) {
+      if (targetDead(run, target)) { if (!o.rep) events.push({ t: "lost", who: o.pid, id: o.id }); continue; }
       const legal = targetsFor(run, o.pid, o.id);
       if (!legal.includes(target)) target = retarget(run, o.pid, o.id, legal);
       if (target === null) continue;

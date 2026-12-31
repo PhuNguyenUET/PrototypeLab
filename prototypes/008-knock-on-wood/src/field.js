@@ -880,6 +880,7 @@ async function play(events) {
         await beat(0.2);
         break;
       }
+      case "lost": if (u) { A.play("creak", { gain: 0.14, rate: 1.2, dur: 0.4, pos: u.g.position.toArray() }); U.floater(over(u), [U.ico("target"), D.UI.lost], "guard"); refresh(); await beat(0.45); } break;
       case "miss": if (u) { if (e.why === "ward") { await home(); rock(u, 0.2); A.play("knock2", { gain: 0.3, low: 700, pos: u.g.position.toArray() }); } U.floater(over(u), e.why === "ward" ? [U.ico("ward"), "Ward"] : "nothing", "guard"); await beat(0.3); } break;
       case "heal": if (u) { u.hp = e.hp; if (e.n > 0) { U.floater(over(u), [U.ico("heal"), "+" + e.n], "heal"); tag(u); await beat(0.25); } } break;
       case "guard": if (u) { u.guard = e.guard; tag(u); if (e.n > 0) { A.clack(u.g.position.toArray(), 0.2); U.floater(over(u), [U.ico("shield"), "+" + e.n], "guard"); await beat(0.2); } } break;
@@ -1011,7 +1012,9 @@ async function ring() {
   Clearing.eyes(true);
   for (;;) {
     if (gone()) return;
-    if (!r.fight.over && (r.roll?.kind === "fight" || R.nextOrder(r))) {
+    const lost = [], on = !r.fight.over && (r.roll?.kind === "fight" || R.nextOrder(r, lost));
+    if (lost.length) { commit(); await play(lost); if (gone()) return; }
+    if (on) {
       commit();
       const roll = r.roll, u = unit(roll.pid);
       F.acting = u;

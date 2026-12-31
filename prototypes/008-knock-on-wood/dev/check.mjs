@@ -10,6 +10,19 @@ import { PATHS } from "../src/paths.js";
 // ---------- the boards: 500 seeds, acts 1 to 3 ----------
 const wrong = (msg) => { console.error("FAIL (board): " + msg); process.exit(1); };
 const tally = {};
+// an order whose target has died is lost: it doesn't look for another
+for (let seed = 1; seed <= 20; seed++) {
+  const r = R.newRun(seed, R.freshMeta()), lost = [];
+  R.startFight(r, "fight", ["hare", "owl"]);
+  const [a, b] = r.fight.foes;
+  Object.assign(a, { hp: 1, guard: 0, st: {} });
+  const left = [b.hp, b.guard].join();
+  for (const p of r.party) if (!R.setOrder(r, p, "attack", a.key)) wrong("no order for " + p);
+  R.ringBell(r);
+  let n = 0;
+  while (R.nextOrder(r, lost)) { R.applyAction(r); n++; }
+  if (n !== 1 || lost.map((e) => e.t + e.who).join() !== r.party.slice(1).map((p) => "lost" + p).join() || b.hp !== +left.split(",")[0]) wrong(`orders at a dead target: ${n} went on, ${JSON.stringify(lost)}`);
+}
 for (let seed = 1; seed <= 500; seed++) for (let act = 0; act < 3; act++) {
   const meta = R.freshMeta();
   if (seed % 2) meta.runs = 1;
