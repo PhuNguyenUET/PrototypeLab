@@ -4,10 +4,12 @@ import * as W from "./world.js";
 import * as A from "./audio.js";
 import * as M from "./minis.js";
 import * as T from "./table.js";
+import * as R from "./rules.js";
 import * as D from "./data.js";
 import * as Goods from "./goods.js";
 import * as Telly from "./telly.js";
 import { nameOf, aboutLoot } from "./night.js";
+import * as Diary from "./diary.js";
 import { V } from "./make.js";
 import { room } from "./rooms.js";
 import { flicker, END } from "./girl.js";
@@ -115,8 +117,16 @@ export function parlour(ctx) {
     say("clock");
   } });
   // the portrait is pushed from behind
-  const portrait = keep(P.portrait);
+  let told = false;
+  const portrait = keep(P.portrait), hers = (ctx.hers ||= R.shadePicture(meta)); // for as long as you walk through the house this time
+  if (hers) back.push(Diary.change(portrait));
   r.thing({ at: V(0.585, 1.46, -2.66), label: X.portrait, reach: 1.8, fn: async () => {
+    if (hers) { // that isn't the picture that hung here
+      if (!meta.shade) { meta.shade = true; ctx.commit(); }
+      A.play("breath", { gain: 0.2, rate: 0.5, dur: 2.4, pos: [0.58, 1.46, -2.7] }); A.play("toll", { gain: 0.09, rate: 0.45, delay: 0.3 });
+      return ctx.say(D.SHADE.say, { hold: 7 });
+    }
+    if (meta.shade && !told) { told = true; if (R.hint(meta, "shadeAfter")) { ctx.commit(); return ctx.say(D.SHADE.after, { hold: 4.5 }); } }
     const z = portrait.position.z, a = portrait.rotation.z;
     A.play("squeak1", { gain: 0.3, rate: 0.5, pos: [0.58, 1.46, -2.7] });
     say("portrait");

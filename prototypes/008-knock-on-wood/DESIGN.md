@@ -517,6 +517,17 @@ the door is not an ending:** the door opens, and behind it is the hall.
 Statues (from then on they can be met on the boards), family things (dice, a second chance),
 things for the pieces, things for the house, keys, and the friends' belongings. One thing each, `LOOT` in `data.js`.
 
+
+### The torn diary, and the picture
+
+The woman who owned the house before went missing. Ten torn pages of her diary (`DIARY`, `diary.js`) lie in ten rooms, never on the first walk: the first on the second walk in the hall,
+then about one a game as rooms open, the last three only after wins. Picked up, a page is read on the screen as paper (`leaf.js`: worked out point by point, with a pen sketch of hers), and then kept
+in the diary on the chest in the hall, where all of them can be leafed through; it says where pages are missing. They tell where the game comes from: a toymaker, his daughter's ninth birthday, three guests
+who didn't come, a girl who was never seen again, and a game that he nailed shut. What he did is never said, only that nobody thought of looking in the game. Her name is not in it: that is for the attic.
+Pages can be missed without losing anything but the story.
+
+**The picture.** From the fourth game on, the portrait in the parlour is the shadow of the girl, with the two eyes she has in the mirror, until you have looked at it once. It stays that for the rest of this walk; the next time it is the old one again, for good.
+
 ## The way to the last board
 
 Winning is not enough, and neither is searching. Everything hangs on something else:
@@ -746,8 +757,8 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/house.js`, `feet.js`, `story.js`, `unease.js`, `audio.js`, `ui.js`, `main.js` | On foot; its keys; endings; director; sound; interface; flow |
 | `src/film.js`, `opening.js`, `loss.js`, `title.js` | Shots, cuts and captions; the opening; the loss scene; the picture behind the menu |
 | `src/make.js`, `box.js`, `things.js`, `keep.js` | Tools for turned, swept and cut shapes; the box, its nails, the doors; every relic, the Buttons, bell and candle; what you carry, on the table |
-| `src/night.js`, `rooms.js`, `hall.js`, `oldroom.js`, `places.js`, `upstairs.js`, `attic.js`, `clues.js`, `goods.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
-| `src/altar.js`, `telly.js`, `sets3.js`, `three.js`, `team.js` | The altar's hall; the television; more sets with the boxes and the chest; choosing three at the table; who stands where |
+| `src/night.js`, `rooms.js`, `hall.js`, `oldroom.js`, `places.js`, `upstairs.js`, `attic.js`, `clues.js`, `goods.js`, `diary.js`, `leaf.js`, `window.js` | The house between games: flow, building rooms, the rooms, puzzles, found things, windows |
+| `src/small.js`, `altar.js`, `telly.js`, `sets3.js`, `team.js` | The models of the small finds; the altar's hall; the television; more sets with the boxes and the chest; who stands where |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
 | `src/stalk.js` | The later bosses on their own boards: the shadow from below, what it says and changes |
 | `src/ahead.js` | Where a throw leads: dots, rings and signs on the board |

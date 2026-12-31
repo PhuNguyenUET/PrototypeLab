@@ -11,6 +11,7 @@ import { hall, cabinet } from "./hall.js";
 import { PLACES, ready as carved } from "./places.js";
 import { UPSTAIRS } from "./upstairs.js";
 import { ATTIC, letterIn } from "./attic.js";
+import * as Diary from "./diary.js";
 import { parlour, fill } from "./oldroom.js";
 import { haunt } from "./haunt.js";
 
@@ -80,12 +81,14 @@ async function go(id, from = null, { dur = 0.7, quiet = false } = {}) {
   now = null;
   await Promise.all([Goods.need(Goods.NEED[id] || []), W.loadModels(null, Goods.MODELS[id] || [])]);
   await M.load(Goods.MINIS.filter((n) => !M.ready(n)));
+  if (id === "parlour" && R.shadePicture(ctx.meta)) await Diary.shadow(ctx.P.painted).catch(() => {});
   if (id === "workshop") await carved();
   if (id === "hall" || id === "parlour") await fill(ctx.P, ctx.meta);
   if (gen !== G.gen) return;
   const r = (now = BUILD[id](ctx));
   r.id = id;
   letterIn(ctx, r);
+  Diary.pageIn(ctx, r);
   W.scene.add(r.group);
   r.group.traverse((o) => { if (o.userData.moon) { r.pane = o.userData; r.pane.moon.intensity = r.pane.level; r.pane.state.flash = 0; } });
   const s = r.start?.(from) || { x: 0, z: 0, yaw: 0 };

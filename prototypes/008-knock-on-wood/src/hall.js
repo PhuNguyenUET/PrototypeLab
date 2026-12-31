@@ -11,6 +11,7 @@ import { aboutRole, nameOf } from "./night.js";
 import { V, rbox, turn, sweep, put, metal, wood, plain, drawn } from "./make.js";
 import { room, rnd, motes, seen } from "./rooms.js";
 import { painting, turnRound, sideDoor } from "./clues.js";
+import * as Diary from "./diary.js";
 import { show } from "./oldroom.js";
 
 const { THREE, G, surface, model, wait, tween } = W;
@@ -297,6 +298,7 @@ export function hall(ctx) {
   const commode = r.put(model("GothicCommode_01", { h: 0.86 }), 4.55, 0, HALF - 0.27, Math.PI, true);
   const top = new THREE.Box3().setFromObject(commode).max.y;
   ctx.lay(r, "tin", 4.5, top, HALF - 0.28, { ry: 0.4 });
+  Diary.bundle(ctx, r, 4.86, top, HALF - 0.3, 2.9);
   const end1 = doors.length ? at[0].x + 1.05 : 5.9;
     r.candle(4.28, top, HALF - 0.24, { h: 0.12, rad: 0.015, dish: true });
   if (ctx.left("hall").includes("knocker")) {

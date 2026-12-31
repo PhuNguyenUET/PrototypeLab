@@ -757,6 +757,55 @@ export const HUNG = { order: ["nightmare", "ophelia", "fiddler", "hammer"], vers
 export const HALFPAST = [7, 20]; // what the clock in the study has to say. It is in the drawing on the nursery wall
 /** Her name, and the block that each letter of it is on. */
 export const HER = [..."AGNES"], HER_LETTERS = HER.map((l) => "letter" + l);
+/**
+ * The torn diary of the woman who owned the house until she went missing, in her order. place: the room its page lies in;
+ * runs, or wins / boss4: what has to be so. Never on the first walk. Her name isn't in it: that is what the attic is for.
+ */
+export const DIARY = {
+  house: { place: "hall", when: { runs: 2 }, date: "3 October", text: [
+    "The house is mine since this morning. It is too big for one person, and it was too cheap. The agent wouldn't come in. He gave me the keys over the gate.",
+    "I have hung Mother's portrait in the parlour, so that there is a face I know.",
+    "There is an attic. Somebody has papered over the door to it."] },
+  table: { place: "dining", when: { runs: 3 }, date: "11 October", text: [
+    "I laid the table for one. When I came back from the kitchen it was laid for four.",
+    "I live alone. I have counted the cups and locked the cupboard.",
+    "At night something small rolls across the floor above me. It rolls, and it stops. Then there are steps, light ones. Never more than six."] },
+  shadow: { place: "nursery", when: { runs: 4 }, date: "19 October", text: [
+    "I saw it today, in full daylight. A black shadow in the nursery door, no taller than my shoulder. I thought that it was mine.",
+    "I put my hand up. It didn't.",
+    "By the time I had fetched the lamp it was gone. Tonight it was in the hall mirror, behind me. There was nobody behind me."] },
+  box: { place: "cabinet", when: { runs: 5 }, date: "24 October", text: [
+    "I cut the paper away and went up to the attic. There is nothing up there but a box. It is a board game, an old one, carved by hand, and somebody has nailed it shut.",
+    "I counted the nails. So many, for a toy. Half of them are bent. Whoever did it was in a great hurry.",
+    "I put my ear to the lid and knocked, I don't know why. Something knocked back."] },
+  toymaker: { place: "study", when: { runs: 6 }, date: "2 November", text: [
+    "I have been to the library. A toymaker built this house. He had a daughter. On her ninth birthday he set the table for her and three friends, and nobody came.",
+    "She was never seen again after that evening. He told people that she had gone to stay with an aunt. There was no aunt.",
+    "He finished one last game that winter. He never sold it."] },
+  police: { place: "cellar", when: { runs: 8 }, date: "9 November", text: [
+    "The old papers say that the police dug up the garden, and then the cellar. They found nothing, and had to let him go.",
+    "One of them remembered him sitting at the table the whole time, with both hands flat on the lid of a box, as if it might open.",
+    "They looked under every floor in this house. Nobody thought of looking in the game."] },
+  opposite: { place: "garden", when: { runs: 10 }, date: "15 November", text: [
+    "It isn't the house. It is the box. Wherever I put it, that is where she is.",
+    "I have pulled the nails out. I thought that if somebody opened it, she could go.",
+    "She sat down across from me. She has no face, only the dark where it should be, and two eyes in it. I had expected her to be sad. She isn't sad. I have never seen anybody so angry sit so still. She pushed the die over to my side."] },
+  bench: { place: "workshop", when: { wins: 1 }, date: "16 November", text: [
+    "His own book was under the bench. I wish I hadn't read it.",
+    "“She cried because nobody came,” he writes. “I have made it quiet. I have made her a place where nobody can leave the table before the end.” All that winter he heard her knocking.",
+    "The last thing in it is that he is going to sit down and play with her, so that it stops. After that the pages are empty. I think that I have met him. He is on the last board."] },
+  nailed: { place: "bedroom", when: { wins: 2, boss4: 1 }, date: "20 November", text: [
+    "The boy who brings the milk saw the board, and sat down before I could say anything. This morning there is a new piece in the box. I know that way of standing, with one shoulder up.",
+    "She will do it to anybody who sits down. Somebody took everything from her at a table. She is only taking it back.",
+    "I have nailed it shut again and carried it up. If you find this, leave it where it is."] },
+  last: { place: "attic", when: { boss4: 1 }, date: "No date", text: [
+    "The nails were on my pillow this morning, all of them, in a row.",
+    "He scratched her name out of everything he kept. I don't think that anybody has said it aloud since. I have nearly put it together. If somebody called her by it, she might remember that she was more than angry. Her name is"],
+    torn: "The rest is in another hand. A child's." },
+};
+export const DIARY_TEXT = { page: "A torn page", name: "The torn diary", away: "Put it away", before: "The page before", next: "The next page", gap: "Some pages are missing here.", kept: "A page of somebody's diary. You put it on the chest in the hall." };
+/** The portrait in the parlour is once somebody else, until you have looked at it. */
+export const SHADE = { runs: 4, say: "You were sure that this wasn't the picture that hung here. It is only the shadow of a girl. You feel a chill just by looking at it.", after: "It is the old portrait again. You don't go any nearer." };
 /** What somebody wrote down in the study, sheet by sheet; and a list in your own room. */
 export const JOURNAL = [
   "It can only be played by four. I have tried it with three. It put somebody in the empty chair, so as not to be rude.",

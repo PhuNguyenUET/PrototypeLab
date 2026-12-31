@@ -142,6 +142,12 @@ console.log("every encounter fought OK");
   const run = R.newRun(6, meta);
   if (run.party.join() !== "brute,wizard,priest" || !run.found.includes("shield") || run.heirlooms.milktooth !== 2 || C.relicRoom(run) !== D.RELIC_MAX + 3) wrong("what was found does not work");
   meta.bring = null;
+  // the diary: never on the first walk, every page has a room and comes in the end
+  const fresh = R.freshMeta(); fresh.runs = 1;
+  if ([...Object.keys(D.PLACES), "cabinet"].some((p) => R.pageAt(fresh, p)) || R.shadePicture(fresh)) wrong("the diary on the first walk");
+  fresh.runs = 12; Object.assign(fresh.tally, { wins: 2, boss4: 1 });
+  for (const p of [...Object.keys(D.PLACES), "cabinet"]) { const id = R.pageAt(fresh, p); if (id) R.takePage(fresh, id); }
+  if (R.diaryPages(fresh).join() !== Object.keys(D.DIARY).join()) wrong("diary: " + R.diaryPages(fresh));
   // the Carver falls: an ending only when nothing holds the door
   for (const nails of [0, 1]) {
     const r = R.newRun(7, meta);

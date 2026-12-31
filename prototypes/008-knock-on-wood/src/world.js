@@ -753,6 +753,7 @@ export function buildParlour() {
   const painted = loadTexture(asset("textures/portrait.webp"));
   painted.colorSpace = THREE.SRGBColorSpace;
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.396, 0.504), new THREE.MeshStandardMaterial({ map: painted, roughness: 1, envMapIntensity: 0, emissive: 0xffffff, emissiveMap: painted, emissiveIntensity: 0.035 }));
+  pic.userData.painted = true;
   pic.position.set(0, -0.004, 0.0098);
   canvasNode.parent.add(pic);
   canvasNode.visible = false;
@@ -760,6 +761,7 @@ export function buildParlour() {
   const frame = portrait.getObjectByName("fancy_picture_frame_02");
   frame.material = frame.material.clone();
   frame.material.color.set(0x8f7448);
+  P.painted = painted;
   P.portrait = b.put(portrait, 0.585, 1.46, -2.72, 0, false);
 
   P.picture = b.put(model("hanging_picture_frame_01", { h: 0.7 }), -2.5, 1.25, -1.75, Math.PI / 2, false);

@@ -75,3 +75,20 @@
 /* Lines appear a syllable at a time. The room for it is there from the start, so nothing moves. */
 .syl { opacity: 0; transition: opacity 0.07s; white-space: pre-wrap; }
 .syl--on { opacity: 1; }
+/* a question under what is held up: which one goes back */
+.lifted [hidden] { display: none; }
+.lifted__title { font-size: 22px; color: #ffd28a; }
+.lifted__ask { display: flex; gap: 14px; pointer-events: auto; }
+/* what a find does, under its name */
+.walk__does { display: block; margin-top: 3px; font-size: 17px; font-style: normal; color: #ffd28a; }
+.walk__does .term { color: inherit; border: 0; }
+.walk__prompt--find { top: calc(50% + 70px); }
+/* a torn page of the diary, held up to be read. --leaf: how high it is; everything on it goes by that */
+.reading { --leaf: min(100vh - 150px, 122vw); gap: 8px; overflow: hidden; }
+.leaf { flex: none; box-sizing: border-box; width: calc(var(--leaf) * 0.741); height: var(--leaf); padding: calc(var(--leaf) * 0.07) calc(var(--leaf) * 0.075) 0 calc(var(--leaf) * 0.1); background: center / 100% 100% no-repeat; filter: drop-shadow(0 14px 26px #000c); transform: rotate(-0.6deg); }
+.leaf__text { filter: url("#kow-ink"); color: #21120a; font: italic calc(var(--leaf) * 0.031)/1.42 "Kow Figures", "IM Fell", Georgia, serif; text-align: left; }
+.leaf__text span { display: inline-block; }
+.leaf__text p { margin: 0 0 calc(var(--leaf) * 0.016); }
+.leaf .leaf__date { margin: 0 0 calc(var(--leaf) * 0.02); color: inherit; font: inherit; font-size: 1.12em; text-align: right; }
+.reading__note { min-height: 1.3em; margin: 0; color: #cbb993; font-size: 17px; font-style: italic; }
+.reading__row { display: flex; align-items: center; gap: 14px; }

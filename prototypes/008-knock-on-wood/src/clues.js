@@ -126,7 +126,7 @@ export const digitDraw = (x, d, cx, cy, s) => { x.font = `bold ${Math.round(s * 
 // Who is in the mirrors: you, and you are a shadow; and one more, who only comes when you keep still. They are seen through
 // the glass as if there were a room behind it. There is one pair of them, and whichever mirror you stand at has them.
 let she = null;
-const EYES = [[-0.031, 0.078, 0.098], [0.031, 0.078, 0.098]];
+export const EYES = [[-0.031, 0.078, 0.098], [0.031, 0.078, 0.098]];
 async function other() {
   if (she) return she;
   she = { ready: false, of: null };

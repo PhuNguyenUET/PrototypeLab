@@ -107,6 +107,8 @@ An act's sub-choice (reward, sharpen, keepsake, carve, piece) is pushed BEFORE t
 - HP and damage of an enemy: `ENEMIES[id]` × `ACTS[act].hp|dmg` × the encounter's own `k|d` (`fight.k`, `fight.d`).
 - `run.refit`: saved runs from before the numbers were set anew are scaled once when they are loaded (`refit` in `meta.js`, `REFIT`).
 - `dev/sim.mjs CAMPAIGNS careful`: progress, turns, HP lost, "how it feels", every encounter. `THREADS` limits it, `TUNE='D.ACTS[0].dmg=0.9'` tries a number.
+- Who plays: `bringing(meta)` the three, `bring(meta, id, out)` changes one (only `D.BRING`), `meet(run, n)` draws statues by the odds of `D.MEET`.
+- Between boards: `smallFinds(run)` what lies there, `takeFind(run, id)`, `smallKept(run)` those on the table. Diary: `pageAt(meta, place)`, `takePage(meta, id)`, `diaryPages(meta)`; `shadePicture(meta)`.
 - `dev/worth.mjs GAMES relics|skills|statues`: what each one is worth when it is there from the start.
 - `dev/check.mjs SECONDS [first game]`: random play; every rule, save and load.
 

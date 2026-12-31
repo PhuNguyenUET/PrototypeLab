@@ -86,6 +86,16 @@ export function hang(meta, id) {
   meta.hung.push(id);
   return true;
 }
+// ---------- the torn diary ----------
+const due = (meta, when) => Object.entries(when).some(([k, n]) => (k === "runs" ? meta.runs : meta.tally[k] || 0) >= n);
+/** The page that lies in a room now, or null. Never on the first walk. */
+export const pageAt = (meta, place) => (meta.runs > 1 && Object.keys(D.DIARY).find((id) => D.DIARY[id].place === place && !meta.diary?.[id] && due(meta, D.DIARY[id].when))) || null;
+export const takePage = (meta, id) => { (meta.diary ||= {})[id] = true; };
+/** Those that have been found, in her order. */
+export const diaryPages = (meta) => Object.keys(D.DIARY).filter((id) => meta.diary?.[id]);
+/** Whether the portrait in the parlour is hers: from the fourth game on, until it has been looked at. */
+export const shadePicture = (meta) => !meta.shade && meta.runs >= D.SHADE.runs;
+
 /** After a game: at most one new place; if none is due, something small lies in one you know. Returns {place} or {drift}. */
 export function changeHouse(meta) {
   const due = Object.keys(D.PLACES).filter((id) => !meta.rooms.includes(id) && Object.entries(D.PLACES[id].when).some(([k, n]) => meta.tally[k] >= n));
