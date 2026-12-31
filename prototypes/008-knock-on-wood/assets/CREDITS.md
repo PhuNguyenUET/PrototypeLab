@@ -263,10 +263,12 @@ All by Kevin MacLeod (<https://incompetech.com>), licensed under Creative Common
 | `m_fight3.ogg` | "Bent and Broken" | Fights, act 3 |
 | `m_fight4.ogg` | "SCP-x4x (Mind Leech)" | Fights, act 4 |
 | `m_elite.ogg` | "Western Streets" | Elites |
-| `m_idol.ogg` | "Grim Idol" | Boss 1 |
-| `m_saint.ogg` | "Darkest Child" | Boss 2; the last fight, third phase |
-| `m_choir.ogg` | "Rites" | Boss 3; the last fight, second phase |
-| `m_carver.ogg` | "Eternal Terminal" | Boss 4 |
+| `m_boss1.ogg` | "Unseen Horrors" | Boss 1 |
+| `m_boss2.ogg` | "Metaphysik" | Boss 2 |
+| `m_boss3.ogg` | "Ice Demon" | Boss 3 |
+| `m_boss4.ogg` | "Giant Wyrm" | Boss 4 |
+| `m_choir.ogg` | "Rites" | The last fight, second phase |
+| `m_saint.ogg` | "Darkest Child" | The last fight, third phase |
 | `m_camp.ogg` | "The Path of the Goblin King" | Camp |
 | `m_pedlar.ogg` | "Waltz of the Carnies" | The Pedlar |
 | `m_event.ogg` | "Nervous" | Events |
