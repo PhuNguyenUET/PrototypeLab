@@ -159,6 +159,8 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .hp span { position: relative; display: block; text-align: center; font-size: 15px; line-height: 15px; color: #fff2d6; text-shadow: 0 1px 1px #000; }
 .unit__marks { display: flex; gap: 5px; align-items: center; font-size: 17px; min-height: 0; }
 .unit__marks .stat { pointer-events: none; }
+.unit__marks .mark--brew { pointer-events: auto; color: #c79be8; }
+.stat--brew { color: #6d2f96; }
 .pip { color: #e9c77f; width: 17px; height: 17px; }
 .pip--resting { opacity: 0.3; }
 .unit--acted .unit__name, .unit--acted .pip { opacity: 0.55; }
@@ -224,10 +226,6 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .knock__left { background: var(--red); color: #ffeccc; border-radius: 50%; min-width: 1.35em; text-align: center; }
 .way { font-size: 15px; }
 /* where the throw leads */
-.ahead { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.28em 0.7em; font-size: 15px; line-height: 1.1; white-space: nowrap; pointer-events: none; animation: ahead 0.3s 0.12s ease-out both; }
-.ahead b { font-weight: 500; }
-.paper.ahead--stop { color: var(--red); }
-@keyframes ahead { from { opacity: 0; } }
 
 /* ---------- words ---------- */
 .paper.tip { position: absolute; left: 0; top: 0; max-width: calc(300px * var(--ui, 1)); padding: 9px 14px; font-size: calc(16px * var(--ui, 1)); display: grid; gap: 3px; clip-path: none; }
@@ -464,6 +462,7 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .does__line > svg { width: 20px; height: 20px; color: #4c2a14; }
 .does__line--rest { font-style: italic; opacity: 0.8; }
 .does__title { display: flex; align-items: center; gap: 6px; font-size: 1.1em; }
+.does__title--rare { color: #7c1d12; }
 .does__title svg { width: 18px; height: 18px; }
 .does__title:not(:first-child) { margin-top: 5px; }
 .term { white-space: nowrap; border-bottom: 1.5px dotted #7c1d12; color: #7c1d12; cursor: help; }

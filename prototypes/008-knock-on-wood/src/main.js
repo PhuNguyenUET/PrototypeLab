@@ -339,7 +339,7 @@ async function turn() {
     await T.throwDie(roll.die);
     if (gen !== G.gen) return;
     Unease.roll(true);
-    Ahead.show(run, roll.value, squareName); // where that leads, as long as you can still say no
+    Ahead.show(run, roll.value); // where that leads, as long as you can still say no
     const again = await T.knockWindow(roll.value, roll.fixed ? 0.9 : taught ? 4.5 : 2.4, first ? D.HINTS.knock : null);
     if (gen !== G.gen) return;
     if (!again || roll.fixed) break;
@@ -374,7 +374,7 @@ async function fork(p) {
   const mats = [];
   let pick;
   const chosen = new Promise((resolve) => { pick = resolve; });
-  Ahead.show(run, p.left, squareName); // where the rest of the throw leads, on either side
+  Ahead.show(run, p.left); // where the rest of the throw leads, on either side
   const light = (i) => { mats.forEach((m, j) => { m.opacity = i === j ? 0.95 : 0.55; }); Ahead.light(run, i < 0 ? null : p.options[i]); };
   p.options.forEach((id, i) => {
     // the arrow lies along the carving, where the two ways part

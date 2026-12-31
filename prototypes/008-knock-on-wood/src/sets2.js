@@ -434,7 +434,7 @@ export const MORE = {
     },
     near(n) { const s = S(); s.near = n; const [x, z, r] = [[0.62, -1.5, 0], [-0.98, -0.3, 0.6], [-1.02, 0.5, 1.5], [-0.42, 1.18, 2.4]][n]; s.it.position.set(x, 0, z); s.it.rotation.y = r; },
     update(d) { this.near(Math.min(3, d.step || 0)); const t = D.EVENTS.tv.watch.near[d.step]; if (t) U.line(t, { cls: "verse", hold: 4 }); },
-    place: { watch: { at: [2.12, 0.375, -1.55], r: 0.2, h: 0.36, y: -0.1 }, leave: { at: [2.02, -0.03, -1.36], r: 0.06, h: 0.08, y: -0.08, below: true } },
+    place: { watch: { at: [2.06, 0.0, -1.57], r: 0.2, h: 0.3, below: true }, leave: { at: [2.02, -0.03, -1.36], r: 0.06, h: 0.08, y: -0.08, below: true } },
     async watch(act, ev, info) {
       const s = S(), u = s.mat.uniforms, taken = ev.find((e) => e.t === "taken"), caught = taken || ev.some((e) => e.t === "gripped");
       St.view(2.2, { pos: [1.58, 1.06, -1.06], look: [2.2, 0.9, -1.63], fov: 33 });

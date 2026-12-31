@@ -2,10 +2,7 @@
 // something doesn't let you past. The rules say where that is (rules.js, ahead); this only draws it.
 import * as W from "./world.js";
 import * as T from "./table.js";
-import * as U from "./ui.js";
-import * as M from "./minis.js";
 import * as R from "./rules.js";
-import * as D from "./data.js";
 
 const { THREE, G } = W;
 const WARM = 0xffc873, RED = 0xff4a2c, GAP = 0.0135;
@@ -18,8 +15,8 @@ function points(run, from, to) {
   const n = run.nodes[from], way = n.via?.[n.next.indexOf(to)] || [], a = T.nodeWorld(from), b = T.nodeWorld(to);
   return [a, ...way.map(([x, z]) => new THREE.Vector3(x * T.SIDE, a.y, z * T.SIDE)), b];
 }
-/** value: how many squares. names: what a square is called, if you know it. */
-export function show(run, value, names = () => "") {
+/** value: how many squares. */
+export function show(run, value) {
   clear();
   if (G.auto || !run || !(value > 0)) return;
   const { legs, ends } = R.ahead(run, value), g = new THREE.Group(), dots = [];
@@ -48,13 +45,6 @@ export function show(run, value, names = () => "") {
     for (const [a, b, k] of [[0.0335, 0.0375, 1], [0.0375, 0.049, 0.26]]) { const m = new THREE.Mesh(new THREE.RingGeometry(a * big, b * big, 56).rotateX(-Math.PI / 2), flat(color)); m.userData.k = k; m.renderOrder = 3; ring.add(m); }
     ring.position.copy(T.nodeWorld(e.id)).setY(T.BOARD_Y + 0.0066);
     g.add(ring);
-    const name = names(e.id), tag = U.el("div", "paper ahead" + (e.stops ? " ahead--stop" : ""));
-    tag.append(U.ico(kind === "boss" ? "skull" : M.TILE_ICON[kind] || "arrow"));
-    if (name) tag.append(U.el("span", "", name));
-    if (e.stops && e.left) tag.append(U.el("b", "", D.UI.stops));
-    const high = kind === "boss" ? (run.act === D.LAST.act ? 0.4 : 0.21) : kind === "elite" ? 0.115 : run.nodes[e.id].stop || R.lastCamp(run, e.id) ? 0.1 : 0.035;
-    const at = T.nodeWorld(e.id).setY(T.BOARD_Y + high);
-    U.pin("ahead" + i, () => at, tag);
     return { ring, id: e.id };
   });
   T.T.root.add(g);
@@ -82,7 +72,6 @@ export function light(run, id) {
   if (now) now.lit = id === null ? null : new Set(R.after(run, id));
 }
 export function clear() {
-  U.unpinAll("ahead");
   if (!now) return;
   now.off();
   now.g.removeFromParent();

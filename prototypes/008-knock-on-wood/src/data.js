@@ -113,14 +113,15 @@ export const ROW = { front: 2, back: 2 };
 /** The numbers behind the posts above. */
 export const POST = { guard: 3, wizard: 1, hunter: 3, priest: 3, brute: 5, knight: 5, soldier: 2, doctor: 2, mourner: 1, minstrel: 7, chieftain: 3, headsman: 7, monk: 4 };
 
-// Loose heads, found or won. A head brings its attack, its reach and its skill.
+// Strange heads, found, won or at the blade. A piece with one keeps its own Attack number and reach, and nothing else of its own: the head brings a way to strike, one of its skills, and one of STROKES.
+// (atk and far are what a piece was given by one before that.)
 export const HEADS = {
-  skull:     { name: "Skull", atk: 3, far: true, skill: "rattle", text: "It has very good teeth. They were being looked after." },
-  goatskull: { name: "Goat's Head", atk: 6, skill: "butt", text: "It is still turning to look at things." },
-  deerskull: { name: "Deer's Head", atk: 3, far: true, skill: "startle", text: "It heard you a long time before you heard it." },
-  dollhead:  { name: "Doll's Head", atk: 2, far: true, skill: "lullaby", text: "The eyes shut when you lay it down. Mostly." },
+  skull:     { name: "Skull", atk: 3, far: true, skill: "rattle", skills: ["rattle", "gnash"], text: "It has very good teeth. They were being looked after." },
+  goatskull: { name: "Goat's Head", atk: 6, skill: "butt", skills: ["butt", "trample"], text: "It is still turning to look at things." },
+  deerskull: { name: "Deer's Head", atk: 3, far: true, skill: "startle", skills: ["startle", "ears"], text: "It heard you a long time before you heard it." },
+  dollhead:  { name: "Doll's Head", atk: 2, far: true, skill: "lullaby", skills: ["lullaby", "blink"], text: "The eyes shut when you lay it down. Mostly." },
 };
-export const SAW_HEADS = 3; // new heads to choose from at the blade, besides those in the case
+export const SAW_HEADS = 3; // strange heads to choose from at the blade; one in the case can make it more
 export const BARE = { name: "Headless", atk: 0, skill: null };
 
 // ---------------------------------------------------------------- skills
@@ -148,9 +149,13 @@ export const SKILLS = {
   dose:    { name: "Dose", icon: "rot", cd: 2, target: "enemy", base: 1, own: true, ops: [{ st: "rot", n: "roll" }], up: up(2) },
   phalanx: { name: "Phalanx", icon: "shields", cd: 2, target: "none", base: 1, own: true, ops: [{ guard: "roll", to: "all" }], up: up(3) },
   rattle:  { name: "Rattle", icon: "dull", cd: 2, target: "none", own: true, ops: [{ st: "dull", n: 1, to: "enemies" }], up: { ops: [{ st: "dull", n: 2, to: "enemies" }] } },
-  butt:    { name: "Butt", icon: "held", cd: 3, target: "enemy", base: 4, own: true, close: true, ops: [{ dmg: "roll" }, { st: "held", n: 1 }], up: up(0, 1) },
+  butt:    { name: "Butt", icon: "held", cd: 3, target: "enemy", base: 4, own: true, close: true, ops: [{ dmg: "roll" }, { st: "held", n: 1 }], up: up(4) },
   startle: { name: "Startle", icon: "hide", cd: 3, target: "ally", own: true, ops: [{ hide: 1, to: "target" }], up: up(0, 1) },
   lullaby: { name: "Lullaby", icon: "sleep", cd: 2, target: "enemy", own: true, ops: [{ st: "dull", n: 2 }, { st: "cracked", n: 1 }], up: { ops: [{ st: "dull", n: 3 }, { st: "cracked", n: 2 }] } },
+  gnash:   { name: "Gnash", icon: "tooth", cd: 3, target: "enemy", base: 1, own: true, ops: [{ dmg: "roll", hits: 2 }, { st: "cracked", n: 1 }], up: up(2) },
+  trample: { name: "Trample", icon: "crowd", cd: 3, target: "enemyRow", base: 3, own: true, ops: [{ dmg: "roll", to: "row" }, { st: "sharp", n: 1, to: "self" }], up: up(3) },
+  ears:    { name: "Ears Up", icon: "bell", cd: 3, target: "none", own: true, ops: [{ st: "steady", n: 3, to: "others" }, { hide: 1, to: "self" }], up: { ops: [{ st: "steady", n: 5, to: "others" }, { hide: 1, to: "self" }] } },
+  blink:   { name: "Blink", icon: "eye", cd: 4, target: "ally", base: 2, own: true, ops: [{ guard: "roll", to: "target" }, { st: "ward", n: 1, to: "target" }], up: up(3) },
   echo:    { name: "Again", icon: "again", cd: 3, target: "ally", own: true, ops: [{ again: 1 }], up: up(0, 1) },
   keen:    { name: "Keen", icon: "shields", cd: 3, target: "none", base: 2, own: true, ops: [{ guard: "roll", to: "front" }, { st: "sharp", n: 1, to: "front" }], up: up(3) },
   lunge:   { name: "Lunge", icon: "far", cd: 2, target: "enemy", base: 3, own: true, far: true, ops: [{ dmg: "roll" }, { hide: 1, to: "self" }], up: up(4) },
@@ -224,6 +229,41 @@ export const BASIC = {
   dollhead:  { name: "Stare", icon: "eye", vs: ["dull", "cracked"], n: 4, text: "Deals 4 more damage if the enemy has Dull or Cracked." },
   bare:      { name: "Attack", icon: "sword", text: "" },
 };
+/**
+ * What only a head from the blade brings: another Attack or another Guard, each better than any that is carved. It goes with that head.
+ * One of the two only. With another Guard comes the plain Attack of that head (BASIC); with another Attack, the Guard is the one that everybody has.
+ * As in BASIC, and: sweep (the whole row takes it), part (of the damage in each of the shots), drain (that part of the lost HP heals it), keen (Sharp for itself).
+ * guard: thorns, others (that part of it for all the others), stay (it lasts through the next turn), ward, wind (that part of it for its next order).
+ */
+export const STROKES = {
+  sweep:    { name: "Clean Sweep", icon: "axe", sweep: true, text: "All enemies in that row take the same damage." },
+  nails:    { name: "Three Nails", icon: "nail", shots: 3, part: 0.5, text: "Hits 3 times, for half of the damage each." },
+  swallow:  { name: "Long Swallow", icon: "drop", drain: 0.5, text: "Heals this piece for half of the HP the enemy loses." },
+  sentence: { name: "The Sentence", icon: "skull", vs: ["low"], n: 12, text: "Deals 12 more damage if the enemy is under half HP." },
+  grind:    { name: "Grindstone", icon: "sharp", keen: 2, text: "Then it gains 2 Sharp." },
+  wound:    { name: "Open Wound", icon: "cracked", st: ["cracked", 2], also: ["rot", 3], text: "Applies 2 Cracked and 3 Rot." },
+  outward:  { name: "Nails Outward", icon: "thorns", guard: true, thorns: 7, text: "It also gains 7 Thorns." },
+  roof:     { name: "One Roof", icon: "shield-wall", guard: true, others: 0.5, text: "Your other pieces gain half as much Guard." },
+  weight:   { name: "Dead Weight", icon: "hold", guard: true, stay: true, text: "Its Guard stays for the next turn as well." },
+  shut:     { name: "Shut Door", icon: "ward", guard: true, ward: 1, text: "It also gains 1 Ward." },
+  windup:   { name: "Wound Up", icon: "clock", guard: true, wind: 0.6, text: "Its next order gets more than half of that Guard on top." },
+};
+/** What the television teaches besides skills: something a piece does by itself, always. One to a piece. start: on it when a fight begins. guard, thorns: at the start of every turn. kill: Sharp for a kill. heal: after a fight that was won. */
+/** What is in the witch's bottles. no: what the piece can't do until it has fought on through that many fights. gift: what it gets then. */
+export const BREWS = {
+  tongue: { name: "For the Tongue", icon: "book", no: "skill", fights: 3, gift: { room: 1, options: 3 }, cant: "Can't use skills", why: "It can't use skills yet.", then: "Can hold 4 skills, and learns 1 of 3 new ones", done: "It has found its voice again. It isn't the only one in there." },
+  skin:   { name: "For the Skin", icon: "shield", no: "guard", fights: 3, gift: { guard: 7 }, cant: "Can't gain Guard", why: "It can't gain Guard yet.", then: "Guard +7", done: "The wood has closed again, harder than it was." },
+  hands:  { name: "For the Hands", icon: "sword", no: "attack", fights: 3, gift: { atk: 5 }, cant: "Can't use its Attack", why: "It can't use its Attack yet.", then: "Attack +5", done: "Its hands close. You can hear it from here." },
+  blood:  { name: "For the Blood", icon: "heart", no: "heal", fights: 3, gift: { max: 16 }, cant: "Can't be healed", why: "", then: "+16 max HP", done: "It has had enough. It has had more than there was in the bottle." },
+};
+export const HABITS = {
+  snow:    { name: "Snow", icon: "ward", start: { ward: 1 }, text: "Starts each fight with 1 Ward." },
+  repeat:  { name: "Repeat", icon: "sharp", start: { sharp: 2 }, text: "Starts each fight with 2 Sharp." },
+  testcard:{ name: "Test Card", icon: "shield", guard: 3, text: "Gains 3 Guard at the start of each turn." },
+  static:  { name: "Static", icon: "thorns", thorns: 3, text: "Gains 3 Thorns at the start of each turn." },
+  credits: { name: "Closing Credits", icon: "skull", kill: 1, text: "Each time it kills an enemy, it gains 1 Sharp." },
+  signoff: { name: "Good Night", icon: "heart", heal: 5, text: "Heals 5 HP after each fight you win." },
+};
 /** Put on one skill of one piece, for good; one to a skill. on: the skills it fits (enemy: aimed at one of them, roll: it has a number, quick: it rests a while but not long). */
 export const MODS = {
   splinters: { name: "Splinters", icon: "rot", on: "enemy", ops: [{ st: "rot", n: 4 }], text: "Also applies 4 Rot to the enemy." },
@@ -245,7 +285,7 @@ export const EDGES = {
   pass:    { name: "Passing It On", icon: "hand", pass: 4, text: "After it attacks, the next piece to act gets +4." },
   beat:    { name: "Keeping Time", icon: "clock", next: 5, text: "After it attacks, its next skill gets +5." },
 };
-export const SKILL_SLOTS = 3; // its own and two learnt
+export const SKILL_SLOTS = 3; // its own and two learnt; one more for a piece that has been given room (the altar, the witch, the camera)
 export const STATUS = {
   rot:     { name: "Rot", icon: "rot", text: "Loses that much HP each turn. Then it drops by 1." },
   cracked: { name: "Cracked", icon: "cracked", text: "Takes 50% more damage from every hit. Drops by 1 each turn." },
@@ -395,7 +435,7 @@ export const ACTS = [
       { foes: ["wolf", "wolf"], rung: 3, tag: "swarm", title: "They hunt in shifts.", rule: "waves", waves: [["wolf", "wolf", "boar"]], k: 0.6, d: 0.7 },
       { foes: ["hand", "owl", "deer"], rung: 3, tag: "trick", title: "Who put the lamp out?", rule: "dark", k: 1.42, d: 0.7 },
     ] },
-  { key: "chapel", hp: 1.2, dmg: 1.12, name: "The Parish", boss: "saint", elites: ["flagman", "lady"], scenery: ["chapel", "angel", "grave1", "grave2", "grave3", "grave4", "coffin"], fog: 0x0f0a08, lamp: 0xffc890,
+  { key: "chapel", hp: 1.26, dmg: 1.12, name: "The Parish", boss: "saint", elites: ["flagman", "lady"], scenery: ["chapel", "angel", "grave1", "grave2", "grave3", "grave4", "coffin"], fog: 0x0f0a08, lamp: 0xffc890,
     fights: [
       { foes: ["angel", "cat"], rung: 1, tag: "trick", title: "Don't look away.", k: 1.06, d: 1.42 },
       { foes: ["nutcracker", "candles"], rung: 1, tag: "race", title: "He is still marching.", k: 1.93, d: 1.61 },
@@ -411,7 +451,7 @@ export const ACTS = [
       { foes: ["nutcracker", "pugs"], rung: 3, tag: "hold", title: "Keep the door shut.", rule: "hold", n: 4, more: ["pugs", "nutcracker"], k: 1.05, d: 0.95 },
       { foes: ["daughter", "coffin", "nutcracker"], rung: 3, tag: "race", title: "It wasn't her fault.", k: 1.07, d: 0.7 },
     ] },
-  { key: "deep", hp: 1.3, dmg: 1.25, name: "The Deep", boss: "mouths", elites: ["weaver", "reaper"], scenery: ["boat", "lighthouse", "drowned", "drowned"], fog: 0x05090a, lamp: 0xd8c8a0,
+  { key: "deep", hp: 1.38, dmg: 1.25, name: "The Deep", boss: "mouths", elites: ["weaver", "reaper"], scenery: ["boat", "lighthouse", "drowned", "drowned"], fog: 0x05090a, lamp: 0xd8c8a0,
     fights: [
       { foes: ["drowned", "lighthouse", "tang"], rung: 1, tag: "place", title: "It comes round again.", k: 1.04, d: 0.9 },
       { foes: ["drowned", "drowned", "drowned"], rung: 1, tag: "swarm", title: "They came up with the net.", k: 2.11, d: 0.84 },
@@ -426,7 +466,7 @@ export const ACTS = [
       { foes: ["drowned", "eagle"], rung: 3, tag: "hold", title: "Until the tide turns.", rule: "hold", n: 5, more: ["drowned", "eagle"], k: 0.95, d: 0.7 },
       { foes: ["howl", "tang", "clayhorse"], rung: 3, tag: "support", title: "A family portrait.", k: 0.84, d: 0.7 },
     ] },
-  { key: "house", hp: 1.4, dmg: 1.42, name: "The House", boss: "carver", elites: ["midwife"], scenery: ["teddy", "dollhead", "stump", "skull"], fog: 0x0a0605, lamp: 0xffa050,
+  { key: "house", hp: 1.48, dmg: 1.42, name: "The House", boss: "carver", elites: ["midwife"], scenery: ["teddy", "dollhead", "stump", "skull"], fog: 0x0a0605, lamp: 0xffa050,
     fights: [
       { foes: ["lioness", "lighthouse", "candles"], rung: 1, tag: "place", title: "Everybody is home.", k: 1.24, d: 1.52 },
       { foes: ["hare", "drowned", "spore"], rung: 1, tag: "hold", title: "You left the door open.", rule: "hold", n: 5, more: ["urchin", "spore", "hare", "drowned"], k: 1.5, d: 1.55 },
@@ -885,7 +925,7 @@ export const BACK = {
 };
 /** What the television does to the one it kept, for good, and the same however long you had watched. share: of its max HP. */
 export const TURNED = { name: "Backwards", icon: "eye", half: 0.5, share: 0.35, atk: 5, guard: 5,
-  bad: "Max HP −{max}, Attack −{atk}, Guard −{guard}. Heals only half as much." };
+  bad: "Significantly weaker." };
 /** Sometimes there is no way back: p is how often, text what has become of the way. One thing has to be done, then it lets go. */
 export const BOUND = {
   circle: { p: 0.6, text: "The steps you came down aren't there any more. It would like you to choose." },
@@ -893,6 +933,7 @@ export const BOUND = {
   grave: { p: 0.35, text: "The spade won't come out of your hand." },
   dinner: { p: 0.6, text: "Your chair has been pushed in behind you. It would be rude to get up now." },
   tv: { p: 0.45, text: "The knob comes off in your hand. It is still on." },
+  witch: { p: 0.35, text: "The corks are out already. It would be rude." },
   camera: { p: 0.35, text: "It has already wound itself on. It is looking at all of you." },
   friends: { p: 1, text: "They would like you to have one of them." },
   chair: { p: 0.4, text: "It has already put something down for you. It is your go." },
@@ -930,8 +971,10 @@ export const EVENTS = {
     swap: { label: "Change seats", note: "Choose which pieces play, which wait on the shelf, and who stands where", say: "Everybody gets up. Nobody looks at the empty chair." },
     leave: { label: "Excuse yourself", note: "Nobody eats", sanity: 4, say: "The dolls watch you all the way." } },
   tv: { name: "The Television", text: "The television switches itself on. It is showing this room, from behind you.",
-    watch: { label: "Keep watching", notes: ["Choose 1 of {options} sharpened skills", "All your pieces: +{max} max HP", "All your pieces: Attack +{atk}. Choose 1 of {options} rare, sharpened skills", "All your pieces: Attack +{atk} and +{max} max HP"],
-      gives: [{ skill: true }, { max: 6 }, { atk: 3, skill: "all" }, { atk: 4, max: 20 }], risk: [0.25, 0.4, 0.6, 0.8], riskNote: ". {p}% chance: it takes one of your pieces instead, until you win a fight. It comes back ruined for good: max HP −{less}%, Attack −{atk}, Guard −{guard}, heals only half as much", options: 3, sanity: -4,
+    watch: { label: "Keep watching", notes: ["Choose 1 of {options} cards: sharpened skills and passives", "All your pieces: +{max} max HP", "All your pieces: Attack +{atk}. Choose 1 of {options} cards: rare, sharpened skills and passives", "All your pieces: Attack +{atk} and +{max} max HP"],
+      gives: [{ skill: true }, { max: 6 }, { atk: 3, skill: "all" }, { atk: 4, max: 20 }], passives: 1, risk: [0.25, 0.4, 0.6, 0.8],
+      // no word of what it costs: that is said when it has happened
+      riskNotes: [". Somebody else is watching this", ". It is nearer than it looks on the screen", ". Count your pieces while you still can", ". It has already chosen one"], options: 3, sanity: -4,
       say: ["Somebody on the screen shows you how. Behind you, on the screen, the hall door has come open.", "You lean closer. There is somebody in the doorway, on the screen. You don't hear anything.", "It is on this side of the table now, on the screen. The picture is very clear.", "On the screen it is bending down to look over your shoulder. Your hair moves."],
       near: ["", "The hall door was shut when you sat down.", "It hasn't got any shoes on. That is why.", "It has put a hand on the back of your chair. You feel the chair give."],
       arrive: ["The screen shows your chair, from behind. There is nobody standing there now.", "Something has breathed out, very carefully, next to your ear.", "Don't look round.", "It has only taken {name}."],
@@ -947,7 +990,15 @@ export const EVENTS = {
     all: { label: "All together", note: "Next fight: all enemies skip their first turn and start with {cracked} Cracked. One of your pieces, at random, loses {fade} max HP", held: 1, cracked: 2, fade: 8, say: "There is one more in the picture than there is on the table. Everybody is smiling at it." },
     develop: { label: "See what is on the film", note: "Gain {knocks} free knocks on this board. Next fight: all enemies start with {sharp} Sharp", knocks: 3, sharp: 2, sanity: -4, say: "It is all of this table, and it is all a little later than now. In every one of them the chair opposite is a little less empty." },
     both: { label: "Two on one plate", note: "Two of your pieces swap their own skills. Both skills are sharpened. Each piece loses {max} max HP", max: 5, sanity: -3, first: "Who stands in front of the lens?", second: "And who else, on the same plate?", say: "They have each kept a little of the other." },
+    double: { label: "One of them, twice", note: "One of your pieces gets Guard −{guard}, but can hold 4 skills from now on. Then choose 1 of {options} skills", guard: 2, options: 3, sanity: -3, say: "There are two of it in the picture. Only one of them is looking at you." },
     leave: { label: "Cover the lens", note: "Nobody is taken", sanity: 2, say: "It clicks once, under the cloth." } },
+  witch: { name: "The Witch", text: "Somebody has carved an old woman and set her down with four bottles. She isn't facing you yet.",
+    tongue: { sanity: -2, say: "It drinks. It opens its mouth to say what it tastes of, and there is nothing in there to say it with." },
+    skin: { sanity: -2, say: "It drinks. Where the light falls on it the wood goes soft, like something that was never wood." },
+    hands: { sanity: -2, say: "It drinks. Its hands come open, one finger after another, and stay like that." },
+    blood: { sanity: -2, say: "It drinks. You wait for it to be full." },
+    note: "The piece that drinks this {cant} for {n} fights. After that: {then}. Only one of your pieces can ever drink from her bottles",
+    leave: { label: "Nobody is thirsty", note: "Nothing is drunk", sanity: 3, say: "She is facing you now. You didn't see her turn." } },
   friends: { last: true, name: "What They Left", text: "A jacket, an umbrella and a telephone, laid out on the back of the board. Somebody has kept them dry.",
     tobias: { label: "Tobias's jacket", note: "All your pieces: +{max} max HP", max: 20, say: "You put it round them. The sleeves come undone by themselves." },
     ines: { label: "Ines's umbrella", note: "All your pieces: Guard +{guard}", guard: 3, say: "It opens over the table with a sound like a breath. Indoors, she'd have said." },
@@ -956,10 +1007,10 @@ export const EVENTS = {
 };
 
 /** When a piece the television took is back: what is said, and what is on its card from then on. */
-export const TAKEN = { back: "{name} is standing where it always stood. Its head is on backwards. It is a good deal lighter than it was.", card: "It was in the television for a while. It looks behind you when you talk to it." };
+export const TAKEN = { gone: "{name} is gone until you win a fight. It will come back significantly weaker.", back: "{name} is standing where it always stood. Its head is on backwards. It is significantly weaker.", card: "It was in the television for a while. It looks behind you when you talk to it." };
 /** What a boss can take from your pieces: whatever makes them stronger. (Guard only where it says so.) */
 export const STRIPS = ["sharp", "ward", "thorns", "steady", "focus"];
-export const EVENT_WHY = { again: "It has been down there once already.", items: "You can't carry any more.", two: "You need two.", done: "Done already.", sharpen: "Nothing to sharpen.", skills: "There is nothing left to learn.", cross: "No two of your pieces can use each other's skill.", head: "You have no loose head.", buttons: "Not enough Buttons.", full: "There is no room for one more." };
+export const EVENT_WHY = { again: "It has been down there once already.", items: "You can't carry any more.", two: "You need two.", done: "Done already.", sharpen: "Nothing to sharpen.", skills: "There is nothing left to learn.", room: "They have all the room there is.", brew: "One of them has drunk already. She only ever wanted the one.", cross: "They have nothing to give each other.", full: "There is no room for another." };
 export const CHAIR = {
   name: "Dice", text: "A shadow would like a game. Highest wins. She lets you go second.",
   stakes: [
@@ -978,7 +1029,7 @@ export const MOUTH = {
 export const PEDLAR_TEXT = { intro: "A coat and a tall hat, with a great many buttons missing.", greet: "“They come off so easily,” says the coat. “You've noticed that.”", sell: "It holds the piece up to the light. “This one still has some in it.”", bye: "“Mind the step.”" };
 export const PIECE_TEXT = { intro: "Turn one over and look at it.", take: "Pick it up", leave: "Leave it lying", go: "Leave", left: "It doesn't make a sound. You'd almost rather it did.", full: "There is no room on the shelf. One would have to stay here.", shelf: "It watches from beside the board. It can step in when somebody joins you, at a fire, or at a laid table.", arrange: "Who stands where?", arrangeNote: "This is how it stays until somebody joins you, or you come to a fire or a laid table.", front: "Front row", back: "Back row", shelfRow: "On the shelf", ready: "Like this", great: "There is only ever one like it on the board." };
 export const CAMP_TEXT = { swap: "Change places", swapNote: "Choose which pieces play, which wait on the shelf, and who stands where", swapped: "They get up, and sit down again somewhere else.", warm: "Sit closer", warmNote: "One of your pieces gains Attack +2 and +5 max HP", closer: ["It sits closer. Somebody shifts to make room.", "Its face is warm. They are talking to it, very low.", "It has stopped looking at you."], taken: "They have kept it. The fire is exactly as big as before.", intro: ["A small fire, straight on the table.", "Someone has left the fire in.", "There is a fire. There are four places round it."], rest: "Let them rest", restNote: "All your pieces heal", sharpen: "Sharpen", sharpenNote: "Improve one skill of one of your pieces", rested: ["Nobody sleeps. They are all very good at pretending.", "One of them has moved closer to the fire. You didn't move it.", "It is quiet. You can hear all of you breathing."], sharpened: "It holds still. It watches the knife." };
-export const SAW_TEXT = { intro: "A frame, a blade, and a clean cloth.", which: "Who lies down?", loses: "It loses", keeps: "It has nothing left to lose.", rope: "Haul the blade up", gone: "Everything it knew was in there.", onto: "It can't be left like that. Which one?", own: "Its own head", knows: "It still knows", wait: "The blade can wait.",
+export const SAW_TEXT = { intro: "A frame, a blade, and a clean cloth.", which: "Who lies down?", loses: "It loses", one: "one learnt skill at random", attack: "Its new Attack", guard: "Its new Guard", keeps: "It has nothing left to lose.", rope: "Haul the blade up", gone: "Something it knew was in there.", onto: "It can't be left like that. Which one?", own: "Its own head", knows: "It still knows", wait: "The blade can wait.",
   done: ["It bleeds a little. Wood does that.", "It didn't make a sound. It looked at you.", "You are getting quicker at this."], back: "It goes back on almost straight." };
 export const BOOK_TEXT = { intro: "A book on a small stand, open. The candle beside it has only just been lit.", tear: "Tear the page out", tearNote: "For Buttons. The book doesn't mind, or says so." };
 // What is behind a door, each its own: read the first time it comes in a game. It says what can be done there.
@@ -988,6 +1039,7 @@ export const DOORS = {
   dinner: "Behind the door, a laid table. Who eats here gets stronger. Somebody goes hungry for it.",
   tv: "Behind the door, a television. The longer you watch, the more it teaches, and the nearer something comes.",
   boxes: "Behind the door, three boxes with something alive in them. The larger the box, the harder the fight, and the better what is under it.",
+  witch: "Behind the door, an old woman with four bottles. Each takes something from a piece for a while, and then gives it back better.",
   camera: "Behind the door, a camera. A picture helps you in the next fight. It keeps a little of whoever is in it.",
   friends: "Behind the door, three things that your friends left here. You can only carry one.",
 };
@@ -1086,8 +1138,8 @@ export const TEXT = {
   act: ["Something over there takes the board away. It has brought another.", "That one goes back into the dark, too. The next one is heavier.", "This is the last of them. You know this room."], sitDown: "The lamp has gone out. You feel your way back to the table.", swallowed: "It can still hear you.",
 };
 export const UI = { order: "Order", takeBack: "Take it back", twice: "Again", heirlooms: "Yours",
-  roll: "Roll", stops: "You stop here", lost: "Target gone", rowFront: "Front row", rowBack: "Back row", knock: "Knock", bell: "Ring the bell", attack: "Attack", basic: "Its Attack", guard: "Guard", back: "Back", leave: "Leave it", skip: "Walk on", done: "Close", takeOne: "Take one", pieces: "Pieces", onBoard: "On the board", onShelf: "On the shelf", carried: "Carried",
-  goOn: "Go on", pay: (n) => `${n}`, sold: "Gone", ready: "ready", inTurns: (n) => `${n}`, whichPiece: "Which one?", nobody: "None of your pieces can learn this.", whichSkill: "Which skill?", swapOut: "Which skill does it replace?", swapFor: (name) => `What replaces ${name}?`, swapAny: "Replaces a skill of the piece you choose.", swapOne: (name) => `Replaces ${name}.`, replace: "It can only hold three. What does it forget?", again: "Again", cont: "Continue", begin: "Open the box", settings: "Settings",
+  roll: "Roll", lost: "Target gone", rowFront: "Front row", rowBack: "Back row", knock: "Knock", bell: "Ring the bell", attack: "Attack", basic: "Its Attack", basicGuard: "Its Guard", looseHead: "One more to choose from at the blade", guard: "Guard", back: "Back", leave: "Leave it", skip: "Walk on", done: "Close", takeOne: "Take one", pieces: "Pieces", onBoard: "On the board", onShelf: "On the shelf", carried: "Carried",
+  goOn: "Go on", pay: (n) => `${n}`, sold: "Gone", ready: "ready", inTurns: (n) => `${n}`, whichPiece: "Which one?", nobody: "None of your pieces can learn this.", whichSkill: "Which skill?", swapOut: "Which skill does it replace?", swapFor: (name) => `What replaces ${name}?`, swapAny: "Replaces a skill of the piece you choose.", swapOne: (name) => `Replaces ${name}.`, replace: (n) => `It can only hold ${n > 3 ? "four" : "three"}. What does it forget?`, room: "Holds 4 skills", passive: "Passive", brew: "The witch's bottle", brewLeft: (n) => (n === 1 ? "1 more fight" : `${n} more fights`), replaces: (name) => `Replaces ${name}`, again: "Again", cont: "Continue", begin: "Open the box", settings: "Settings",
   marks: (n) => `${n}`, unknown: "?", look: "Look", use: "Use", take: "Take", newGame: "Start over", eraseAsk: "Start over? Everything that was kept will be erased.", yes: "Erase it", no: "Keep it", earned: (n) => `Marks: ${n}`, loading: "Loading", noLoad: "It could not be loaded. It needs WebGL and a web server.", look2: "Look again",
 };
 export const HOUSE = {

@@ -69,8 +69,9 @@ function foeRow(run, e, row, events, why) {
 }
 /** What is on a piece when a fight begins. */
 function startsWith(run, p) {
-  const b = D.BACK[p.back] || {}, ward = (relic(run, "bobble") ? 1 : 0) + (has(run, "gamelight") ? 1 : 0) + (b.ward || 0);
-  return { ...(ward && { ward }), ...(has(run, "knife") && { sharp: D.TROPHY_N.edge }), ...(b.own && { rot: b.own }) };
+  const b = D.BACK[p.back] || {}, ward = (relic(run, "bobble") ? 1 : 0) + (has(run, "gamelight") ? 1 : 0) + (b.ward || 0) + (D.HABITS[p.passive]?.start?.ward || 0);
+  const s = D.HABITS[p.passive]?.start || {}, sharp = (has(run, "knife") ? D.TROPHY_N.edge : 0) + (s.sharp || 0);
+  return { ...(ward && { ward }), ...(sharp && { sharp }), ...(b.own && { rot: b.own }) };
 }
 /** It came back stiff: it stays in the row it was put in. */
 const stiff = (run, pid) => !!D.BACK[run.pieces[pid]?.back]?.stuck;
@@ -124,7 +125,7 @@ export function startFight(run, kind, types, enc) {
   for (const id of run.party) {
     const p = run.pieces[id];
     if (piecesRow(f, p.row) >= D.ROW_SIZE) p.row = other(p.row);
-    f.pieces[id] = { row: p.row, guard: (relic(run, "headphones") ? D.RELIC_N.headphones : 0) + (has(run, "gamelight") ? D.TROPHY_N.guard : 0) + (has(run, "photo") ? 4 : 0) + C.small(run, "wax"), st: startsWith(run, p), cds: { ...p.slow }, acted: false, attacked: false };
+    f.pieces[id] = { row: p.row, guard: C.dry(p, "guard") ? 0 : (relic(run, "headphones") ? D.RELIC_N.headphones : 0) + (has(run, "gamelight") ? D.TROPHY_N.guard : 0) + (has(run, "photo") ? 4 : 0) + C.small(run, "wax"), st: startsWith(run, p), cds: { ...p.slow }, acted: false, attacked: false };
   }
   const extra = run.foesNext;
   types.forEach((t, i) => addFoe(run, t, enc?.rows?.[i] ? { row: enc.rows[i] } : {}));
@@ -337,6 +338,11 @@ function startTurn(run, events) {
     delete q.st.hidden; delete q.st.thorns; delete q.st.taunt;
   }
   if (has(run, "splinter2") && f.turn % D.TROPHY_N.wardEvery === 0 && free(run).length) { const low = free(run).reduce((a, id) => (run.pieces[id].hp < run.pieces[a].hp ? id : a)); status(run, low, "ward", 1, events); }
+  for (const id of free(run)) {
+    const x = D.HABITS[run.pieces[id].passive];
+    if (x?.guard) guardUp(run, id, x.guard, events);
+    if (x?.thorns) status(run, id, "thorns", x.thorns, events, true);
+  }
   if (f.pieces.priest && posted(run, "priest")) for (const id of piecesIn(run, "front")) guardUp(run, id, D.POST.priest, events);
   if (f.fallen && relic(run, "veil")) for (const id of free(run)) guardUp(run, id, D.RELIC_N.veil, events);
   for (const e of [...f.foes]) {
@@ -376,7 +382,7 @@ function status(run, who, st, n, events, set = false) {
 }
 function guardUp(run, who, n, events) {
   const q = run.fight.pieces[who] || foe(run, who);
-  if (!q) return;
+  if (!q || C.dry(run.pieces[who], "guard")) return;
   q.guard += Math.max(0, n);
   // stone keeps its Guard, but only so much of it
   if (q.type && traitOf(q) === "stone") q.guard = Math.min(q.guard, D.TRAITS.stoneMax);
@@ -824,6 +830,7 @@ export function endTurn(run) {
     return events;
   }
   for (const [id, q] of Object.entries(f.pieces)) {
+    if (q.stay) { delete q.stay; delete q.guardOld; events.push({ t: "guard", who: id, n: 0, guard: q.guard }); continue; }
     q.guard = has(run, "swallowed") ? Math.floor(q.guard / 2) : has(run, "wedge") ? Math.floor(q.guard * D.KEEP_N.wedge) : 0;
     delete q.guardOld;
     events.push({ t: "guard", who: id, n: 0, guard: q.guard });
@@ -1005,7 +1012,8 @@ export function actionsFor(run, pid) {
     const { x, face, ...t } = terms(run, pid, id, skill), all = (n, way) => (needs ? ((q) => q.value + q.sharp)(terms(run, pid, id, skill, n, way)) : 0);
     const min = known ? all(f.die, 0) : all(C.lowest(run), -1), max = known ? min : all(6, 1), value = (min + max) / 2;
     if (!known) t.die = null;
-    let why = blocked || (left > 0 ? `Ready in ${left}.` : "");
+    const kind = id === "attack" || id === "guard" ? id : "skill";
+    let why = blocked || (C.dry(run.pieces[pid], kind) ? D.BREWS[run.pieces[pid].brew.id].why : "") || (left > 0 ? `Ready in ${left}.` : "");
     const reach = reachOf(run, pid, id, skill);
     if (!why && covered(run, pid) && reach === "near") why = "It strikes up close. Move it to the front row.";
     if (!why && target !== "none" && !targetsFor(run, pid, id).length) why = "Nothing to aim at.";
@@ -1018,7 +1026,7 @@ export function actionsFor(run, pid) {
   const b = C.basicOf(run.pieces[pid]);
   const list = [
     mk("attack", b.name, b.icon, 0, 0, "enemy", null),
-    mk("guard", "Guard", "shield", 0, 0, "none", null),
+    mk("guard", C.guardOf(run.pieces[pid])?.name || "Guard", C.guardOf(run.pieces[pid])?.icon || "shield", 0, 0, "none", null),
   ];
   for (const s of C.skillsOf(run.pieces[pid])) {
     const def = C.skillDef(s.id, s.up, s.mod);
@@ -1158,6 +1166,8 @@ function strike(run, pid, e, value, events, more) {
     return 0;
   }
   const lost = hurtFoe(run, e, Math.ceil(n - 1e-9), pid, events, false, { mul });
+  const kill = D.HABITS[run.pieces[pid].passive]?.kill;
+  if (kill && !run.fight.foes.includes(e) && !run.fight.over && run.fight.pieces[pid]) status(run, pid, "sharp", kill, events);
   if (D.BACK[run.pieces[pid].back]?.rot && e.hp > 0) status(run, e.key, "rot", D.BACK[run.pieces[pid].back].rot, events);
   if (thorns && run.fight.pieces[pid]) {
     const blocked = Math.min(q.guard, thorns);
@@ -1198,7 +1208,13 @@ export function applyAction(run) {
     const twice = has(run, "glove") && die === 6 ? 2 : 1;
     const b = C.basicOf(run.pieces[pid]), row = foe(run, target)?.row, shots = b.shots || 1;
     let lost = 0;
-    for (let i = 0; i < twice * shots && !f.over && f.pieces[pid]; i++) lost += strike(run, pid, foe(run, target), Math.ceil(value / shots), events, foeBonus(run, pid, target));
+    const beside = b.sweep ? inRow(run, row).filter((e) => e.key !== target) : [];
+    if (b.sweep) f.wide = true;
+    for (let i = 0; i < twice * shots && !f.over && f.pieces[pid]; i++) {
+      lost += strike(run, pid, foe(run, target), Math.ceil(value * (b.part || 1 / shots)), events, foeBonus(run, pid, target));
+      for (const e of beside) if (!f.over && f.pieces[pid] && f.foes.includes(e)) lost += strike(run, pid, e, value, events, foeBonus(run, pid, e.key));
+    }
+    delete f.wide;
     basic(run, pid, b, target, row, lost, events);
     if (has(run, "pin") && !f.over && foe(run, target)) status(run, target, "rot", 1, events);
     edge(run, pid, target, events);
@@ -1230,6 +1246,14 @@ export function applyAction(run) {
 /** A piece Guards itself. The Shieldbearer in front holds it over whoever is behind, too. */
 function ownGuard(run, pid, n, events) {
   guardUp(run, pid, n, events);
+  const g = C.guardOf(run.pieces[pid]), q = run.fight.pieces[pid];
+  if (g) {
+    if (g.thorns) status(run, pid, "thorns", Math.max(g.thorns, q.st.thorns || 0), events, true);
+    if (g.ward) status(run, pid, "ward", g.ward, events);
+    if (g.wind) status(run, pid, "steady", Math.round(n * g.wind), events);
+    if (g.stay) q.stay = true;
+    if (g.others) for (const id of free(run)) if (id !== pid) guardUp(run, id, Math.floor(n * g.others), events);
+  }
   if (pid === "shield" && posted(run, pid)) for (const id of piecesIn(run, "back")) guardUp(run, id, Math.floor(n / 2), events);
 }
 /** What the head's own way of striking does besides the damage. row: where the target stood. */
@@ -1238,6 +1262,9 @@ function basic(run, pid, b, target, row, lost, events) {
   if (f.over || !q) return;
   const others = (list, n) => { for (const e of list) if (f.foes.includes(e) && !shielded(run, e)) hurtFoe(run, e, n, pid, events); };
   if (b.st && hit) status(run, hit.key, b.st[0], b.st[1], events);
+  if (b.also && hit && f.foes.includes(hit)) status(run, hit.key, b.also[0], b.also[1], events);
+  if (b.drain && lost > 0) heal(run, pid, Math.ceil(lost * b.drain), events);
+  if (b.keen) status(run, pid, "sharp", b.keen, events);
   if (b.blunt && hit?.st.sharp) { if (hit.st.sharp > b.blunt) status(run, hit.key, "sharp", hit.st.sharp - b.blunt, events, true); else unset(run, hit, "sharp", events); }
   if (b.splash && row) others(inRow(run, row).filter((e) => e !== hit), b.splash);
   if (b.pierce && row === "front") others([...inRow(run, "back")].sort((x, y) => x.hp - y.hp).slice(0, 1), b.pierce);

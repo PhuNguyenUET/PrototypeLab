@@ -162,8 +162,8 @@ export function describe(run, pid) {
   const atk = head.atk + p.atk + (D.EDGES[p.edge]?.atk || 0) + p.roll + C.up(run, "atk") + (C.relic(run, "cap") ? D.RELIC_N.cap : 0);
   const guard = role.guard + p.guard + p.roll + C.up(run, "guard") + (C.has(run, "leg") ? 2 : 0);
   return {
-    name: role.name, headName: p.head === "own" ? "" : head.name, backs: [D.BACK[p.back], p.tv && { ...D.TURNED, good: "", bad: D.TURNED.bad.replace(/\{(\w+)\}/g, (_, k) => p.tv[k]) }].filter(Boolean), edge: D.EDGES[p.edge] || null, about: p.back ? D.BACK[p.back].card : p.turned ? D.TAKEN.card : aboutOf(run, pid),
-    marked: !!(m && D.MARKED[m]), hp: p.hp, max: p.max, atk, guard, atkDie: extra("milktooth"), guardDie: extra("knuckle"), far: head.far, basic: C.basicOf(p), post: role.post, posted: !!run.fight?.pieces[pid] && posted(run, pid),
+    name: role.name, headName: p.head === "own" ? "" : head.name, backs: [D.BACK[p.back], p.tv && { ...D.TURNED, good: "" }].filter(Boolean), edge: D.EDGES[p.edge] || null, about: p.back ? D.BACK[p.back].card : p.turned ? D.TAKEN.card : aboutOf(run, pid),
+    marked: !!(m && D.MARKED[m]), hp: p.hp, max: p.max, atk, guard, atkDie: extra("milktooth"), guardDie: extra("knuckle"), far: head.far, basic: C.basicOf(p), guardWay: C.guardOf(p), passive: D.HABITS[p.passive] || null, brew: p.brew ? { ...D.BREWS[p.brew.id], left: p.brew.left } : null, post: role.post, posted: !!run.fight?.pieces[pid] && posted(run, pid),
     skills: C.skillsOf(p).map((s) => {
       const def = C.skillDef(s.id, s.up, s.mod);
       const plus = (def.base || 0) + p.roll + (def.ops.some((o) => o.dmg) ? p.atk : def.ops.some((o) => o.guard === "roll") ? p.guard : 0);

@@ -133,6 +133,11 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `watchcap` | Multi eyed mushroom | anyaachan | <https://sketchfab.com/3d-models/none-0ec8d77a55494208950eac56b48d2998> | CC BY 4.0 |
 | `watcher` | Eye monster | Fred.Quenzer | <https://sketchfab.com/3d-models/none-db3554589c454efda47c7806f0a23986> | CC BY 4.0 |
 | `zombie` | zombie | Gowo.Stoyanov | <https://sketchfab.com/3d-models/none-5255e8c1c264450c94ff28676200bcbb> | CC BY 4.0 |
+| `witch` | Bust of a highlander woman | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-2dba4342da664c5fae17b06df255eb70> | CC0 |
+| `house/flask1` | Basic Bottle | Blender3D | <https://sketchfab.com/3d-models/none-b2d9a692c15e4ad980c384fe2d6a8f8c> | CC BY 4.0 |
+| `house/flask2` | Flask with potion | hurtadobronzi | <https://sketchfab.com/3d-models/none-9346f47705eb459eb4a20153ccedf771> | CC BY 4.0 |
+| `house/carafe` | Potion | Cyril43 | <https://sketchfab.com/3d-models/none-80eb4c22131845baa375d3424c03b57f> | CC BY 4.0 |
+| `house/poison` | Potion bottle (poison) | Ret.ouchs | <https://sketchfab.com/3d-models/none-6f6da92eb48940c48690e9f4e4d1e9f9> | CC BY 4.0 |
 | `boards` | Creepy Doll Head | MacDesigns | <https://sketchfab.com/3d-models/none-05466f98b03e4a6bb35ee0d89d02ed18> | CC BY 4.0 |
 | `boards` | Skull downloadable | martinjario | <https://sketchfab.com/3d-models/none-1a9db900738d44298b0bc59f68123393> | CC BY 4.0 |
 | `boards` | Grave Stone Collection | Kigha | <https://sketchfab.com/3d-models/none-216711532d5a4078b9c0d5020af01eb1> | CC BY 4.0 |

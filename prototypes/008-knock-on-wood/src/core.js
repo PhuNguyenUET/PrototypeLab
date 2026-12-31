@@ -57,15 +57,18 @@ export const selfGiven = (run) => run.relics.filter((id) => D.RELICS[id].self).r
 export const cannotRefuse = (run) => selfGiven(run) >= D.SELF_LOST || run.sanity < D.SANITY.lowEnding;
 export const pieceName = (pid) => D.ROLES[pid].name;
 
-/** The head decides the attack number, its reach and the own skill. noOwn: the head whose skill has been changed for another (that one is in learnt, with lieu). */
+/** The head decides the attack number, its reach and the own skill. With one from the blade (stroke) the number and the reach stay what they were for this piece. noOwn: the head whose skill has been changed for another (that one is in learnt, with lieu). */
 export function headInfo(p) {
   if (p.head === "bare") return { name: D.BARE.name, atk: D.BARE.atk, far: false, skill: null };
-  const id = p.head === "own" ? p.id : p.head;
-  const h = D.ROLES[id] || D.HEADS[id];
-  return { name: h.name, atk: h.atk, far: !!h.far, lucky: !!h.lucky, skill: p.noOwn === p.head ? null : h.skill };
+  const h = D.ROLES[carved(p)] || D.HEADS[p.head];
+  return { name: p.head === "own" ? h.name : headName(p.head), atk: h.atk, far: !!h.far, lucky: !!h.lucky, skill: p.noOwn === p.head ? null : p.stroke ? p.brought : h.skill };
 }
+/** Whose Attack number and reach it has: its own, also with a head from the blade; or that of somebody else's head. */
+const carved = (p) => (p.head === "own" || (p.stroke && p.head !== "bare") ? p.id : p.head);
 /** What its plain Attack does besides the damage. It goes with the head. */
-export const basicOf = (p) => D.BASIC[p.head === "own" ? p.id : p.head] || D.BASIC.bare;
+export const basicOf = (p) => (D.STROKES[p.stroke] && !D.STROKES[p.stroke].guard && D.STROKES[p.stroke]) || D.BASIC[p.head === "own" ? p.id : p.head] || D.BASIC.bare;
+/** What its Guard does besides the Guard, or null. Only a head from the blade brings one. */
+export const guardOf = (p) => (D.STROKES[p.stroke]?.guard ? D.STROKES[p.stroke] : null);
 export const headName = (id) => (D.ROLES[id] || D.HEADS[id]).name;
 
 /** How long a skill rests, in the one place that decides it. */
@@ -98,7 +101,7 @@ function modsOn(d) {
 }
 /** "melee", "ranged" or "both": as it was carved, and as its head is, if that is somebody else's. */
 export function handOf(p) {
-  const own = D.ROLES[p.id].hand, h = p.head === "own" || p.head === "bare" ? null : D.ROLES[p.head]?.hand || (D.HEADS[p.head].far ? "ranged" : "melee");
+  const own = D.ROLES[p.id].hand, h = p.head === "bare" || carved(p) === p.id ? null : D.ROLES[p.head]?.hand || (D.HEADS[p.head].far ? "ranged" : "melee");
   return !h || h === own ? own : "both";
 }
 /** Can it use this skill at all? What says nothing of itself is for anybody. */
@@ -107,15 +110,34 @@ export const knows = (p, id) => skillsOf(p).some((s) => s.id === id);
 export const canLearn = (p, id) => !knows(p, id) && canUse(p, id);
 /** The learnt skills that take up room, and that can be forgotten for another. */
 export const slotted = (p) => p.learnt.filter((s) => !s.extra && !s.lieu);
-export const learnFull = (p) => slotted(p).length >= D.SKILL_SLOTS - 1;
-/** forget: the learnt skill to drop when it already holds two. */
+/** How many skills it can hold, with its own. A skill from the altar (extra) needs no room, and leaves none to be made. */
+export const slotsOf = (p) => D.SKILL_SLOTS + (p.room ? 1 : 0);
+export const learnFull = (p) => slotted(p).length >= slotsOf(p) - 1;
+export const canRoom = (p) => !p.room && !p.learnt.some((s) => s.extra);
+/** Only one of yours drinks from her bottles, in the whole game: as long as you have it, no other can. One bottle at a time, and each only once. */
+export const canDrink = (run, p, id) => !held(run).some((q) => q !== p && q.drunk) && !p.brew && !p.drunk?.includes(id) && (id !== "tongue" || canRoom(p));
+/** What it can't do while the bottle is still in it: "skill", "guard", "attack", "heal". */
+export const dry = (p, what) => !!p?.brew && D.BREWS[p.brew.id]?.no === what;
+export function drink(run, pid, id, events) {
+  const p = run.pieces[pid];
+  p.brew = { id, left: D.BREWS[id].fights };
+  (p.drunk ||= []).push(id);
+  events?.push({ t: "drink", who: pid, id });
+}
+export function giveRoom(run, pid, events) { run.pieces[pid].room = 1; events?.push({ t: "room", who: pid }); }
+/** What can go to make room for another: its own skill as well. */
+export const forgettable = (p) => skillsOf(p).filter((s) => !s.extra);
+/** forget: the skill to drop when it already holds as many as it can. Its own can go too; the new one then has that place. */
 export function learn(run, pid, id, forget, events, up = false) {
   const p = run.pieces[pid];
   if (!p || !D.SKILLS[id] || D.SKILLS[id].own || !canLearn(p, id)) return false;
+  if (learnFull(p) && ownSkill(p)?.id === forget) { if (!trade(run, pid, forget, id, null, { up })) return false; events?.push({ t: "skill", who: pid, id }); return true; }
   if (learnFull(p)) {
     const i = p.learnt.findIndex((s) => s.id === forget && !s.extra && !s.lieu);
     if (i < 0) return false;
     p.learnt.splice(i, 1);
+    if (p.mods) delete p.mods[forget];
+    if (p.slow) delete p.slow[forget];
   }
   p.learnt.push({ id, up });
   events?.push({ t: "skill", who: pid, id });
@@ -148,7 +170,7 @@ export function canCross(a, b) {
   return !!x && !!y && a.id !== b.id && canLearn(b, x.id) && canLearn(a, y.id);
 }
 /** When a head goes, so does what stood in the place of its skill. */
-export function noHead(p) { p.head = "bare"; p.ownUp = false; p.noOwn = null; p.learnt = p.learnt.filter((s) => !s.lieu); }
+export function noHead(p) { p.head = "bare"; p.stroke = p.brought = null; p.ownUp = false; p.noOwn = null; p.learnt = p.learnt.filter((s) => !s.lieu); }
 export function sharpenable(run) {
   return held(run).flatMap((p) => skillsOf(p).filter((s) => !s.up).map((s) => ({ pid: p.id, id: s.id })));
 }
@@ -203,7 +225,7 @@ export function deed(run, pid, kind) {
 export const healBonus = (run) => (relic(run, "ticket") ? D.RELIC_N.ticket : 0) + (has(run, "spoon") ? D.KEEP_N.spoon : 0) + small(run, "bone") + (has(run, "saltlick") ? D.TROPHY_N.more : 0);
 export function healPiece(run, pid, n, events) {
   const p = run.pieces[pid];
-  if (!p || p.hp <= 0) return 0;
+  if (!p || p.hp <= 0 || dry(p, "heal")) return 0;
   n *= (D.BACK[p.back]?.half ?? 1) * (p.tv ? D.TURNED.half : 1);
   const before = p.hp;
   p.hp = Math.min(p.max, p.hp + Math.max(0, Math.round(n + healBonus(run))));
@@ -319,6 +341,7 @@ export function omen(run, id, events) {
 export function losePiece(run, pid, how, events) {
   const p = run.pieces[pid];
   p.status = how === "died" ? "dead" : how === "fed" ? "fed" : "sold";
+  delete p.brew;
   if (how === "died") { p.hp = 0; run.lastDead = pid; } // the loss scene lays this one in the middle
   run.party = run.party.filter((x) => x !== pid);
   run.shelf = run.shelf.filter((x) => x !== pid);

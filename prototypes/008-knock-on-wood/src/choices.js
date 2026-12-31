@@ -17,7 +17,7 @@ import * as Bot from "./bot.js";
 import * as St from "./stage.js";
 import * as Unease from "./unease.js";
 import { SETS } from "./sets.js";
-import { card, pickPiece, choose, skillCard, swapCard, headCard, face, numbers, openBox, boxOpen, linesNode, defLines } from "./cards.js";
+import { card, pickPiece, choose, skillCard, swapCard, headCard, bladeCard, face, numbers, openBox, boxOpen, linesNode, defLines } from "./cards.js";
 
 const { THREE, G, mesh, plain, tween, wait } = W;
 const run = () => T.run();
@@ -51,7 +51,7 @@ export async function announce(events, { won = false } = {}) {
       case "omen": Unease.noticed(e.id); break;
       case "dropped": { const it = D.RELICS[e.id] || D.KEEPSAKES[e.id]; if (it) toast(`${it.name} stays here`, it.icon, e.id); Keep.sync(); break; }
       case "back": if (e.as) { const b = D.BACK[e.as]; await U.line(e.tell ? `${who}: ${b.name}. ${b.good} ${b.bad}` : `${who}. ${b.name}.`, { hold: e.tell ? 5.5 : 2.4 }); T.syncSide(); break; }
-        await U.line(D.TAKEN.back.replace("{name}", who), { hold: 4 }); if (e.lost) await U.line(`${who}: ${D.TURNED.name}. ${D.TURNED.bad.replace(/\{(\w+)\}/g, (_, k) => e.lost[k])}`, { hold: 4.5 }); T.syncSide(); break;
+        await U.line(D.TAKEN.back.replace("{name}", who), { hold: 4 }); T.syncSide(); break;
       case "join": toast(`${who} ${e.where === "shelf" ? "waits on the shelf" : "stands on the board"}`, "piece"); T.syncSide(); break;
       case "lose": toast(`${who} is gone`, "skull"); T.syncSide(); break;
       case "die": await U.line(`${who}. ${D.TEXT.lost[0]}`); T.syncSide(); break;
@@ -65,6 +65,10 @@ export async function announce(events, { won = false } = {}) {
       case "trade": toast(`${who}: ${D.SKILLS[e.id].name}, not ${D.SKILLS[e.out].name}`, "swap"); break;
       case "sharpen": toast(`${who}: ${D.SKILLS[e.id].name} sharpened`, D.SKILLS[e.id].icon); break;
       case "buttons": if (won) await Keep.buttons({ look: true, back: false }); else Keep.buttons(); break;
+      case "passive": toast(`${who}: ${D.HABITS[e.id].name}`, D.HABITS[e.id].icon); T.syncSide(); break;
+      case "drink": toast(`${who}: ${D.BREWS[e.id].cant}. ${D.UI.brewLeft(D.BREWS[e.id].fights)}`, D.BREWS[e.id].icon); break;
+      case "room": toast(`${who} can hold 4 skills`, "book"); break;
+      case "taken": if (run().taken === e.who) await U.line(D.TAKEN.gone.replace("{name}", who), { hold: 5 }); break;
       case "gripped": toast("Your hand won't close", "knock"); break;
       case "knocks": if (e.n) toast(`${e.n > 0 ? "+" : "−"}${Math.abs(e.n)} knocks`, "knock"); break;
       case "puzzle": await U.line(e.text); break;
@@ -136,7 +140,7 @@ async function forgetFor(pid, id) {
   const p = run().pieces[pid];
   if (!R.learnFull(p)) return undefined;
   if (G.auto) return R.slotted(p)[0].id;
-  return choose(D.UI.replace, R.slotted(p).map((s) => ({ id: s.id, ...skillCard(s.id, {}, s.up, p.mods?.[s.id]) })));
+  return choose(D.UI.replace(R.slotsOf(p)), R.forgettable(p).map((s) => ({ id: s.id, ...skillCard(s.id, {}, s.up, s.mod) })));
 }
 /** A consumable, and a hand with three in it already: which one stays here? undefined: there is room. null: not after all. */
 const itemCard = (id) => { const x = D.ITEMS[id]; return { icon: x.icon, pic: id, name: x.name, value: x.effect, text: x.text, note: D.ITEM_TEXT.kind }; };
@@ -161,6 +165,7 @@ async function reward(p) {
       if (o.kind === "item") return cards.append(card(itemCard(o.id), () => done(i)));
       if (o.kind === "mod" || o.kind === "edge") cards.append(putCard(o, () => done(i)));
       else if (o.kind === "skill") cards.append(card(skillCard(o.id, {}, o.up), () => done(i)));
+      else if (o.kind === "passive") { const x = D.HABITS[o.id]; cards.append(card({ icon: x.icon, name: x.name, value: D.UI.passive, lines: [{ icon: x.icon, text: x.text }] }, () => done(i))); }
       else if (o.kind === "carve") { const c = D.CARVE[o.stat]; cards.append(card({ icon: c.icon, name: c.name, value: c.text }, () => done(i))); }
       else { const k = D.KEEPSAKES[o.id]; cards.append(card({ icon: k.icon, pic: o.id, name: k.name, value: k.effect, text: k.text }, () => done(i))); }
     });
@@ -177,7 +182,7 @@ async function reward(p) {
     const pid = await pickPiece(D.UI.whichPiece, (id) => ({ off: !R.canTrade(r.pieces[id], o.id) })), out = pid && await skillOut(pid);
     return out ? R.chooseReward(r, i, pid, out) : [];
   }
-  const pid = await pickPiece(D.UI.whichPiece, o.kind === "skill" ? canTake(o.id) : () => ({}));
+  const pid = await pickPiece(D.UI.whichPiece, o.kind === "skill" ? canTake(o.id) : o.kind === "passive" ? (id) => { const x = D.HABITS[r.pieces[id].passive]; return x ? { note: D.UI.replaces(x.name), off: r.pieces[id].passive === o.id } : {}; } : () => ({}));
   if (!pid) return [];
   const forget = o.kind === "skill" ? await forgetFor(pid, o.id) : undefined;
   if (forget === null) return [];
@@ -293,6 +298,11 @@ async function event(p) {
   if (a.need === "piece") {
     act.pid = await St.who(a.label, (id) => (a.do === "bury" && !R.canBury(r, id) ? { off: true, tip: D.EVENT_WHY.again } : { tip: a.note }));
     if (!act.pid) return [];
+  } else if (a.need === "brew") {
+    act.pid = await St.who(a.label, (id) => (R.canDrink(r, r.pieces[id], a.do) ? { tip: a.note } : { off: true }));
+  } else if (a.need === "room") {
+    act.pid = await St.who(a.label, (id) => (R.canRoom(r.pieces[id]) ? { tip: a.note } : { off: true, tip: D.UI.room }));
+    if (!act.pid) return [];
   } else if (a.need === "skill") {
     act.pid = await St.who(a.label, (id) => (R.canOpen(r, id) ? { tip: a.note } : { off: true }));
     act.out = act.pid && await skillOut(act.pid);
@@ -363,7 +373,7 @@ async function saw() {
   let events = [], pid = p.pid;
   if (!pid) {
     if (fresh) U.line(D.SAW_TEXT.intro, { cls: "verse", hold: 3 });
-    const loses = (id) => { const q = r.pieces[id], d = R.describe(r, id); return q.head === "bare" ? D.SAW_TEXT.keeps : `${D.SAW_TEXT.loses}: Attack ${d.atk}, ${R.skillsOf(q).map((s) => D.SKILLS[s.id].name).join(", ")}`; };
+    const loses = (id) => { const q = r.pieces[id]; return q.head === "bare" ? D.SAW_TEXT.keeps : `${D.SAW_TEXT.loses}: ${[R.basicOf(q).name, R.ownSkill(q) && D.SKILLS[R.ownSkill(q).id].name, R.slotted(q).length && D.SAW_TEXT.one].filter(Boolean).join(", ")}`; };
     pid = await St.who(D.SAW_TEXT.which, (id) => ({ tip: loses(id) }), D.SAW_TEXT.wait);
     if (!pid) return R.sawLeave(r);
     await set.lay(pid);
@@ -376,17 +386,17 @@ async function saw() {
     events = R.sawCut(r, pid);
     commit();
     T.syncSide();
-    if (!bare) await set.fall(pid, events.find((e) => e.t === "cut").lost.map((id) => D.SKILLS[id]));
+    if (!bare) await set.fall(pid, events.find((e) => e.t === "cut").lost.map((id) => D.SKILLS[id])); // only now is it seen which
   } else { await set.lay(pid, true); }
   // and now it needs another
   const offers = R.sawOffers(r), spots = await set.offer(offers, pid);
   const i = await St.ask({ text: D.SAW_TEXT.onto, spots: offers.map((o, k) => {
-    const c = headCard(o.head === "own" ? pid : o.head), s = o.knows && skillCard(o.knows);
+    const c = o.stroke ? bladeCard(o) : headCard(o.head === "own" ? pid : o.head), s = o.knows && skillCard(o.knows);
     return { id: k, label: o.head === "own" ? D.SAW_TEXT.own : c.name, ...spots[k], tip: c.value, body: () => linesNode([...c.lines, ...(s ? [{ title: s.name, icon: s.icon }, ...s.lines] : [])]), why: c.note };
   }) });
   const o = offers[i], more = R.sawTake(r, i), q = r.pieces[pid];
   commit();
-  await set.raise(pid, i, [`Attack ${R.describe(r, pid).atk}`, ...R.skillsOf(q).filter((s) => s.own || s.id === o.knows).map((s) => D.SKILLS[s.id].name)]);
+  await set.raise(pid, i, [o.stroke ? D.STROKES[o.stroke].name : `Attack ${R.describe(r, pid).atk}`, ...R.skillsOf(q).filter((s) => s.own || s.id === o.knows).map((s) => D.SKILLS[s.id].name)]);
   set.heads();
   await St.goHome(pid);
   T.syncSide();

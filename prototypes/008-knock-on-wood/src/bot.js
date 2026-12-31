@@ -123,6 +123,11 @@ function score(run, view, pid, a, target, inc) {
     let v = hitValue(run, foe, n) + extra(foe, n);
     if (b.splash) for (const e of foes) if (e !== foe && e.row === foe.row) v += hitValue(run, e, b.splash);
     if (b.pierce && foe.row === "front") { const e = foes.filter((x) => x.row === "back").sort((x, y) => x.hp - y.hp)[0]; if (e) v += hitValue(run, e, b.pierce); }
+    if (b.sweep) for (const e of foes) if (e !== foe && e.row === foe.row) v += hitValue(run, e, avg) + extra(e, avg);
+    if (b.part) v += hitValue(run, foe, avg * (b.shots * b.part - 1));
+    if (b.drain) v += Math.min(run.pieces[pid].max - view.hp[pid], Math.min(n, foe.hp) * b.drain) * 0.85;
+    if (b.keen) v += b.keen * Math.max(1, 5 - f.turn);
+    if (b.also) v += b.also[1] * 1.5;
     if (b.st) v += b.st[1] * 1.5;
     if (b.blunt && foe.st.sharp) v += 3;
     if (b.self) v += guardValue(pid, b.self);
@@ -134,7 +139,10 @@ function score(run, view, pid, a, target, inc) {
     if (b.clean) for (const id of ids) v += Math.min(b.clean, f.pieces[id].st.rot || 0) * 1.5;
     return v;
   }
-  if (a.id === "guard") return guardValue(pid, avg);
+  if (a.id === "guard") {
+    const g = R.guardOf(run.pieces[pid]) || {};
+    return guardValue(pid, avg) + (g.thorns ? 3 : 0) + (g.ward ? Math.min(7, Math.max(0, need(pid) - avg)) : 0) + (g.wind ? avg * g.wind * 0.6 : 0) + (g.stay ? 2 : 0) + (g.others ? sum(Object.keys(inc).filter((id) => id !== pid).map((id) => guardValue(id, avg * g.others))) : 0);
+  }
   const def = skillOf(run, pid, a.id);
   if (def.target === "enemy" && !foe) return -1;
   const allies = (to) => (to === "all" ? Object.keys(inc) : to === "others" ? Object.keys(inc).filter((id) => id !== pid) : to === "front" ? mine("front") : to === "self" ? [pid] : [target]);
@@ -277,7 +285,7 @@ function preview(run, value) {
   }
   return n.kind;
 }
-const forgetOf = (p) => (R.learnFull(p) ? R.slotted(p)[0].id : undefined);
+const forgetOf = (p) => (R.learnFull(p) ? leastOf({ ...p, learnt: p.learnt.filter((s) => !s.extra) }) : undefined);
 /** The skill it would miss least: one that is as it came, and not its own if there is another. */
 const leastOf = (p) => R.skillsOf(p).slice().sort((a, b) => a.own - b.own || !!a.up + !!a.mod - !!b.up - !!b.mod)[0]?.id;
 /** What to do with the set on the table: acts in the order they are wanted; "leave" if none can be done. */
@@ -293,7 +301,8 @@ function eventStep(run, policy) {
     tree: [["cut"]],
     dinner: [run.party.length < D.PARTY_MAX && run.shelf.length && ["swap"], hp < 0.7 && ["all"], R.itemRoom(run) > 1 && ["pocket"], ["lid"]],
     boxes: [hp > 0.85 && run.party.length === D.PARTY_MAX && ["large"], hp > 0.6 && ["middle"], hp > 0.35 && ["small"]],
-    camera: [["all"], ["develop"]], friends: [["ines"]],
+    witch: [["skin", (q) => q.row === "back"], ["hands", (q) => R.slotted(q).length > 1], ["blood", () => true]].map(([id, ok]) => { const q = R.party(run).find((x) => R.canDrink(run, x, id) && ok(x)); return q && [id, { pid: q.id }]; }),
+    camera: [policy !== "noskills" && R.party(run).filter((q) => R.learnFull(q) && R.canRoom(q)).slice(0, 1).map((q) => ["double", { pid: q.id }])[0], ["all"], ["develop"]], friends: [["ines"]],
     tv: [(p.step === 0 || (p.step === 1 && hp > 0.6)) && ["watch"]],
   }[p.id];
   for (const w of want) {
@@ -322,7 +331,9 @@ function takeReward(run, p) {
   if (keep >= 0) return R.chooseReward(run, keep);
   const put = p.options.map((o, i) => ({ o, i })).filter((x) => x.o.pid && run.party.includes(x.o.pid));
   if (put.length && (chance(run, 8) < 0.6 || !skill.length)) return R.chooseReward(run, put[Math.floor(chance(run, 9) * put.length)].i);
-  const open = R.party(run).some((q) => q.learnt.length < D.SKILL_SLOTS - 1);
+  const open = R.party(run).some((q) => !R.learnFull(q));
+  const habit = p.options.findIndex((o) => o.kind === "passive"), blank = R.party(run).find((q) => !q.passive);
+  if (habit >= 0 && blank && (chance(run, 11) < 0.5 || !skill.length)) return R.chooseReward(run, habit, blank.id);
   const carve = p.options.findIndex((o) => o.kind === "carve");
   if (skill.length && (open || carve < 0 || chance(run, 5) < 0.25)) {
     const s = skill[Math.floor(chance(run, 6) * skill.length)];
@@ -340,10 +351,11 @@ function sawChoice(run, policy) {
   const cruel = policy === "cruel", at = run.pending[0];
   if (!at.pid) {
     // only a piece that has little to lose
-    const p = run.party.map((id) => run.pieces[id]).find((q) => q.head === "bare" || (R.headInfo(q).atk <= (cruel ? 3 : 2) && q.learnt.length <= (cruel ? 1 : 0)));
+    const p = run.party.map((id) => run.pieces[id]).find((q) => q.head === "bare" || (!q.stroke && !q.ownUp && !q.mods?.[R.ownSkill(q)?.id] && R.slotted(q).length <= (cruel ? 2 : 1)));
     return p ? R.sawCut(run, p.id) : R.sawLeave(run);
   }
-  const worth = (o) => { const h = D.ROLES[o.head === "own" ? at.pid : o.head] || D.HEADS[o.head]; return h.atk + (h.far ? 1 : 0) + (o.knows ? 1.5 : 0); };
+  // one that likes to stand in front gets something to stand with
+  const front = run.pieces[at.pid].row === "front", worth = (o) => (o.stroke ? 2 + (!!D.STROKES[o.stroke].guard === front) : 0);
   const list = R.sawOffers(run).map((o, i) => [worth(o), i]).sort((a, b) => b[0] - a[0]);
   return R.sawTake(run, list[0][1]);
 }

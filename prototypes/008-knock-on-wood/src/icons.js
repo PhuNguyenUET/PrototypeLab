@@ -1,5 +1,6 @@
 // Icons from game-icons.net, CC BY 3.0 (authors in assets/CREDITS.md). One path each on a 512 square.
 export const PATHS = {
+  "bottle": "M206 24h100v56H206zM214 96h84v96c62 20 104 74 104 142 0 60-30 110-78 140H188c-48-30-78-80-78-140 0-68 42-122 104-142zM150 334c0 44 20 78 52 100h108c32-22 52-56 52-100-34-26-68 18-106 4s-72-28-106-4z", // drawn for this game
   "strip": "M56 70l200 150L456 70v96L256 316 56 166zM56 256l200 150 200-150v96L256 502 56 352z",
   "slow": "M318 34A226 226 0 1 0 478 322A190 190 0 0 1 318 34z", // drawn for this game
   "row-front": "M40 60h432v196H40zM40 316h432v136H40zM76 352v64h360v-64z",

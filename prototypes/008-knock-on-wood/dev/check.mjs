@@ -226,11 +226,13 @@ console.log("every encounter fought OK");
 const SECONDS = Number(process.argv[2] || 60);
 let s = 12345 + Number(process.argv[3] || 0);
 const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647);
+/** What makes room for a new skill: any that it has, its own too. */
+const drop = (p, n) => { const all = R.forgettable(p); return all[Math.floor(n * all.length)]?.id; };
 const any = (a) => a[Math.floor(rnd() * a.length)];
 // every skill says what it does, a line for each thing
 for (const id in D.SKILLS) for (const up of [false, true]) { const t = skillLines(R.skillDef(id, up)).map((l) => l.text).join(" "); if (!t || /undefined|NaN/.test(t) || (R.skillDef(id, up).base !== undefined) !== t.includes("{v}")) { console.error("FAIL: the lines of " + id, t); process.exit(1); } }
 
-const seen = { trophy: new Set(), skill: new Set(), trait: new Set(), act: new Set(), pending: new Set(), move: new Set(), ending: new Set(), omen: new Set(), relic: new Set(), heirloom: new Set(), bonus: new Set(), basic: new Set() };
+const seen = { sober: new Set(), passive: new Set(), stroke: new Set(), trophy: new Set(), skill: new Set(), trait: new Set(), act: new Set(), pending: new Set(), move: new Set(), ending: new Set(), omen: new Set(), relic: new Set(), heirloom: new Set(), bonus: new Set(), basic: new Set() };
 // the turn on which each skill was last used, to see that none is ever ready on the next
 const used = new WeakMap();
 const count = { games: 0, steps: 0, saves: 0, knocks: 0, won: 0, ringingSaves: 0, repeats: 0 };
@@ -253,7 +255,7 @@ function invariants(run) {
   for (const id of [...run.party, ...run.shelf]) {
     const p = run.pieces[id];
     if (!(p.hp > 0 && p.hp <= p.max)) fail(`hp of ${id}: ${p.hp}/${p.max}`, run);
-    if (R.slotted(p).length > D.SKILL_SLOTS - 1) fail("too many skills", run);
+    if (R.slotted(p).length > R.slotsOf(p) - 1) fail("too many skills", run);
     const all = R.skillsOf(p).map((x) => x.id);
     if (new Set(all).size !== all.length || p.learnt.filter((x) => x.lieu).length > 1 || (p.learnt.some((x) => x.lieu) && R.headInfo(p).skill)) fail("skills of " + id + " are muddled: " + JSON.stringify([p.head, p.noOwn, p.learnt]), run);
   }
@@ -289,7 +291,21 @@ function choices(run) {
   const everyone = [...run.party, ...run.shelf];
   const f = run.fight;
   if (f) {
-    if (f.over) { add("finish", (r) => R.finishFight(r)); return out; }
+    if (f.over) {
+      add("finish", (r) => {
+        const had = Object.keys(r.fight.pieces).filter((id) => r.pieces[id].brew && r.party.includes(id)).map((id) => [id, r.pieces[id].brew.left]), ev = R.finishFight(r);
+        for (const e of ev) if (e.t === "sober") seen.sober.add(e.id);
+        for (const [id, left] of had) if (r.pieces[id].brew ? r.pieces[id].brew.left !== left - 1 : !ev.some((e) => e.t === "sober" && e.who === id)) if (!r.over) fail("a bottle did not wear off as it should", r);
+      });
+      return out;
+    }
+    for (const id in f.pieces) {
+      const q = run.pieces[id]; if (!q.brew) continue;
+      const no = D.BREWS[q.brew.id].no;
+      if (no === "guard" && f.pieces[id].guard) fail("it has Guard and can't have any", run);
+      for (const a of R.actionsFor(run, id)) if (a.ready && no === (a.id === "attack" || a.id === "guard" ? a.id : "skill")) fail("it can do what the bottle has taken: " + a.id, run);
+    }
+    if (R.held(run).filter((q) => q.drunk).length > 1) fail("two of them have drunk", run);
     if (f.ringing) {
       if (!run.roll) { add("next", (r) => { if (!R.nextOrder(r)) R.endTurn(r); }); return out; }
       add("apply", (r) => {
@@ -297,6 +313,7 @@ function choices(run) {
         if (r.roll.die !== null && r.roll.die !== r.fight.die && !(r.roll.slip && r.roll.die <= 3)) fail("a die that is not the turn's", r);
         if (r.roll.bonus) seen.bonus.add(r.roll.bonus.from + r.roll.bonus.die);
         if (r.roll.rep) count.repeats++;
+        const cut = r.pieces[r.roll.pid].stroke; if (cut && r.roll.id === (D.STROKES[cut].guard ? "guard" : "attack")) seen.stroke.add(cut);
         if (r.roll.id === "attack") seen.basic.add(R.basicOf(r.pieces[r.roll.pid]).name);
         R.applyAction(r);
       });
@@ -339,6 +356,8 @@ function choices(run) {
           if (x.off) { if (!x.why) fail("no reason for " + x.do, run); continue; }
           const args = x.need === "piece" ? everyone.filter((pid) => x.do !== "bury" || R.canBury(run, pid)).map((pid) => ({ pid })) : x.need === "two" ? everyone.flatMap((a) => everyone.filter((b) => b !== a).map((b) => ({ a, b })))
             : x.need === "skill" ? everyone.filter((pid) => R.canOpen(run, pid)).flatMap((pid) => R.skillsOf(run.pieces[pid]).map((s) => ({ pid, out: s.id })))
+            : x.need === "brew" ? everyone.filter((pid) => R.canDrink(run, run.pieces[pid], x.do)).map((pid) => ({ pid }))
+            : x.need === "room" ? everyone.filter((pid) => R.canRoom(run.pieces[pid])).map((pid) => ({ pid }))
             : x.need === "cross" ? everyone.flatMap((a) => everyone.filter((b) => R.canCross(run.pieces[a], run.pieces[b])).map((b) => ({ a, b }))) : [{}];
           const w = x.do === "leave" ? 1 : 4;
           for (const arg of args) for (let k = 0; k < w; k++) add("event", (r) => {
@@ -360,12 +379,12 @@ function choices(run) {
             R.chooseReward(r, i, id, s.id);
             seen.act.add(o.pid ? "swap.settled" : s.own ? "swap.own" : "swap.learnt");
             if (got().length !== n || got().some((x) => x.id === s.id) || got().find((x) => x.id === o.id)?.mod !== o.mod || !got().find((x) => x.id === o.id).up) fail("a skill was not changed for another", r);
-          }); } else for (const id of everyone) if (o.kind !== "skill" || R.canLearn(run.pieces[id], o.id)) add("reward", (r) => R.chooseReward(r, i, id, R.slotted(r.pieces[id])[0]?.id)); });
+          }); } else for (const id of everyone) if (o.kind !== "skill" || R.canLearn(run.pieces[id], o.id)) { const n = rnd(); add("reward", (r) => { R.chooseReward(r, i, id, drop(r.pieces[id], n)); if (o.kind === "passive") { seen.passive.add(o.id); if (r.pieces[id].passive !== o.id) fail("a passive did not take", r); } }); }; });
         if (!p.must) add("skip", (r) => R.chooseReward(r, -1));
         break;
       case "trophy": p.options.forEach((id, i) => add("trophy", (r) => { R.chooseTrophy(r, i); seen.trophy.add(id); if (!r.trophies.includes(id)) fail("a boss's relic was not taken", r); })); break;
       case "keepsake": p.options.forEach((_, i) => add("keep", (r) => R.chooseKeepsake(r, i))); add("keep", (r) => R.chooseKeepsake(r, -1)); break;
-      case "book": p.options.forEach((o, i) => { for (const id of everyone) if (R.canLearn(run.pieces[id], o)) add("learn", (r) => R.bookLearn(r, i, id, R.slotted(r.pieces[id])[0]?.id)); }); add("tear", (r) => R.bookTear(r)); break;
+      case "book": p.options.forEach((o, i) => { for (const id of everyone) if (R.canLearn(run.pieces[id], o)) { const n = rnd(); add("learn", (r) => R.bookLearn(r, i, id, drop(r.pieces[id], n))); }; }); add("tear", (r) => R.bookTear(r)); break;
       case "carve": for (const id of everyone) for (const k in D.CARVE) add("carve", (r) => R.chooseCarve(r, id, k)); break;
       case "sharpen": for (const x of R.sharpenable(run)) add("sharpen", (r) => R.chooseSharpen(r, x.pid, x.id)); if (!R.sharpenable(run).length) fail("nothing to sharpen", run); break;
       case "piece": p.options.forEach((_, i) => { for (const id of everyone) add("piece", (r) => R.takePiece(r, i, id)); }); add("piece", (r) => R.takePiece(r, -1)); break;
@@ -381,13 +400,13 @@ function choices(run) {
       case "full": for (const id of R.leavable(run)) add("leaveRelic", (r) => { const n = R.carried(r); R.leaveRelic(r, id); if (R.carried(r) !== n - 1) fail("a relic did not stay behind", r); }); break;
       case "saw": if (p.pid) {
           const list = R.sawOffers(run);
-          if (list.length < 2 || run.pieces[p.pid].head !== "bare" || list.some((o) => o.head === p.pid)) fail("the blade's heads: " + JSON.stringify(list), run);
-          list.forEach((o, i) => add("sawTake", (r) => { R.sawTake(r, i); const q = r.pieces[p.pid]; if (q.head !== o.head || !q.ownUp || (o.knows && !q.learnt.some((s) => s.id === o.knows))) fail("a new head did not take: " + JSON.stringify([o, q]), r); }));
-        } else { for (const id of everyone) add("sawCut", (r) => R.sawCut(r, id)); add("sawLeave", (r) => R.sawLeave(r)); }
+          if (list.length < 2 || !list.some((o) => D.STROKES[o.stroke]?.guard) || !list.some((o) => o.stroke && !D.STROKES[o.stroke].guard) || run.pieces[p.pid].head !== "bare" || list.some((o) => o.head === p.pid || (o.stroke && !D.HEADS[o.head].skills.includes(o.skill)))) fail("the blade's heads: " + JSON.stringify(list), run);
+          list.forEach((o, i) => add("sawTake", (r) => { R.sawTake(r, i); const q = r.pieces[p.pid]; if (q.head !== o.head || !q.ownUp || q.stroke !== (o.stroke || null) || (o.stroke && (R.ownSkill(q)?.id !== o.skill || R.headInfo(q).atk !== D.ROLES[p.pid].atk || !!R.guardOf(q) !== !!D.STROKES[o.stroke].guard || (R.guardOf(q) && R.basicOf(q) !== D.BASIC[o.head])))) fail("a new head did not take: " + JSON.stringify([o, q]), r); }));
+        } else { for (const id of everyone) add("sawCut", (r) => { const q = r.pieces[id], n = R.slotted(q).length, bare = q.head === "bare"; R.sawCut(r, id); if (R.slotted(q).length !== Math.max(0, n - !bare) || R.ownSkill(q)) fail("the blade took too much or too little", r); }); add("sawLeave", (r) => R.sawLeave(r)); }
         break;
       case "mouth": for (const id of everyone) for (const k of ["piece", "head"]) if (R.canFeed(run, k, id) && (R.mouthHolds(run) || rnd() < 0.5)) add("mouth", (r) => R.mouthGive(r, k, id)); if (!R.mouthHolds(run)) add("mouth", (r) => R.mouthGive(r, "nothing")); break;
       case "pedlar":
-        for (const id of everyone) { for (let i = 0; i < p.skills.length; i++) add("buySkill", (r) => R.pedlarBuy(r, "skill", i, id, R.slotted(r.pieces[id])[0]?.id)); if (rnd() < 0.1) add("sell", (r) => R.pedlarSell(r, id)); }
+        for (const id of everyone) { for (let i = 0; i < p.skills.length; i++) { const n = rnd(); add("buySkill", (r) => R.pedlarBuy(r, "skill", i, id, drop(r.pieces[id], n))); }; if (rnd() < 0.1) add("sell", (r) => R.pedlarSell(r, id)); }
         for (const what of ["keepsake", "head", "oil", "knock", "item"]) add("buy", (r) => { if (R.pedlarBuy(r, what, 0, null, 0).length && what === "item") seen.act.add("pedlar.item"); });
         add("pedlarLeave", (r) => R.pedlarLeave(r)); add("pedlarLeave", (r) => R.pedlarLeave(r));
         break;
@@ -439,6 +458,7 @@ while (Date.now() < end) {
   if (game % 3 === 1) for (const id of Object.keys(D.RELICS)) if (rnd() < 0.15 && C.carried(run) < C.relicRoom(run) - 1) C.gainRelic(run, id);
   C.gainRelic(run, Object.keys(D.RELICS)[game % Object.keys(D.RELICS).length]);
   if (game % 4 === 1) run.pieces[run.party[1]].head = Object.keys(D.HEADS)[(game >> 2) % Object.keys(D.HEADS).length];
+  if (game % 3 !== 1) { const h = any(Object.keys(D.HEADS)); Object.assign(run.pieces[run.party[2]], { head: h, stroke: Object.keys(D.STROKES)[game % Object.keys(D.STROKES).length], brought: any(D.HEADS[h].skills), ownUp: true }); } // as the blade would have it
   if (game % 2) for (const id of run.party) for (let i = 0; i < 2; i++) R.learn(run, id, any(skills));
   if (game % 6 === 0) for (const id of Object.keys(D.ROLES).slice(game % 5, (game % 5) + 4)) if (!run.pieces[id] && run.shelf.length < D.SHELF_MAX) R.joinPiece(run, id);
   let forced = false;
@@ -496,9 +516,12 @@ const missing = (all, got) => all.filter((x) => !got.has(x));
 const gaps = {
   items: missing(Object.keys(D.ITEMS), seen.item || new Set()),
   skills: missing(Object.keys(D.SKILLS), seen.skill),
+  sober: missing(Object.keys(D.BREWS), seen.sober),
+  passives: missing(Object.keys(D.HABITS), seen.passive),
+  strokes: missing(Object.keys(D.STROKES), seen.stroke),
   basics: missing(Object.values(D.BASIC).map((b) => b.name), seen.basic),
   traits: missing([...new Set(Object.values(D.ENEMIES).map((e) => e.trait).filter(Boolean))], seen.trait),
-  acts: missing([...events.filter((id) => !D.EVENTS[id].last).map((id) => id + ".leave"), "circle.give", "circle.blood", "circle.call", "grave.raise", "grave.bury.back", "grave.bury.gone", "dinner.swap", "dinner.pocket", "item.taken", "pedlar.item", "camp.swap", "boxes.small", "boxes.middle", "boxes.large", "tray.take", "tray.cut", "tray.open", "camera.both", ...Object.entries(D.STALK).flatMap(([b, l]) => l.map((_, i) => "stalk." + b + i)), "swap.settled", "swap.own", "swap.learnt", "grave.dig", "grave.bury", "tree.cut", "dinner.sit", "dinner.all", "dinner.lid", "camera.all", "camera.develop", "friends.tobias", "friends.ines", "friends.wren", "tv.watch", "tv.leave", "camp.warm"], seen.act),
+  acts: missing([...events.filter((id) => !D.EVENTS[id].last).map((id) => id + ".leave"), "circle.give", "circle.blood", "circle.call", "grave.raise", "grave.bury.back", "grave.bury.gone", "dinner.swap", "dinner.pocket", "item.taken", "pedlar.item", "camp.swap", "boxes.small", "boxes.middle", "boxes.large", "tray.take", "tray.cut", "tray.open", "witch.tongue", "witch.skin", "witch.hands", "witch.blood", "camera.double", "camera.both", ...Object.entries(D.STALK).flatMap(([b, l]) => l.map((_, i) => "stalk." + b + i)), "swap.settled", "swap.own", "swap.learnt", "grave.dig", "grave.bury", "tree.cut", "dinner.sit", "dinner.all", "dinner.lid", "camera.all", "camera.develop", "friends.tobias", "friends.ines", "friends.wren", "tv.watch", "tv.leave", "camp.warm"], seen.act),
   omens: missing(["blood", "red", "soil", "doll"], seen.omen),
   relics: missing(Object.keys(D.RELICS), seen.relic),
   trophies: missing(Object.keys(D.TROPHIES), seen.trophy),

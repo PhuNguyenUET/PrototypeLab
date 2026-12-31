@@ -389,6 +389,8 @@ export function queueEvent(run, events, forced) {
   const all = run.act === D.LAST.act ? D.LAST.events : Object.keys(D.EVENTS).filter((id) => !D.EVENTS[id].last && !Object.values(D.OWN_SQUARE).includes(id));
   let list = all.filter((id) => !run.usedEvents.includes(id));
   if (!list.length) { run.usedEvents = run.usedEvents.filter((id) => !all.includes(id)); list = all; }
+  // nobody left who could drink: she isn't there
+  if (list.length > 1 && !C.held(run).some((p) => Object.keys(D.BREWS).some((id) => C.canDrink(run, p, id)))) list = list.filter((id) => id !== "witch");
   if (list.length > 1) list = list.filter((id) => id !== run.lastEvent);
   // whoever has lost one comes to the grave next, whoever has a gap and somebody to fill it to the laid table
   const owed = run.act === D.LAST.act ? null : canReturn(run).some((p) => !p.offered) ? "grave" : run.party.length < D.PARTY_MAX && run.shelf.length && list.includes("dinner") ? "dinner" : null;
@@ -485,12 +487,16 @@ const ACTS_OF = {
     add("all", e.all.label, fillIn(e.all.note, e.all), undefined, run.foesNext.held && "done");
     add("develop", e.develop.label, fillIn(e.develop.note, e.develop));
     const all = C.held(run);
+    add("double", e.double.label, fillIn(e.double.note, e.double), "room", !all.some(C.canRoom) && "room");
     add("both", e.both.label, fillIn(e.both.note, e.both), "cross", !all.some((a) => all.some((b) => C.canCross(a, b))) && "cross");
+  },
+  witch(run, p, e, add) {
+    for (const [id, b] of Object.entries(D.BREWS)) add(id, b.name, fillIn(e.note, { n: b.fights, cant: b.cant.replace(/^C/, "c"), then: b.then.replace(/^C/, "it c") }), "brew", !C.held(run).some((q) => C.canDrink(run, q, id)) && "brew");
   },
   friends(run, p, e, add) { for (const id of ["tobias", "ines", "wren"]) add(id, e[id].label, fillIn(e[id].note, e[id])); },
   tv(run, p, e, add) {
     const n = Math.min(p.step, e.watch.notes.length - 1), risk = e.watch.risk[n];
-    add("watch", e.watch.label, fillIn(e.watch.notes[n], { ...e.watch, ...e.watch.gives[n] }) + (risk ? fillIn(e.watch.riskNote, { p: Math.round(risk * 100), less: Math.round(D.TURNED.share * 100), atk: D.TURNED.atk, guard: D.TURNED.guard }) : ""));
+    add("watch", e.watch.label, fillIn(e.watch.notes[n], { ...e.watch, ...e.watch.gives[n] }) + (risk ? e.watch.riskNotes[n] : ""));
   },
 };
 /** The event on top: {id, name, text, acts:[{do, label, note, need?, i?, off?, why?}], + what its set shows} */
@@ -511,10 +517,34 @@ export function eventInfo(run) {
 const own = (run, pid) => run.party.includes(pid) || run.shelf.includes(pid);
 const say = (events, text) => events.push({ t: "say", text });
 /** Skills to choose one from, sharpened already. */
-const freeSkill = (run, n, rare) => push(run, { type: "reward", options: skillOptions(run, n, rare).map((id) => ({ kind: "skill", id, up: true })), free: true });
+const freeSkill = (run, n, rare, passives = []) => push(run, { type: "reward", options: [...skillOptions(run, n, rare).map((id) => ({ kind: "skill", id, up: true })), ...passives.map((id) => ({ kind: "passive", id }))], free: true });
 function raise(run, pid, stat, n, events) {
   run.pieces[pid][stat] += n;
   events.push({ t: "carve", who: pid, stat, n, hp: run.pieces[pid].hp, max: run.pieces[pid].max });
+}
+/** Room for one skill more, and something to put there. */
+/** A fight nearer to the end of the bottle, for whoever stood in it. Then it has what it was promised. */
+function wearOff(run, ids, events) {
+  for (const id of ids) {
+    const p = run.pieces[id];
+    if (!p?.brew || !run.party.includes(id) || --p.brew.left > 0) continue;
+    const b = D.BREWS[p.brew.id], g = b.gift;
+    delete p.brew;
+    events.push({ t: "sober", who: id, id: Object.keys(D.BREWS).find((k) => D.BREWS[k] === b) });
+    say(events, b.done);
+    if (g.guard) raise(run, id, "guard", g.guard, events);
+    if (g.atk) raise(run, id, "atk", g.atk, events);
+    if (g.max) C.addMax(run, id, g.max, events);
+    if (g.room) hollow(run, { options: g.options, sanity: 0 }, id, events);
+  }
+}
+function hollow(run, x, pid, events) {
+  C.giveRoom(run, pid, events);
+  if (x.sanity) C.addSanity(run, x.sanity);
+  if (x.say) say(events, x.say);
+  const options = skillOptions(run, x.options, undefined, [run.pieces[pid]]).map((id) => ({ kind: "skill", id }));
+  if (options.length) push(run, { type: "reward", options });
+  return true;
 }
 /** Gone for good, as in the Mouth. */
 function give(run, pid, events) {
@@ -716,6 +746,12 @@ const DO = {
     events.push(...F.startDare(run, id));
     return true;
   }])),
+  witch: Object.fromEntries(Object.keys(D.BREWS).map((id) => [id, (run, p, e, act, events) => {
+    C.drink(run, act.pid, id, events);
+    C.addSanity(run, e[id].sanity);
+    say(events, e[id].say);
+    return true;
+  }])),
   camera: {
     all(run, p, e, act, events) {
       run.foesNext.held = e.all.held;
@@ -725,6 +761,10 @@ const DO = {
       events.push({ t: "fade", who: pid });
       say(events, e.all.say);
       return true;
+    },
+    double(run, p, e, act, events) {
+      raise(run, act.pid, "guard", -e.double.guard, events);
+      return hollow(run, e.double, act.pid, events);
     },
     both(run, p, e, act, events) {
       const a = run.pieces[act.a], b = run.pieces[act.b];
@@ -758,7 +798,7 @@ const DO = {
         for (const x of C.held(run)) { if (g.max) C.addMax(run, x.id, g.max); x.atk += g.atk || 0; }
         events.push({ t: "allUp", max: g.max || 0, atk: g.atk || 0 });
       }
-      if (g.skill) { if (!unknownSkills(run).length) C.addButtons(run, 15, events); else freeSkill(run, e.watch.options, g.skill === "all" ? "all" : undefined); }
+      if (g.skill) { if (!unknownSkills(run).length) C.addButtons(run, 15, events); else freeSkill(run, e.watch.options - e.watch.passives, g.skill === "all" ? "all" : undefined, shuffle(run, Object.keys(D.HABITS)).slice(0, e.watch.passives)); }
       return p.step >= e.watch.notes.length;
     },
   },
@@ -770,6 +810,7 @@ export function eventAct(run, act) {
   const found = eventInfo(run).acts.find((x) => x.do === act?.do && (x.i === undefined || x.i === act.i));
   if (!found || found.off) return events;
   if (found.need === "piece" && !(own(run, act.pid) && (act.do !== "bury" || canBury(run, act.pid)))) return events;
+  if (found.need === "brew" && !(own(run, act.pid) && C.canDrink(run, run.pieces[act.pid], act.do))) return events;
   if (found.need === "skill" && !(own(run, act.pid) && canOpen(run, act.pid) && C.knows(run.pieces[act.pid], act.out))) return events;
   if (found.need === "cross" && !(own(run, act.a) && own(run, act.b) && C.canCross(run.pieces[act.a], run.pieces[act.b]))) return events;
   if (found.need === "two" && !(own(run, act.a) && own(run, act.b) && act.a !== act.b)) return events;
@@ -883,6 +924,7 @@ export function chooseReward(run, i, pid, forget) {
   else if (o.kind === "edge") { run.pieces[o.pid].edge = o.id; events.push({ t: "edge", who: o.pid, id: o.id }); }
   else if (!run.party.includes(pid) && !run.shelf.includes(pid)) return events;
   else if (o.kind === "carve") C.carve(run, pid, o.stat, events);
+  else if (o.kind === "passive") { run.pieces[pid].passive = o.id; events.push({ t: "passive", who: pid, id: o.id }); }
   else if (!C.learn(run, pid, o.id, forget, events, !!o.up)) return events;
   done(run, p);
   makeRoom(run);
@@ -942,9 +984,11 @@ export function finishFight(run) {
   run.roll = null;
   if (f.over === "lost") { if (!run.over) C.lose(run, events, f.types); return events; } // lost in an older save, where that wasn't the end
   run.stats.fights++;
+  for (const id of run.party) { const x = D.HABITS[run.pieces[id].passive]; if (x?.heal) C.healPiece(run, id, x.heal, events); }
   if (has(run, "stub")) for (const id of run.party) C.healPiece(run, id, D.KEEP_N.stub, events);
   if (has(run, "countbook")) for (const id of run.party) C.healPiece(run, id, Math.ceil(run.pieces[id].max * D.TROPHY_N.heal), events);
   if (C.heir(run, "spoon")) for (const id of run.party) C.healPiece(run, id, D.HEIR_N.spoon, events);
+  if (!(f.kind === "boss" && run.act >= 3)) wearOff(run, Object.keys(f.pieces), events);
   // a place that has become empty stays empty; it is said once
   if (run.party.length < D.PARTY_MAX && !run.gapSaid && Object.values(run.pieces).some((p) => p.status === "dead")) { run.gapSaid = true; say(events, D.TEXT.gap); say(events, D.TEXT.dug); }
   comeBack(run, events);
@@ -1088,51 +1132,60 @@ export function campWarm(run, pid) {
 export function campLeave(run) { const p = top(run, "camp"); if (p) done(run, p); return []; }
 
 // ---------------------------------------------------------------- the saw
-/** The first half. The head comes off, and everything it knew goes with it. It can't be taken back; what goes on comes next. */
+/** The first half. The head comes off, and with it its own skill and one that it had learnt. It can't be taken back; what goes on comes next. */
 export function sawCut(run, pid) {
   const events = [], s = top(run, "saw"), p = run.pieces[pid];
   if (!s || s.pid || !p || !(run.party.includes(pid) || run.shelf.includes(pid))) return events;
   s.pid = pid;
-  const lost = p.head === "bare" ? [] : C.skillsOf(p).filter((x) => x.own || !p.learnt.find((l) => l.id === x.id)?.extra).map((x) => x.id);
+  const lost = [], own = C.ownSkill(p)?.id;
+  let cut = null; // still in the basket
   if (p.head !== "bare") {
+    if (own) lost.push(own);
+    if (C.slotted(p).length) lost.push(pick(run, C.slotted(p)).id);
+    cut = p.head === "own" ? pid : p.head;
     if (p.head === "own") p.ownHead = false;
-    run.heads.push(p.head === "own" ? pid : p.head);
+    run.heads.push(cut);
     C.noHead(p);
-    p.learnt = p.learnt.filter((x) => x.extra);
+    p.learnt = p.learnt.filter((x) => !lost.includes(x.id));
+    for (const id of lost) { delete p.mods?.[id]; delete p.slow?.[id]; }
     C.omen(run, "blood", events);
     C.addSanity(run, D.SANITY[C.isStarter(run, pid) ? "sawStarter" : "saw"]);
   }
-  // heads that nobody here has worn: at least one that was never carved for a piece. Each still knows something of its own
-  const worn = new Set([...run.heads, ...C.held(run).flatMap((q) => [q.id, q.head])]);
-  const odd = shuffle(run, Object.keys(D.HEADS).filter((h) => !worn.has(h))), folk = shuffle(run, Object.keys(D.ROLES).filter((h) => !D.ROLES[h].hidden && !worn.has(h)));
-  const out = [...odd.slice(0, 1), ...folk.slice(0, 1)], more = shuffle(run, [...odd.slice(1), ...folk.slice(1)]);
-  while (out.length < D.SAW_HEADS && more.length) out.push(more.pop());
-  const knows = skillOptions(run, out.length, undefined, [p]);
-  s.offers = shuffle(run, out).map((head, i) => ({ head, knows: knows[i] || null }));
+  // strange heads: those in the case, and others until there are enough; one that somebody wears only if it must be
+  const kept = run.heads.slice(0, cut ? -1 : undefined), mine = [...new Set(kept.filter((h) => D.HEADS[h]))], worn = new Set([cut, ...C.held(run).map((q) => q.head)]);
+  const others = shuffle(run, Object.keys(D.HEADS).filter((h) => !mine.includes(h))).sort((x, y) => worn.has(x) - worn.has(y));
+  const fresh = others.filter((h, i) => !worn.has(h) ? i < D.SAW_HEADS : i + mine.length < D.SAW_HEADS), out = [...fresh, ...mine];
+  // each has a way to strike or to stand that nobody was carved with: at least one of both, and none that somebody has already
+  const has_ = C.held(run).map((q) => q.stroke), of = (guard) => shuffle(run, Object.keys(D.STROKES).filter((k) => !!D.STROKES[k].guard === guard && !has_.includes(k))), hit = of(false), hold = of(true), ways = [hit.pop(), hold.pop()], rest = shuffle(run, [...hit, ...hold]);
+  while (ways.length < out.length) ways.push(rest.pop());
+  shuffle(run, ways);
+  s.offers = shuffle(run, out).map((head, i) => ({ head, stroke: ways[i], skill: pick(run, D.HEADS[head].skills.filter((x) => !(D.SKILLS[x].close && D.ROLES[pid].far))), ...(mine.includes(head) && { loose: true }) }));
+  if (kept.includes(pid)) s.offers.push({ head: "own", loose: true });
+  s.whole = true;
   s.lost = lost;
   events.push({ t: "cut", who: pid, lost });
   return events;
 }
-/** What can go on now: {head: an id, or "own" for the head that was carved for it, knows: a skill or null, loose: from the case}. */
+/** What can go on now: {head: an id, or "own" for the head that was carved for it, stroke: the Attack or the Guard it brings, skill: its skill, loose: from the case}. knows: only in games from before that. */
 export function sawOffers(run) {
   const s = top(run, "saw");
   if (!s?.pid) return [];
-  // its last head is still in the basket
+  if (s.whole) return s.offers;
   return [...s.offers, ...run.heads.slice(0, s.lost.length ? -1 : undefined).map((h) => ({ head: h === s.pid ? "own" : h, knows: null, loose: true }))];
 }
-/** The second half: a new head, sharpened, and what it knew before. */
+/** The second half: a new head, its skill sharpened. */
 export function sawTake(run, i) {
   const events = [], s = top(run, "saw"), o = sawOffers(run)[i];
   if (!o) return events;
   const pid = s.pid, p = run.pieces[pid];
   done(run, s);
   if (o.loose) run.heads.splice(run.heads.indexOf(o.head === "own" ? pid : o.head), 1);
-  p.head = o.head;
+  Object.assign(p, { head: o.head, stroke: o.stroke || null, brought: o.skill || null });
   if (o.head === "own") p.ownHead = true;
   else C.deed(run, pid, "head");
   p.ownUp = true;
   p.learnt = p.learnt.filter((x) => x.id !== C.headInfo(p).skill);
-  if (o.knows) C.learn(run, pid, o.knows, C.learnFull(p) ? C.slotted(p)[0].id : undefined); // a headless piece may still hold two
+  if (o.knows) C.learn(run, pid, o.knows, C.learnFull(p) ? C.slotted(p)[0].id : undefined);
   events.push({ t: "saw", who: pid, head: o.head, hp: p.hp, max: p.max }, { t: "say", text: o.head === "own" ? D.SAW_TEXT.back : pick(run, D.SAW_TEXT.done) });
   return events;
 }

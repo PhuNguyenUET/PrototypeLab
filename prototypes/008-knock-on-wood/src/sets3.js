@@ -9,10 +9,11 @@ import * as Goods from "./goods.js";
 import * as Relics from "./relics.js";
 import * as D from "./data.js";
 import { nail } from "./box.js";
+import * as U from "./ui.js";
 import { plain as matt, rbox, put as lay, wood, wrap } from "./make.js";
 
 const { THREE, G, mesh, tween, wait } = W;
-const { V, rnd, keepUp, light, stutter, shake, candle, man, carry, goHome, tremble } = St;
+const { V, rnd, keepUp, light, stutter, shake, candle, man, carry, goHome, tremble, at3 } = St;
 const S = () => St.S;
 const add = (...a) => Kit.add(...a);
 const each = (fn) => Promise.all([...S().men.values()].map((m, i) => wait(i * 0.09).then(() => fn(m, i))));
@@ -45,6 +46,15 @@ function snap(pos, look, fov, { also = [], hide = [], glow = 3 } = {}) {
 }
 /** A shape in the dark: a figure with no light on it at all. */
 export function shade(name, h, color = 0x040303) { const f = M.figure(name, { h, finish: "paint", base: null }); const m = new THREE.MeshBasicMaterial({ color, fog: false }); f.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); return f; }
+
+// ---------- the witch and her bottles ----------
+const AWAY = 1.25; // how far she is turned when you sit down
+const BREW = { tongue: 0x0a0b0a, skin: 0x1c2a14, hands: 0x35200c, blood: 0x2a0406 };
+// which bottle is what: model, how high, where it stands, how it is turned
+const JARS = [["tongue", "flask1", 0.125, -0.255, -0.05, 0.3], ["skin", "poison", 0.14, -0.09, -0.09, 0.15], ["hands", "flask2", 0.122, 0.085, -0.075, -0.2], ["blood", "carafe", 0.15, 0.25, -0.045, 0.5]];
+const old = (m) => { if (m.name === "vessel") { m.color.setRGB(0.13, 0.05, 0.05); m.metalness = 0.15; } m.color.multiplyScalar(0.82); m.roughness = Math.max(0.16, (m.roughness ?? 0.5) * 0.7); };
+const OFF = { carafe: [-0.108, -0.247] }; // its chain hangs to one side: the bottle itself stands in the middle
+const glowOf = (g) => (hex, k = 1) => g.traverse((o) => { if (o.isMesh) { o.material.emissive.set(hex).multiplyScalar(k * 0.16); } });
 
 // ---------- boxes and chests ----------
 const CRATES = { small: [0.085, 0.06, 0xffe9cc, 2], middle: [0.14, 0.105, 0xe0cdb2, 3], large: [0.21, 0.19, 0xb5a692, 4] };
@@ -255,7 +265,7 @@ export const LATER = {
       add(s.pair, -0.22, 0.03);
       s.flash = new THREE.PointLight(0xfff2dc, 0, 4, 1.2); s.flash.position.set(0, 0.17, -0.04); s.g.add(s.flash);
     },
-    place: { both: { at: [-0.22, 0.02, 0.03], r: 0.055, h: 0.05, get glow() { return S().pair.userData.glow; } }, pose: { at: [0, 0.12, -0.1], r: 0.08, h: 0.13 }, all: { at: [0, 0.03, 0.05], r: 0.09, h: 0.05 }, develop: { at: [0.24, 0.02, 0.02], r: 0.06, h: 0.05 } },
+    place: { double: { at: [0, 0.12, -0.1], r: 0.08, h: 0.13 }, both: { at: [-0.22, 0.02, 0.03], r: 0.055, h: 0.05, get glow() { return S().pair.userData.glow; } }, all: { at: [0, 0.03, 0.05], r: 0.09, h: 0.05 }, develop: { at: [0.24, 0.02, 0.02], r: 0.06, h: 0.05 } },
     async shoot(shot) {
       const s = S();
       for (let i = 0; i < 6; i++) A.play("tick3", { gain: 0.2, rate: 0.75, delay: i * 0.09 });
@@ -276,6 +286,17 @@ export const LATER = {
       await wait(hold);
       A.play("paper1", { gain: 0.2 });
       await tween(0.7, (k) => { m.position.lerpVectors(to, V(-0.22 + i * 0.03, 0.004 + i * 0.001, 0.02 + i * 0.02), k); m.rotation.set(-0.5 - (Math.PI / 2 - 0.5) * k, 0, (0.3 - i * 0.25) * k); m.scale.setScalar(1 - 0.5 * k); });
+    },
+    /** One of them, and the picture has it twice. */
+    async double({ pid }) {
+      const s = S(), m = man(pid), at = V(-0.034, 0, 0.12);
+      await carry(m.g, at, { turn: Math.PI, dur: 0.7 });
+      await wait(0.4);
+      const other = M.figure(pid, { h: 0.112, finish: "oak", head: T.run().pieces[pid].head }); other.position.copy(s.g.localToWorld(V(0.034, 0, 0.122))); other.rotation.y = Math.PI + 0.5;
+      const map = await this.shoot([s.g.localToWorld(V(0, 0.115, -0.09)), s.g.localToWorld(V(0, 0.062, 0.13)), 46, { also: [other], hide: [s.box], glow: 0.55 }]);
+      tremble(m.g, 1.1, 0.8);
+      await this.print(map, { hold: 1.8 });
+      await goHome(pid);
     },
     /** Two of them on one plate: whoever is on it twice is both of them for a moment. */
     async both({ a, b }) {
@@ -313,6 +334,62 @@ export const LATER = {
       await stutter(2);
     },
     async leave() { const s = S(), c = Kit.cloth(0.2, 0.2, 0x191012); add(c, 0, -0.12, 0.2, 0.35); await tween(0.6, (k) => (c.position.y = 0.35 - 0.19 * k * k)); await wait(0.5); A.play("switch", { gain: 0.4, rate: 0.7, low: 900 }); void s; await wait(0.7); },
+  },
+
+  // ------------------------------------------------ the witch
+  witch: {
+    goods: ["flask1", "flask2", "carafe", "poison"], minis: ["witch"],
+    cam: { pos: [0, 1.27, 0.98], look: [0, 0.915, -0.08], fov: 38 }, lamp: 0.2, glow: 0.8, color: 0xffa860, at: [0.3, 0.3, 0.12], flick: 0.4,
+    build() {
+      const s = S();
+      add(Kit.cloth(0.66, 0.36, 0x1f1718), 0, -0.1);
+      // she looks at the wall. While you read, she turns
+      s.her = add(M.figure("witch", { h: 0.34, finish: "oak", base: null }), 0, -0.29, AWAY);
+      s.turn = 0;
+      s.offs.push(W.onFrame((dt) => { if (!s.still) s.turn = Math.min(1, s.turn + dt / 14); const k = s.turn * s.turn * (3 - 2 * s.turn); s.her.rotation.y = AWAY * (1 - k) + (s.to || 0) * k; }));
+      s.g.add(candle("low", 0.06, -0.14, -0.2), candle("mid", 0.1, 0.17, -0.23), candle("tall", 0.14, -0.33, -0.19));
+      s.jars = Object.fromEntries(JARS.map(([id, model, h, x, z, ry]) => { const o = Goods.good(model, { h, mat: old }), g = new THREE.Group(); o.rotation.y = ry; if (OFF[model]) { o.userData.inner.position.x += OFF[model][0] * h; o.userData.inner.position.z += OFF[model][1] * h; } g.add(o); add(g, x, z, 0, 0.003); return [id, Object.assign(g, { home: g.position.clone(), h })]; }));
+      s.glow = Object.fromEntries(JARS.map(([id]) => [id, glowOf(s.jars[id])]));
+    },
+    place: Object.fromEntries(["tongue", "skin", "hands", "blood"].map((id) => [id, (() => { const j = JARS.find((x) => x[0] === id); return { at: [j[3], j[2] + 0.012, j[4]], r: 0.045, h: j[2], y: -j[2] / 2, get glow() { return S().glow[id]; } }; })()])),
+    /** The bottle leans over it. What comes out goes into the wood, and none of it runs off. */
+    async pour(id, pid) {
+      const s = S(), m = man(pid), jar = s.jars[id], from = jar.home, to = V(0.02, 0, 0.06), up = jar.h, side = from.x < 0 ? -1 : 1;
+      await carry(m.g, to, { turn: Math.PI * 0.9 });
+      St.view(1.6, { pos: [0.1 * -side, 1.1, 0.6], look: [0, 0.91, 0.0], fov: 38 });
+      s.to = 0; s.turn = Math.max(s.turn, 0.75);
+      await wait(0.5);
+      A.play("squeak1", { gain: 0.12, rate: 1.5 });
+      await wait(0.35);
+      // its mouth ends up just over the head of the figure
+      const tilt = side * 1.95, mouth = V(-Math.sin(tilt) * up, Math.cos(tilt) * up, 0), end = V(to.x, 0.2, to.z).sub(mouth);
+      await tween(1.3, (k) => { const l = Math.sin((k * Math.PI) / 2); jar.position.lerpVectors(from, end, k); jar.position.y = from.y + (end.y - from.y) * l; jar.rotation.z = tilt * Math.max(0, (k - 0.45) / 0.55); });
+      const thin = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0014, 1, 14).translate(0, -0.5, 0), new THREE.MeshPhysicalMaterial({ color: BREW[id], roughness: 0.1, clearcoat: 1 }));
+      thin.position.set(to.x, 0.2, to.z); s.g.add(thin);
+      A.play("water", { gain: 0.32, rate: 0.55, dur: 2.6, low: 1500, pos: at3(m.g) });
+      light({ lamp: 0.09, glow: 0.55 }, 1.4);
+      const skin = []; m.g.traverse((o) => { if (o.isMesh && o.material.color && !skin.some((x) => x.m === o.material)) skin.push({ m: o.material, c: o.material.color.clone() }); });
+      const dark = new THREE.Color(BREW[id]).multiplyScalar(1.6);
+      await tween(0.18, (k) => thin.scale.set(1, Math.max(0.001, 0.085 * k), 1), (k) => k);
+      await tween(2.2, (k) => { thin.scale.x = thin.scale.z = 1 + 0.16 * Math.sin(k * 31); for (const x of skin) x.m.color.copy(x.c).lerp(dark, 0.72 * k); });
+      await tween(0.2, (k) => { thin.position.y = 0.2 - 0.085 * k; thin.scale.y = Math.max(0.001, 0.085 * (1 - k)); }, (k) => k);
+      thin.removeFromParent(); thin.geometry.dispose(); thin.material.dispose();
+      tween(1.1, (k) => { const q = 1 - k; jar.position.lerpVectors(from, end, q); jar.position.y = from.y + (end.y - from.y) * Math.sin((q * Math.PI) / 2); jar.rotation.z = tilt * Math.max(0, (q - 0.45) / 0.55); }).then(() => A.clack(at3(jar), 0.3));
+      await wait(0.5);
+      A.play("breath", { gain: 0.26, rate: 0.62, dur: 2.4, pos: at3(s.her) });
+      tremble(m.g, 1.2, 1.1);
+      await wait(1.2);
+      // it soaks in; only a little of the colour stays
+      tween(1.6, (k) => { for (const x of skin) x.m.color.copy(x.c).lerp(dark, 0.72 - 0.42 * k); });
+      light({ lamp: 0.2, glow: 0.8 }, 1);
+      St.view(0.9);
+      await goHome(pid);
+    },
+    async tongue({ pid }) { await this.pour("tongue", pid); },
+    async skin({ pid }) { await this.pour("skin", pid); },
+    async hands({ pid }) { await this.pour("hands", pid); },
+    async blood({ pid }) { await this.pour("blood", pid); },
+    async leave() { const s = S(); light({ lamp: 0.03, glow: 0.35 }, 0.25); await wait(0.5); s.still = true; s.turn = 1; s.her.position.z += 0.05; await wait(0.35); light({ lamp: 0.2, glow: 0.8 }, 0.8); A.play("creak", { gain: 0.2, rate: 0.5, dur: 1.2 }); await wait(1); },
   },
 
   // ------------------------------------------------ what they left

@@ -92,7 +92,12 @@ An act's sub-choice (reward, sharpen, keepsake, carve, piece) is pushed BEFORE t
 
 | `tray` (more) | open (piece, then a skill): a skill out, 1 of 3 sharpened ones with a mod in | | every act |
 | `dinner` (more) | pocket: 2 consumables | | every act |
-| `camera` (more) | both (two): they swap their own skills, sharpened | | every act |
+| `camera` (more) | both (two): they swap their own skills, sharpened; double (room): `p.room = 1`, then 1 of 3 skills | | every act |
+| `witch` | tongue, skin, hands, blood (brew: `canDrink(run, p, id)`), leave | | every act |
+
+`p.brew = {id, left}` (`BREWS`): `dry(p, "skill"|"guard"|"attack"|"heal")` is what it can't do. Every fight won with it takes one off `left` (`finishFight`); at 0 comes `{t:"sober",who,id}` and the gift. `p.drunk`: what it has had.
+`need: "room"` -> a `pid` with `canRoom(p)`. `slotsOf(p)`: how many skills it can hold. `p.passive`: one of `HABITS`; a reward option `{kind:"passive", id}` sets it.
+The blade: offers `{head, stroke, skill}`; `p.stroke` one of `STROKES`, `p.brought` the skill that came with the head; `basicOf(p)`, `guardOf(p)`: its Attack and its Guard now.
 
 `grave` bury: 70% `p.back` becomes one of the `BACK` marked `buried`, 30% the piece is lost ("fed"). Not the only piece, and once each (`canBury(run, pid)`).
 

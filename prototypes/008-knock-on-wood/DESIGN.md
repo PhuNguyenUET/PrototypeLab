@@ -66,7 +66,7 @@ act 1 or early act 2.
   The points in between stay as `via` on each edge, so that the statue walks along the carving and never across it.
 - **One die.** Roll, move that many squares one hop at a time, land. At a fork the player picks a side when the move
   reaches it. **The board shows where a throw leads** (`ahead.js`) while it can still be knocked, and again at a fork: dots along the carving, a ring on the
-  square where it ends, its picture above it. Red where nobody goes past, with *You stop here* if that costs part of the throw. **Knock** (K) right after a roll throws it again: `KNOCKS` free ones a board, then none.
+  square where it ends, and nothing else. Red where nobody goes past. **Knock** (K) right after a roll throws it again: `KNOCKS` free ones a board, then none.
   Never in a fight. The very first throw of all has to be knocked (`HINTS.knock`): two lines, and nothing else can be done. That one is free, and it is shown once.
 - **One statue**, a hooded figure with a small real light, stands for you. Nothing else of yours is on the path.
 - **Everybody stops** on an elite, at the gates of a board, at its last camp and at the boss, and **whatever stops you has something standing on it**: a sword stuck in a
@@ -93,7 +93,7 @@ act 1 or early act 2.
 
 ## Events
 
-Eight and the last one, each with one thing it is for. **An event is worth more than a fight and costs more:** fights give something now and then, so what stands on the
+Nine and the last one, each with one thing it is for. **An event is worth more than a fight and costs more:** fights give something now and then, so what stands on the
 table has to change a run. Every choice, leaving included, is played out by the figures; none is only text. The altar and the tree have pictures of their own on the board (one or two trees a board), because they decide a build.
 
 | Event | On the table | What it is for |
@@ -103,9 +103,10 @@ table has to change a run. Every choice, leaving included, is played out by the 
 | The Small Grave | Earth, a spade | Dig, and dig again: a bet against a hard fight (30%, then 50%; it leaves a chest). Bury one (not your only one): **70%** it comes back much stronger in one way and worse in another (`BACK`, those marked `buried`): Rooted (most HP +42, Guard +8; Attack −2, can't change row), Starved (Attack +11; heals half), Rotten (Attack +7, its attacks apply 3 Rot; starts with 4 Rot) or Sealed (3 Ward at the start, Attack +4, Guard +5; most HP −12). In simulated games one that comes back is worth about +9 points of winning, one that is lost −3 (the weakest) to −29 (the best), so the bet is about even. Once for each piece. **30%** it doesn't come back and is lost for the run, given up by you. Raise one of the dead |
 | The Dead Tree | Three bundles on red thread | A statue that is carved twice; the others lose 4 HP. An empty bundle costs all of them 8 |
 | The Laid Table | A dish under a lid, seats for all | A place for one (healed, +22 most HP, the others lose 14), food for all (28 HP and +5 most HP, and Sharp 3 for whoever comes next), the lid (a coin toss: +14 most HP or −13 HP for everybody), two consumables in your pocket, or new seats: who stands where |
-| The Television | It films you from behind | A sharpened skill, then more for all your pieces with every look; or it keeps one of them for a while and ruins it |
+| The Television | It films you from behind | One of three cards: two sharpened skills and a **passive** (`HABITS`: something a piece does by itself, always; one to a piece). Then more for all your pieces with every look. Beforehand it says only something strange; that a piece comes back *significantly weaker* is said when it has been taken |
 | Three Boxes (`boxes`) | Three nailed crates, and something turning over in them | **You choose the fight:** easy, fair or hard, each with a better chest behind it |
-| The Camera | It takes a picture of all of you | The next enemies miss their first turn and start Cracked, and one of your pieces loses 8 max HP. Two on one plate: two pieces **swap their own skills**, both sharpened. Or look at the film: 3 knocks, and the next enemies are Sharp 2 |
+| The Camera | It takes a picture of all of you | The next enemies miss their first turn and start Cracked, and one of your pieces loses 8 max HP. Two on one plate: two pieces **swap their own skills**, both sharpened. One of them, twice: Guard −2, but it **can hold 4 skills**, and learns 1 of 3. Or look at the film: 3 knocks, and the next enemies are Sharp 2 |
+| The Witch | A carved old woman, four bottles | **A challenge, then a gift** (`BREWS`). One piece drinks, and for 3 fights it goes without something: *For the Tongue*: no skills, then it can hold 4 and learns 1 of 3; *the Skin*: no Guard at all, then Guard +7; *the Hands*: no Attack, then Attack +5; *the Blood*: no healing, then +16 max HP. All of it can be read before you choose. Only one of your pieces ever drinks (`canDrink`): while you have it, she turns up only if it can drink again |
 | What They Left | A jacket, an umbrella, a telephone | Only on the last board |
 
 **Sometimes there is no way back** (`BOUND`): the steps you came down aren't there any more.
@@ -121,9 +122,10 @@ happens is played out by the figures (`stage.js`, `sets.js`, `sets2.js`). One li
 | Camp | A fire with old statues round it | Rest, sharpen, or warm one: stronger each time, and each time more likely that they keep it | |
 | Chest | After some fights: a plain crate, or an iron-bound one that breathes and rattles its lock | Open it, then take one card (and a relic) | |
 | Boxes | Three nailed crates of different size, moving | Pull the nails out of one: easy, fair or hard | |
-| Blade | A guillotine, a basket, a clean cloth | Lay one down and haul the blade up yourself. It loses its head and every skill it knew. Then three strange heads turn to look at you: choose the one it goes on with | Blood on the cloth; its own head |
+| Blade | A guillotine, a basket, a clean cloth | Lay one down and haul the blade up yourself. It loses its head, its own skill, its Attack and one learnt skill at random (which one is said afterwards). Then three strange heads turn to look at you: choose the one it goes on with | Blood on the cloth; its own head |
 | Mouth | The boards of the table, split open along the grain, with splinters for teeth | Choose a piece or a head; it is gone in a second | |
 | Circle | Chalk, five candles, a goat's skull | Give one piece to another (it takes its skill and part of its strength), or its blood | The window turns red |
+| Witch | An old woman carved in wood, seen from the side; four bottles and three candles | Choose a bottle and who drinks. It leans over the piece by itself, and what runs out goes into the wood. While you read she turns, too slowly to see, until she faces you | |
 | Tray | A doctor, a white cloth, instruments | A part of you for a relic, cut one of them, or have a skill taken out and another put in | Blood; your view, your hand, your voice |
 | Grave | A mound and a spade between small stones | Dig deeper for more, until something takes the spade; or bury one and wait | Bare prints across the table |
 | Tree | A dead tree, three wrapped bundles on red thread | Cut one down. The shape is the only clue. After the first, each cut hurts | |
@@ -161,14 +163,16 @@ over a whole run (`omens`), drips, and makes the lamp waver.
 - **Near and far** (`ROLES.*.hand`): *melee* Guard, Brute, Knight, Shield, Chieftain, Headsman; *ranged* Wizard, Hunter, Doctor, Abbess, Monk; *both* Priest, Gambler,
   Soldier, Mourner, Spear, Minstrel, You. Some skills are melee or ranged (`SKILLS.*.kind`), the others are for anybody. A different head adds its own kind (`handOf`).
   Only skills that somebody can use are offered, and only the pieces that can take one are shown, those waiting on the shelf too.
-- A piece holds its head's own skill and up to two learnt ones. Learning a fourth means forgetting one (never its own).
+- A piece holds 3 skills (`SKILL_SLOTS`), its own among them. Learning a fourth means forgetting one, and that can be its own. Only the altar, the witch and the camera
+  make room for a fourth (`p.room`).
 - Descriptions: `about[stage]`, kept in `meta`: stage 1 after a run together, stage 2 after it was fed, sold or cut,
   or after five runs. In the run after something was done to it, `MARKED[…]` is shown instead.
 
 **Heads.** The head decides the attack number, its reach, its way of striking (`BASIC`) and the own skill. The body keeps HP, guard number, learnt skills
-and what was carved into it. At the blade it is **loss, then gain** (`sawCut`, `sawTake`): the cut takes the head, its own skill and everything learnt, before
-anything is offered. Then `SAW_HEADS` (3) new heads, and loose ones from the case, each showing what it can do. The new one comes with its own skill already sharpened and
-one more it knows. The old head goes into the case. No swapping between two pieces, and no way back once the rope is let go. Loose heads come from bosses 1 to 3 (`head`), some events and the pedlar. Name: "The Guard", under
+and what was carved into it. At the blade it is **loss, then gain** (`sawCut`, `sawTake`): the cut takes the head, its own skill, its Attack and one learnt
+skill at random. Before the cut only that is said, not which one. Then `SAW_HEADS` (3) strange heads, and its own if it lies in the case. Each brings **a special Attack or a special
+Guard** (`STROKES`) and one skill found nowhere else, sharpened. If it is the Guard that is special, the Attack is that head's ordinary one, never the piece's old one again. Attack number and reach
+stay the piece's own, so that a Wizard stays a Wizard. This is the only thing that changes how a piece strikes or guards. The old head goes into the case. No swapping between two pieces, and no way back once the rope is let go. Loose heads come from bosses 1 to 3 (`head`), some events and the pedlar. Name: "The Guard", under
 it the head's name.
 
 **Statues.** Eighteen. Six are yours from the start (`BRING`: Guard, Wizard, Hunter, Priest, Brute, Knight), and three of them come to a game: the first time the Guard, the Wizard and the Hunter, later whichever stand on the table in the cabinet (`meta.bring`). Those three are your friends in that game (`isStarter`). The other three can be met on the boards. Eleven more are found in the house (`LOOT`, kind `statue`) and one comes with an ending; these can never be brought, only met. When a statue is met (`meet`), the odds are `MEET`: 1 for each of the six that stayed behind, 4 for each one found, 7 for each great one. With everything found, 9 in 10 that join are from the house, and nearly every game has a great one. In simulated games no choice of three is far from the others (41 to 64% won, ±4). The four `great` ones are the strongest and are earned late:
@@ -761,7 +765,7 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/small.js`, `altar.js`, `telly.js`, `sets3.js`, `team.js` | The models of the small finds; the altar's hall; the television; more sets with the boxes and the chest; who stands where |
 | `src/forest.js`, `girl.js`, `prints.js`, `mood.js` | The forest of ending A; the shadow; posters and photographs; what a boss does to your eyes |
 | `src/stalk.js` | The later bosses on their own boards: the shadow from below, what it says and changes |
-| `src/ahead.js` | Where a throw leads: dots, rings and signs on the board |
+| `src/ahead.js` | Where a throw leads: dots and rings on the board |
 | `src/clearing.js` | Where the last fight is: wood, water, moon, the shadows that move, its phases, the way in and out |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |

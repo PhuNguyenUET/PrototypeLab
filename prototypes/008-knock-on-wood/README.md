@@ -19,7 +19,7 @@ them uneasy for hours **without a jumpscare or any gore**, when the game never s
   and boss. About 30 squares from start to boss (act 4 about 15), one die, one statue on
   the path, forks, and no empty square. An act is 7 or 8 fights.
 - Events are not text. The board is taken away and something stands on the table: a guillotine, an altar at the end of a
-  stone hall, a mouth in the wood, a grave, a television that films you from behind. Eight of them, each for one thing.
+  stone hall, a mouth in the wood, a grave, a television that films you from behind, a witch with four bottles. Nine of them, each for one thing.
   Rewards and prices are both high, and some don't let you back out. One lets you choose how hard the next fight is.
 - Fights on a second board. Drag pieces between your two rows, or click one and choose Attack, Guard or a
   skill, then ring the bell and throw one die that counts for all of them: they act in the order you chose, and the enemies after them. You see what the

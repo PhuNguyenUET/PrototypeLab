@@ -16,7 +16,7 @@ import * as D from "./data.js";
 import * as Mood from "./mood.js";
 import * as Bot from "./bot.js";
 import * as Clearing from "./clearing.js";
-import { linesNode, linesFor } from "./cards.js";
+import { linesNode, linesFor, brewTip } from "./cards.js";
 import { said } from "./lines.js";
 import { shake } from "./stage.js";
 
@@ -324,6 +324,10 @@ function barNode(u, preview) {
     const post = D.ROLES[u.key]?.post;
     if (post) marks.append(U.tipped(U.ico(post.icon, "pip pip--post" + (R.posted(run(), u.key) ? "" : " pip--resting")), () => [U.el("strong", "", post.name), U.el("p", "tip__flavour", "Passive"), U.el("p", "", post.text)]));
   }
+  const own = u.side === "you" && !u.captive && run().pieces[u.key]?.brew;
+  if (own) marks.append(U.tipped(U.stat("bottle", own.left, D.BREWS[own.id].cant, "mark mark--brew"), () => brewTip({ ...D.BREWS[own.id], left: own.left })));
+  const habit = u.side === "you" && !u.captive && D.HABITS[run().pieces[u.key]?.passive];
+  if (habit) marks.append(U.tipped(U.ico(habit.icon, "pip pip--post"), () => [U.el("strong", "", habit.name), U.el("p", "tip__flavour", D.UI.passive), U.el("p", "", habit.text)]));
   // somebody stands before it: nothing can touch it
   if (u.side === "foe" && R.untouchable(run(), u.key)) marks.append(U.ico("shield-wall", "pip pip--safe"));
   for (const [k, n] of Object.entries(u.st)) {
@@ -644,14 +648,14 @@ function previewFor(key) {
   if (t.side !== "foe") return { [key]: a.needs ? a.name + " " + shownOf(a) : a.name };
   if (!a.needs) return { [key]: a.name };
   const skill = a.id === "attack" ? null : R.defOf(run().pieces[me.key], a.id);
-  const shots = skill ? 0 : R.basicOf(run().pieces[me.key]).shots || 0, ops = skill ? skill.ops.filter((o) => o.dmg) : [{ hits: shots }];
+  const way = skill ? null : R.basicOf(run().pieces[me.key]), shots = way?.shots || 0, ops = skill ? skill.ops.filter((o) => o.dmg) : [{ hits: shots }];
   if (!ops.length) return { [key]: a.name };
-  const hit = a.target === "enemyRow" ? living("foe").filter((v) => v.row === t.row) : [t];
+  const hit = a.target === "enemyRow" || way?.sweep ? living("foe").filter((v) => v.row === t.row) : [t];
   const out = {};
   for (const e of hit) {
     const op = ops[0];
     const after = (v) => {
-      let n = Math.ceil((v - a.sharp) / (shots || 1)) * (op.times || 1) + (skill ? 0 : R.foeBonus(run(), me.key, e.key).n) + (skill ? R.opMore(run(), me.key, op, e, me.guard) : 0) + a.sharp + (e.st.loose || 0);
+      let n = Math.ceil((v - a.sharp) * (way?.part || 1 / (shots || 1))) * (op.times || 1) + (skill ? 0 : R.foeBonus(run(), me.key, e.key).n) + (skill ? R.opMore(run(), me.key, op, e, me.guard) : 0) + a.sharp + (e.st.loose || 0);
       if (me.st.dull) n *= D.DULL;
       if (e.st.cracked) n *= D.CRACK;
       if (D.ENEMIES[e.type]?.trait === "shy" && !run().fight.foes.find((x) => x.key === e.key)?.flags.shy) n *= 0.5;
@@ -970,7 +974,7 @@ async function play(events) {
         const yaw0 = u.fig.rotation.y, yaw1 = t && t.side === "foe" ? Math.atan2(t.g.position.x - u.g.position.x, t.g.position.z - u.g.position.z) : Math.PI;
         await move(0.18, (k) => { u.fig.rotation.y = yaw0 + Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0)) * k; });
         // its name and its sum in one: what is done is seen a moment later anyway
-        const what = skill || (e.id === "attack" ? R.basicOf(run().pieces[e.who]) : null), sum = e.die !== null && e.parts ? sumText({ ...e.parts, die: e.parts.die }) : "";
+        const what = skill || (e.id === "attack" ? R.basicOf(run().pieces[e.who]) : e.id === "guard" ? R.guardOf(run().pieces[e.who]) : null), sum = e.die !== null && e.parts ? sumText({ ...e.parts, die: e.parts.die }) : "";
         if (what || sum) { U.floater(over(u), [...(what ? [U.ico(what.icon)] : []), ...(skill ? [skill.name] : []), ...(sum ? [sum] : [])], sum ? "sum" : "name"); await beat(skill ? 0.6 : 0.4); }
         break;
       }

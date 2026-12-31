@@ -47,7 +47,7 @@ export function skillLines({ ops, close, far }) {
 }
 /** The lines of a plain Attack, with what its head and its edge add; and of Guard. */
 export const attackLines = (basic, edge, far) => [{ icon: "sword", text: `Deal {v} damage to one enemy, ${far ? "in either row" : "up close"}.` }, ...[basic, edge && !edge.atk ? edge : null].filter((x) => x?.text).map((x) => ({ icon: x.icon, text: x.text }))];
-export const guardLines = () => [{ icon: "shield", text: "This piece gains {v} Guard." }];
+export const guardLines = (way) => [{ icon: "shield", text: "This piece gains {v} Guard." }, ...(way ? [{ icon: way.icon, text: way.text }] : [])];
 /** Lines as one text, for a label that is read out. */
 export const said = (lines) => lines.map((x) => x.text).join(" ");
 export const restLine = (cd, slow) => (slow ? { icon: "slow", text: `Long rest: ${cd - 1} turns.`, rest: true } : { icon: "clock", text: `Rests ${cd - 1} ${cd === 2 ? "turn" : "turns"} after use.`, rest: true });

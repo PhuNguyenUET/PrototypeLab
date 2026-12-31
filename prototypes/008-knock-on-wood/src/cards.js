@@ -87,6 +87,10 @@ export function numbers(pid) {
   const [hi, hn, ht] = D.HANDS[R.handOf(run().pieces[pid])];
   row.append(U.tipped(U.stat(hi, "", `${hn}. ${ht}`, "post"), () => [U.el("strong", "", hn), U.el("p", "", ht), d.far ? "Its Attack reaches both rows of the enemy, and it can attack from either of yours." : "Its Attack reaches their front row first."]));
   if (d.basic.text) row.append(U.tipped(U.stat(d.basic.icon, "", U.words(`${d.basic.name}. ${d.basic.text}`), "post"), () => [U.el("strong", "", d.basic.name), U.el("p", "tip__flavour", D.UI.basic), U.rule(d.basic.text)]));
+  if (d.guardWay) row.append(U.tipped(U.stat(d.guardWay.icon, "", U.words(`${d.guardWay.name}. ${d.guardWay.text}`), "post"), () => [U.el("strong", "", d.guardWay.name), U.el("p", "tip__flavour", D.UI.basicGuard), U.rule(d.guardWay.text)]));
+  if (d.brew) row.append(U.tipped(U.stat("bottle", d.brew.left, `${d.brew.cant}. ${D.UI.brewLeft(d.brew.left)}. ${d.brew.then}`, "post stat--brew"), () => brewTip(d.brew)));
+  if (d.passive) row.append(U.tipped(U.stat(d.passive.icon, "", U.words(`${d.passive.name}. ${d.passive.text}`), "post"), () => [U.el("strong", "", d.passive.name), U.el("p", "tip__flavour", D.UI.passive), U.rule(d.passive.text)]));
+  if (run().pieces[pid].room) row.append(U.stat("book", "", D.UI.room, "post"));
   if (d.post) row.append(U.tipped(U.stat(d.post.icon, "", U.words(d.post.text), "post"), () => [U.el("strong", "", d.post.name), U.rule(d.post.text)]));
   if (d.edge) row.append(U.tipped(U.stat(d.edge.icon, "", U.words(d.edge.text), "post"), () => [U.el("strong", "", d.edge.name), U.rule(d.edge.text)]));
   for (const b of d.backs) row.append(U.tipped(U.stat(b.icon, "", U.words(`${b.name}. ${b.good} ${b.bad}`), "post back"), () => backTip(b)));
@@ -97,7 +101,7 @@ export function numbers(pid) {
 export function linesNode(lines) {
   const box = U.el("span", "does");
   for (const l of lines) {
-    if (l.title) { const t = U.el("span", "does__title"); t.append(U.ico(l.icon), l.title); box.append(t); continue; }
+    if (l.title) { const t = U.el("span", "does__title" + (l.rare ? " does__title--rare" : "")); t.append(U.ico(l.icon), l.title); box.append(t); continue; }
     const row = U.el("span", "does__line" + (l.rest ? " does__line--rest" : "")), words = U.el("span");
     words.append(...U.signs(l.text, l.icon));
     row.append(U.ico(l.icon, "sign--" + l.icon), words);
@@ -107,7 +111,7 @@ export function linesNode(lines) {
 }
 const filled = (lines, v) => lines.map((l) => (l.text ? { ...l, text: l.text.replace("{v}", v) } : l));
 /** The lines of something this piece can do, with v for its number. */
-export const linesFor = (p, id, v) => filled(id === "guard" ? guardLines() : id === "attack" ? attackLines(R.basicOf(p), D.EDGES[p.edge], R.headInfo(p).far) : skillLines(R.defOf(p, id)), v);
+export const linesFor = (p, id, v) => filled(id === "guard" ? guardLines(R.guardOf(p)) : id === "attack" ? attackLines(R.basicOf(p), D.EDGES[p.edge], R.headInfo(p).far) : skillLines(R.defOf(p, id)), v);
 
 /** What it came back as. */
 export const backTip = (b) => [U.el("strong", "", b.name), ...(b.good ? [U.rule(b.good)] : []), U.rule(b.bad)];
@@ -117,10 +121,10 @@ export function skillList(pid, full) {
   const list = U.el("ul", "skills");
   const d = R.describe(run(), pid);
   // written out, its plain Attack comes first: that is a skill as well, only that it never rests
-  if (full && d.basic.text) {
+  if (full) for (const [way, kind] of [[d.basic, D.UI.basic], [d.guardWay, D.UI.basicGuard], [d.passive, D.UI.passive]]) if (way?.text) {
     const li = U.el("li", "skill"), head = U.el("div", "skill__head");
-    head.append(U.ico(d.basic.icon), U.el("b", "", d.basic.name), U.el("span", "skill__kind", D.UI.basic));
-    li.append(head, linesNode([{ icon: d.basic.icon, text: d.basic.text }]));
+    head.append(U.ico(way.icon), U.el("b", "", way.name), U.el("span", "skill__kind", kind));
+    li.append(head, linesNode([{ icon: way.icon, text: way.text }]));
     list.append(li);
   }
   for (const s of d.skills) {
@@ -226,8 +230,15 @@ export function swapCard(o) {
   const c = skillCard(o.id, {}, o.up, o.mod);
   return { ...c, lines: [{ icon: "swap", text: o.out ? D.UI.swapOne(D.SKILLS[o.out].name) : D.UI.swapAny }, ...c.lines], cls: c.cls + " card--swap" };
 }
+/** A strange head at the blade: the new Attack or Guard, and the skill, sharpened as it comes. */
+export function bladeCard({ head, stroke, skill }) {
+  const h = D.HEADS[head], x = D.STROKES[stroke], b = D.BASIC[head], s = R.skillDef(skill, true);
+  return { icon: "skull", name: h.name, lines: [{ title: x.name, icon: x.icon, rare: true }, { icon: x.guard ? "shield" : "sword", text: `${x.guard ? D.SAW_TEXT.guard : D.SAW_TEXT.attack}. ${x.text}` }, ...(x.guard ? [{ title: b.name, icon: b.icon }, { icon: "sword", text: `${D.SAW_TEXT.attack}. ${b.text}` }] : []), { title: s.name + " +", icon: s.icon }, ...defLines(s)], note: h.text };
+}
+/** One by itself, in the coat or in the case. */
 export function headCard(id, extra = {}) {
   const h = D.HEADS[id] || D.ROLES[id], s = D.SKILLS[h.skill], b = D.BASIC[id];
+  if (D.HEADS[id]) return { icon: "skull", name: h.name, lines: [{ icon: "saw", text: D.UI.looseHead + "." }], note: h.text, ...extra };
   const lines = [{ title: b.name, icon: "sword" }, { icon: b.icon, text: b.text }, { title: s.name, icon: s.icon }, ...defLines(s)];
   return { icon: "skull", name: D.HEADS[id] ? h.name : h.name.replace("The ", "") + "’s head", value: `Attack +${h.atk}${h.far ? ", ranged {far}" : ""}`, lines, note: D.HEADS[id]?.text, ...extra };
 }
@@ -274,7 +285,7 @@ export function openBox() {
   for (const id of r.keepsakes) { const x = D.KEEPSAKES[id]; thing(x.icon, x.name, x.effect, x.text, "", id); }
   for (const id of R.smallKept(r)) { const x = D.SMALL[id]; thing(x.icon, x.name, x.effect, x.text, "", "s:" + id); }
   for (const id of R.items(r)) { const x = D.ITEMS[id]; thing(x.icon, x.name, x.effect, `${D.ITEM_TEXT.kind}. ${x.text}`, "", id); }
-  for (const id of r.heads) { const h = D.HEADS[id] || D.ROLES[id]; thing("skull", D.HEADS[id] ? h.name : `${h.name}'s head`, `Attack +${h.atk}`, D.HEADS[id]?.text || "In the case."); }
+  for (const id of r.heads) { const h = D.HEADS[id] || D.ROLES[id]; thing("skull", D.HEADS[id] ? h.name : `${h.name}'s head`, D.HEADS[id] ? D.UI.looseHead : "", D.HEADS[id]?.text || "In the case."); }
   if (!things.childElementCount) things.append(U.el("p", "dim", "Nothing yet."));
   sheet.append(things);
   const close = U.button(D.UI.done, closeBox, "tagbtn box__close");
@@ -283,3 +294,5 @@ export function openBox() {
   U.layers.over.append(box);
   close.focus({ preventScroll: true });
 }
+/** What a bottle still does to the piece that drank it, for how long, and what comes then. b: one of BREWS, with left. */
+export const brewTip = (b) => [U.el("strong", "", b.name), U.el("p", "tip__flavour", D.UI.brew), U.rule(`${b.cant}. ${D.UI.brewLeft(b.left)}.`), U.rule(`Then: ${b.then}.`)];
