@@ -80,38 +80,83 @@ function stretches(nodes, prev, test) {
   return len;
 }
 /**
- * The squares of a board: only about every step-th point of the carved trail. What lies between two squares is kept as
- * via[k], the points on the way to next[k], so that the statue walks along the carving. D.BOARD.side on each side of a fork;
- * the square where the trail parts is always one of them.
+ * The squares of a board: about one for every step-th point of the carved trail, D.BOARD.side on each side of a fork. The
+ * square where the trail parts is always one of them. The others lie wherever along the carving leaves most room to
+ * their neighbours. What lies between two squares is kept as via[k], the points on the way to next[k], so that the
+ * statue walks along the carving.
  */
+const laid = {};
 export function squares(key) {
-  const trail = PATHS[key].nodes, step = D.BOARD.step[key], last = trail.length - 1;
-  const parts = [];
+  return (laid[key] ??= layOut(key)).map((n) => ({ ...n, next: [...n.next], via: n.via.map((w) => w.map((p) => [...p])) }));
+}
+/** The place at u along the trail: point number floor(u) of a stretch and a part of the way to the one after, on a soft curve. */
+function along(way, u) {
+  const i = Math.max(0, Math.min(way.length - 2, Math.floor(u))), t = u - i, p = (j) => way[Math.max(0, Math.min(way.length - 1, j))];
+  const at = (k) => { const [a, b, c, d] = [p(i - 1)[k], p(i)[k], p(i + 1)[k], p(i + 2)[k]]; return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); };
+  return { x: at("x"), z: at("z") };
+}
+const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+function layOut(key) {
+  const trail = PATHS[key].nodes, step = D.BOARD.step[key], parts = [];
   for (const p of trail) {
     const part = p.lane + p.fork;
     if (parts.length && parts[parts.length - 1].part === part) parts[parts.length - 1].ids.push(p.id);
     else parts.push({ part, lane: p.lane, ids: [p.id] });
   }
-  const keep = new Set([0, last]);
+  const out = [];
   parts.forEach((s, i) => {
-    if (s.lane === "boss") return;
-    const ids = i === 0 ? s.ids.slice(1) : s.ids, fork = s.lane !== "main";
-    const m = fork ? Math.min(D.BOARD.side, ids.length) : Math.max(1, Math.round(ids.length / step));
-    // a main stretch ends on a square if the trail parts there
-    const parted = !fork && parts[i + 1].lane !== "boss";
-    for (let j = 0; j < m; j++) keep.add(ids[parted ? Math.floor(((j + 1) * ids.length) / m) - 1 : Math.floor(((j + 0.5) * ids.length) / m)]);
+    // the stretch, with the point before it (where the trail parted) and the one after
+    const fork = s.lane !== "main" && s.lane !== "boss", before = fork ? trail.find((n) => n.next.includes(s.ids[0])) : null, after = trail[s.ids[s.ids.length - 1]].next[0];
+    s.way = [...(before ? [before] : []), ...s.ids.map((id) => trail[id]), ...(after != null ? [trail[after]] : [])];
+    s.from = before ? 1 : 0;
+    s.len = s.way.reduce((l, p, k) => [...l, k ? l[k - 1] + apart(p, s.way[k - 1]) : 0], []);
+    const put = (u, fixed) => out.push({ s, u, fixed, ...along(s.way, u) });
+    if (s.lane === "boss") return out.push({ s, u: 0, fixed: true, x: s.way[0].x, z: s.way[0].z });
+    if (i === 0) put(0, true);
+    const n = s.ids.length - (i === 0 ? 1 : 0), m = fork ? Math.min(D.BOARD.side, n) : Math.max(1, Math.round(n / step)), end = s.from + s.ids.length - 1;
+    const parted = !fork && parts[i + 1].lane !== "boss"; // a main stretch ends on a square if the trail parts there
+    for (let j = 0; j < m; j++) { const last = parted && j === m - 1; put(last ? end : end - n + 1 + ((j + 0.5) * n) / m - 0.5, last); }
   });
-  const index = new Map([...keep].sort((a, b) => a - b).map((id, i) => [id, i]));
-  return [...index].map(([from, id]) => {
-    const p = trail[from], next = [], via = [];
-    for (let q of p.next) {
-      const way = [];
-      while (!keep.has(q)) { way.push([trail[q].x, trail[q].z]); q = trail[q].next[0]; }
-      next.push(index.get(q));
-      via.push(way);
+  // which square comes after which
+  const ends = (s) => out.filter((q) => q.s === s), first = (id) => { const s = parts.find((q) => q.ids.includes(id)); return ends(s)[0]; };
+  out.forEach((q, i) => { q.id = i; });
+  for (const q of out) {
+    const mine = ends(q.s), k = mine.indexOf(q);
+    q.next = k < mine.length - 1 ? [mine[k + 1]] : trail[q.s.ids[q.s.ids.length - 1]].next.map(first);
+  }
+  for (const q of out) q.prev = out.filter((o) => o.next.includes(q));
+  // they move apart: each in turn goes where it has most room without leaving a hole in the row, a little less far every time
+  const far = (s, u) => { const i = Math.min(s.len.length - 1, Math.floor(u)); return s.len[i] + (u - i) * ((s.len[i + 1] ?? s.len[i]) - s.len[i]); };
+  const gap = (a, ua, b, ub) => far(b.s, ub) + (a.s === b.s ? -far(a.s, ua) : b.s.from ? 0 : a.s.len[a.s.len.length - 1] - far(a.s, ua));
+  const crowd = (q, p, u) => out.reduce((e, o) => (o === q ? e : e + (0.1 / Math.max(0.01, apart(p, o) - (o.s.lane === "boss" ? 0.045 : 0))) ** 5), 0)
+    + q.next.reduce((e, o) => e + (gap(q, u, o, o.u) / 0.125) ** 5, 0) + q.prev.reduce((e, o) => e + (gap(o, o.u, q, u) / 0.125) ** 5, 0);
+  for (let reach = 0.8; reach > 0.01; reach *= 0.93) {
+    for (const q of out) {
+      if (q.fixed) continue;
+      const hi = q.s.way.length - 1;
+      let best = crowd(q, q, q.u);
+      for (const u of [q.u - reach, q.u - reach / 3, q.u + reach / 3, q.u + reach]) {
+        if (u < 0 || u > hi) continue;
+        const p = along(q.s.way, u), e = crowd(q, p, u);
+        if (e < best) { best = e; q.u = u; Object.assign(q, p); }
+      }
     }
-    return { id, x: p.x, z: p.z, a: p.a, lane: p.lane, fork: p.fork, next, via, kind: null, stop: false };
+  }
+  const NEAR = 0.012; // a point this close to a square is no step of its own
+  return out.map((q) => {
+    const p = q.s.way[Math.round(q.u)], via = q.next.map((o) => {
+      const way = o.s === q.s ? q.s.way.filter((_, i) => i > q.u && i < o.u) : [...q.s.way.filter((n, i) => i > q.u && q.s.ids.includes(n.id)), ...o.s.way.filter((n, i) => i < o.u && o.s.ids.includes(n.id))];
+      return way.filter((n) => apart(n, q) > NEAR && apart(n, o) > NEAR).map((n) => [n.x, n.z]);
+    });
+    return { id: q.id, x: +q.x.toFixed(4), z: +q.z.toFixed(4), a: p.a, lane: trail[q.s.ids[0]].lane, fork: trail[q.s.ids[0]].fork, next: q.next.map((o) => o.id), via, kind: null, stop: false };
   });
+}
+/** A run that was saved when the squares lay closer together: the same squares, each at its new place. */
+export function relay(run) {
+  const key = run && D.ACTS[run.act]?.key, now = PATHS[key] && run.nodes?.length ? squares(key) : null;
+  if (!now || now.length !== run.nodes.length || now.some((n, i) => String(n.next) !== String(run.nodes[i].next))) return run;
+  now.forEach(({ x, z, a, via }, i) => Object.assign(run.nodes[i], { x, z, a, via }));
+  return run;
 }
 /** The back of the board: one line, from you to the chair opposite. */
 function backside(run) {

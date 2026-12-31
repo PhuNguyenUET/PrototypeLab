@@ -439,7 +439,7 @@ export const ACTS = [
 // Acts 1 to 3: the share of squares that are fights, where the gates stand (parts of the way; everybody stops there once),
 // and what else is on a board. Everything left over is an event.
 // step: how many points of the carved trail lie between one square and the next, by board. side: squares on each side of a fork.
-export const BOARD = { step: { wood: 2, chapel: 2, deep: 1.4, house: 1.6 }, side: 3, fights: 0.38, gates: [1 / 6, 0.44, 0.72], mouth: 1, pedlar: 1, saw2: 0.3, chair: 0.5, tree2: 0.4, maxFights: 2, maxQuiet: 2 };
+export const BOARD = { step: { wood: 2, chapel: 2, deep: 1.5, house: 1.6 }, side: 3, fights: 0.38, gates: [1 / 6, 0.44, 0.72], mouth: 1, pedlar: 1, saw2: 0.3, chair: 0.5, tree2: 0.4, maxFights: 2, maxQuiet: 2 };
 export const FIRST_SQUARES = ["fight", "event", "book", "fight"]; // the very first run, squares 1 to 4. The fourth is the first gate
 export const CAMP_BEFORE = 3;   // the last camp stands this many squares from the end. Everybody stops there
 export const KNOCKS = 3;        // free knocks on every board

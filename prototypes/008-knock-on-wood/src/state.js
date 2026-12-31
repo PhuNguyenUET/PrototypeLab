@@ -2,6 +2,7 @@
 // The save is {meta, run}; run is null between runs.
 import { STORAGE_PREFIX, VERSION } from "./data.js";
 import { migrate, refit } from "./meta.js";
+import { relay } from "./rules.js";
 
 const SAVE_KEY = STORAGE_PREFIX + "save-v4";
 export const CAPTURE = new URLSearchParams(location.search).has("capture");
@@ -14,7 +15,7 @@ const set = (k, v) => { if (CAPTURE || wiped) return; try { localStorage.setItem
 export function load() {
   const d = CAPTURE ? null : get(SAVE_KEY);
   const meta = migrate(d?.meta);
-  return { meta, run: d?.run?.v === VERSION ? refit(d.run) : null, saved: !!d };
+  return { meta, run: d?.run?.v === VERSION ? relay(refit(d.run)) : null, saved: !!d };
 }
 const write = () => { if (stable) set(SAVE_KEY, stable); };
 export function commit(meta, run) {
