@@ -1,4 +1,4 @@
-// The girl who never went home, wherever she is seen: long loose hair and a gown nobody has worn for two hundred years. Two poses,
+// The girl who never went home, wherever she is seen: long loose hair and a plain long dress. Two poses,
 // one mesh each: she stands, or sits with her hands in her lap. Only her head turns, and slowly. She is never seen but as a shadow.
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { THREE, G, asset, onFrame } from "./world.js";

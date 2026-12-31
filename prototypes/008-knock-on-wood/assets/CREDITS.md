@@ -89,8 +89,7 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `ironpliers` | Pliers | Alex Bes | <https://sketchfab.com/3d-models/none-a5e0295a1ad74ecea016e0ba50871d7c> | CC BY 4.0 |
 | `olddoll` | Doll 4 | IU Indianapolis University Library | <https://sketchfab.com/3d-models/none-5be2b6019f804566a8a390c6e0725e25> | CC BY 4.0 |
 | `people/wren` | The Bird Scientist - Sitting in Chair, Talking | LasquetiSpice | <https://sketchfab.com/3d-models/none-1d1e3ea959c94c1989083ac5b85b7a18> | CC BY 4.0 |
-| `people/her` (the gown) | Ballet costume, rococo style dress LOW RES | Theatre Museum | <https://sketchfab.com/3d-models/none-f302e244c90344fca3b7c7268c4e1dd0> | CC BY 4.0 |
-| `people/her` (head and hands; the long hair and the seated skirt were made for this game) | Forest Witch | Shinokez | <https://sketchfab.com/3d-models/none-32c90534fce847d5a8d9e14368e7daca> | CC BY 4.0 |
+| `people/her` (head and hands; the dress and the long hair were made for this game) | Forest Witch | Shinokez | <https://sketchfab.com/3d-models/none-32c90534fce847d5a8d9e14368e7daca> | CC BY 4.0 |
 | `people/ines` | Korean Girl ReadyPlayerMe Avatar | 4licia | <https://sketchfab.com/3d-models/none-4d9339b99a0345179f77528744e1c994> | CC BY 4.0 |
 | `people/tobias` | Gregory (Street Outfit) | Vladislav Kolesnikov | <https://sketchfab.com/3d-models/none-52ef2ba29871442ca92450a21c43f317> | CC BY 4.0 |
 | `people (talking and gestures)` | Talking Male Character with Pointing Gestures | LasquetiSpice | <https://sketchfab.com/3d-models/none-3dfa5b125b344d5fadb79120fa6a751c> | CC BY 4.0 |

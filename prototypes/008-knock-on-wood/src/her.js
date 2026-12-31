@@ -1,4 +1,4 @@
-// The girl herself, in the last fight: no statue, but her shadow standing up in her long gown. Black, with the moon on her edges and two pale eyes
+// The girl herself, in the last fight: no statue, but her shadow standing up in her long dress. Black, with the moon on her edges and two pale eyes
 // that follow you. There is only one of her: she looks on from between the trees, stands in the dust of the statue, and plays.
 import * as W from "./world.js";
 import * as People from "./people.js";

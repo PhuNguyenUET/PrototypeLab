@@ -541,21 +541,38 @@ export const peek = () => S; // for looking at it from the console
 
 /** While everything is the wrong way round the leaves go the other way, and faster. */
 export const backwards = (on) => { if (!S || !!on === !!S.wrong) return; S.wrong = !!on; if (on) { S.kick = Math.max(S.kick, 1); rings(); A.play("wind", { gain: 0.3, rate: 0.6, dur: 4 }); } };
-/** She stands somewhere and looks on for a while, and then she doesn't. Never where you are looking for her. */
-const WATCHES = [[-0.62, -0.62, 0.3], [0.7, -0.5, 0.3], [-0.24, -1.0, 0.34], [0.46, -0.95, 0.34], [-0.55, -0.28, 0.27], [0.58, -0.2, 0.27]];
+/**
+ * She looks on from between the trees: she flickers in, stands there for a while, and flickers or fades away. Then there is nobody for some time,
+ * and after that she is somewhere else. Once the statue has cracked she comes back sooner.
+ */
+const WATCHES = [[-0.62, -0.62, 0.3], [0.7, -0.5, 0.3], [-0.24, -1.0, 0.34], [0.46, -0.95, 0.34], [-0.55, -0.28, 0.27], [0.58, -0.2, 0.27], [-0.86, -0.9, 0.33], [0.9, -0.85, 0.33]];
+/** One visit, to somewhere she wasn't the last time: { at, steps: [[seconds, how much of her there is], ...] }. */
+function visit(last) {
+  const any = (a, b) => a + Math.random() * (b - a), fade = (from, to, t) => Array.from({ length: 24 }, (_, k) => [t / 24, from + ((to - from) * (k + 1)) / 24]);
+  const at = (last + 1 + Math.floor(Math.random() * (WATCHES.length - 1))) % WATCHES.length;
+  if (G.reducedFlicker) return { at, steps: [...fade(0, 0.96, 1.4), [any(4, 7), 0.96], ...fade(0.96, 0, 1.4)] };
+  const steps = [[any(0.04, 0.07), 0.45], [any(0.1, 0.25), 0], [any(0.05, 0.09), 0.8], [any(0.06, 0.12), 0.1], [any(0.05, 0.1), 0.6], [any(0.04, 0.08), 0.25]];
+  // while she stands there she fails once or twice, like a bad lamp
+  for (let i = 0, n = 2 + Math.floor(Math.random() * 2); i < n; i++) { if (i) steps.push([any(0.04, 0.08), 0.15], [any(0.06, 0.14), 0.8], [any(0.03, 0.06), 0.3]); steps.push([any(1.6, 3), 0.96]); }
+  if (Math.random() < 0.5) steps.push(...fade(0.96, 0, any(1, 1.8)));
+  else steps.push([any(0.04, 0.07), 0.2], [any(0.08, 0.16), 0.85], [any(0.05, 0.1), 0.05], [any(0.06, 0.12), 0.5], [0.05, 0]);
+  return { at, steps };
+}
 function watches(dt) {
-  const w = (S.watch ??= { wait: 6, t: 0, i: -1, long: 5 });
+  const w = (S.watch ??= { wait: 5, i: -1, steps: [], left: 0 }), up = S.look === "up";
   if (w.fig) {
-    w.t += dt;
-    const near = Math.min(smooth(0, 1.6, w.t), smooth(w.long, w.long - 1.2, w.t));
-    if (w.fig.parent === S.g) Her.there(0.96 * near);
-    if (w.t > w.long || w.fig.parent !== S.g) { if (w.fig.parent === S.g) w.fig.removeFromParent(); w.fig = null; w.wait = S.look === "up" ? 7 + Math.random() * 8 : 11 + Math.random() * 11; }
+    if (w.fig.parent !== S.g) { w.fig = null; return; } // somebody else has her now
+    if ((w.left -= dt) > 0) return;
+    const next = w.steps.shift();
+    if (!next || !/^(sits|up)$/.test(S.look)) { w.fig.removeFromParent(); w.fig = null; w.wait = up ? 6 + Math.random() * 7 : 9 + Math.random() * 10; return; }
+    Her.there(next[1]);
+    w.left = next[0];
     return;
   }
   if (!/^(sits|up)$/.test(S.look) || !Her.free() || (w.wait -= dt) > 0) return;
-  w.i = (w.i + 1 + Math.floor(Math.random() * (WATCHES.length - 1))) % WATCHES.length; w.t = 0; w.long = 5 + Math.random() * 3;
-  const [x, z, h] = WATCHES[w.i];
-  stood(x, z, h);
+  const v = visit(w.i);
+  w.i = v.at; w.steps = v.steps; w.left = 0;
+  stood(...WATCHES[v.at]);
   w.fig = S.her;
 }
 function stood(x, z, h, y = height(x, z), there = 0.01) {
@@ -567,6 +584,7 @@ function stood(x, z, h, y = height(x, z), there = 0.01) {
 /** The statue is gone, and in what is left of it she stands: she was in there the whole time. */
 export function herself(at) {
   if (!S || !Her.ready()) return;
+  if (S.watch) S.watch.fig = null; // she isn't looking on any more
   stood(at.x, at.z, 0.27, at.y);
   tween(3.2, (k) => { if (S?.her?.parent === S?.g) Her.there(Math.max(0.01, k)); });
 }
