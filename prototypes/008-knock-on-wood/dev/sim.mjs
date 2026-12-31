@@ -145,7 +145,7 @@ function report(policies, results, N) {
   row("median run of first win", (o) => median(o.camps.map((c) => c.first)), "6-9 (cruel 1-3 sooner)");
   row("campaigns that ever won", (o) => pct(o.camps.filter((c) => c.first <= MAX_RUNS).length, o.camps.length), "");
   row("run 1 ends in act 1/2/3/4", (o) => [0, 1, 2, 3].map((a) => Math.round(100 * o.camps.filter((c) => c.act1 === a).length / o.camps.length)).join("/"), "act 1 or early 2");
-  console.log(`won with everything found`.padEnd(34) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + " ".repeat(14 * (policies.length - 3)) + pct(bare.runs.filter((r) => r[0]).length, bare.runs.length).padStart(14) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + "   45-65%");
+  console.log(`won with everything found`.padEnd(34) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + " ".repeat(14 * (policies.length - 3)) + pct(bare.runs.filter((r) => r[0]).length, bare.runs.length).padStart(14) + pct(full.runs.filter((r) => r[0]).length, full.runs.length).padStart(14) + "   20-25%");
   row("run 1 ends in act 1", (o) => pct(o.camps.filter((c) => c.act1 === 0).length, o.camps.length), "");
   for (const a of [0, 1, 2]) row(`act ${a + 1} cleared: landings / fights`, (o) => { const x = o.acts.filter((y) => y[0] === a); return `${avg(x.map((y) => y[1])).toFixed(1)} / ${avg(x.map((y) => y[2])).toFixed(1)}`; }, a === 2 ? "fights 7-8 with elite and boss" : "");
   row("HP lost per plain fight", (o) => (100 * avg(o.fights.filter((f) => f[1] === "fight").map((f) => f[4]))).toFixed(1) + "%", "12-24%");

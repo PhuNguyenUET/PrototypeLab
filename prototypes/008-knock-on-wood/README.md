@@ -113,7 +113,7 @@ jumps to any board, fight, house visit or ending. `node dev/sim.mjs` runs the ba
 - **Fights used to be over before the enemies had done anything, or one blow took a piece.** Both had one cause: little HP and large numbers on both sides. Everything was measured and set again: pieces have about 1.7 times
   the HP, enemies act every turn, heavy blows are announced. Fights that end unhurt fell from 15–35% to 3–7%, and a piece in good health almost never falls within one turn. Whether it is also more fun has to be played.
 - The balance bot (60 campaigns, careful player): first boss beaten on run 1 in 35%, first win on about run 7,
-  12% health lost in a plain fight on the first board and 21% on the last, and with everything found it wins 55% of its games.
+  12% health lost in a plain fight on the first board and 21% on the last, and with everything found it wins 24% of its games (55% before the girl became the hardest fight of all; it beats her in about 3 of 10 tries).
 - **About half of all orders are still an Attack:** 60% before there were cards from chests, 55% with them, 52% since skills rest one turn less. A piece has no skill ready in 18% of its turns (28% before).
   Shorter rests alone don't change that much, so every statue now has an Attack of its own, with an effect that depends on who acts when and who is hit. Whether that makes fights feel different has to be played.
 - **The walking keys failed next to UniKey.** In Telex it swaps W, A, S, D for ư, ă, á, đ, so presses were lost and a key could stay down for good. Keys are now read by their place.

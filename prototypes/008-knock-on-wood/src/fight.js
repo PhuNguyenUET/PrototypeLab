@@ -465,7 +465,11 @@ export function hurtFoe(run, e, n, by, events, through = false, parts) {
     events.push({ t: "plan", who: e.key, ...intentOf(run, e) });
   }
   const half = e.hp * 2 <= e.max;
-  if (half && trait === "hers" && !e.flags.half) { e.flags.half = true; e.flags.claps = true; f.everybody = true; }
+  if (half && trait === "hers" && !e.flags.half) {
+    e.flags.half = true; e.flags.claps = true; f.everybody = true;
+    status(run, e.key, "sharp", D.TRAITS.hersSharp, events);
+    status(run, e.key, "ward", D.TRAITS.hersWard, events);
+  }
   if (half && trait === "furious" && !e.flags.half) { e.flags.half = true; status(run, e.key, "sharp", D.TRAITS.furious, events); }
   if (half && trait === "gamekeeper" && !e.flags.half) { e.flags.half = true; for (const t of ["hare", "boar"]) planNew(run, addFoe(run, t, {}, events), events); }
   if (half && trait === "halo" && !e.flags.halo) { e.flags.halo = true; status(run, e.key, "sharp", D.TRAITS.haloSharp, events); status(run, e.key, "thorns", D.TRAITS.halo, events, true); }
@@ -888,7 +892,7 @@ export function endTurn(run) {
     if (traitOf(e) === "watched" && e.flags.aimed && f.turn < D.LATE) { events.push({ t: "skip", who: e.key, why: "watched" }); continue; }
     if (!e.plan.length) continue;
     refresh(run);
-    events.push({ t: "act", who: e.key });
+    events.push({ t: "act", who: e.key, all: e.plan.some((m) => m.k === "all") });
     const ctx = {};
     if (f.echo && traitOf(e) === "swallows") { const { pid, n } = f.echo; f.echo = null; if (f.pieces[pid]) { events.push({ t: "echo", who: e.key }); hitPiece(run, e, pid, Math.ceil(n * D.TRAITS.echo), events); if (f.over) return events; } }
     for (const m of e.plan) {

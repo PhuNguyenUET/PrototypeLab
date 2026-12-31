@@ -600,7 +600,12 @@ stands in one place for a few seconds, and flickers or fades away. Then there is
 |---|---|---|
 | The statue | `strings`: next turn one of your pieces can't be given an order. When the others are done it attacks your piece with the most HP | It can still change row: a sword behind a held front row reaches nobody. Or guard the one it will hit |
 | The cracked statue | `possess`: a piece goes over to her side for two turns and attacks yours. `strip`: takes all buffs | 36 damage to her and she lets go; spend the buffs before |
-| The girl | Both, and `backwards`: for a turn every hit heals her. While a piece is hers she can't fall below 1 HP. At half HP all your pieces are on strings for one turn, and she only watches | On the backwards turn guard, heal and get ready: if nobody hits her she gets 2 Cracked. Before the turn of the strings, look at your rows |
+| The girl | Both, and `backwards`: for a turn every hit heals her. While a piece is hers she can't fall below 1 HP. She takes your Sharp for herself, makes everybody Dull while she stands behind her Guard, gives herself Ward, and leaves Rot. At half HP she gains Sharp and Ward, all your pieces are on strings for one turn, and she only watches | On the backwards turn guard, heal and get ready: if nobody hits her she gets 2 Cracked. Spend Sharp before she strips it, small hits first to use up her Ward. Before the turn of the strings, look at your rows |
+
+**She is meant to be the wall of the whole game.** Beating her is the end, so with everything found only 20–25% of the games should get there. It must never look hopeless: most lost fights get her below half HP, nothing she does comes unannounced, and no blow of hers takes a healthy piece at once.
+She has less HP than she had, so the fight isn't longer, only sharper.
+
+**She never comes to you** (`reach.js`). Pieces and statues lunge; she raises both hands, like somebody with strings on her fingers. The ground under the piece goes black, long arms come up out of it, and when she pulls her hands down they close over it and draw it a little way in. If she strikes everybody, it happens under all of them at once.
 
 She never drops onto the ground like other enemies: the light goes three times, and each time she is nearer. When she winds up for a blow the moonlight sinks with her.
 Inscryption's first finale was the model: it leaves its own rules of place behind, brings back who has gone before, and makes the moon part of the fight.
@@ -805,7 +810,8 @@ on where it was left. It is cut off dead when the blade falls and when the first
 | `src/surgeon.js` | What happens when a part of you is taken on the tray |
 | `src/pocket.js` | The consumables in their tray: laying them out, light, where they are |
 | `src/ahead.js` | Where a throw leads: dots and rings on the board |
-| `src/ghost.js` | The girl's figure, standing and seated: dress, hair, a head that turns slowly |
+| `src/ghost.js` | The girl's figure, standing and seated: dress, hair, a head that turns slowly, arms she can raise |
+| `src/reach.js` | How she strikes: the black under a piece, and the arms that come out of it |
 | `src/clearing.js`, `her.js` | Where the last fight is: wood, water, moon, the shadows that move, its phases, the way in and out; the girl herself |
 | `src/air.js`, `marks.js`, `haunt.js` | Smoke and corners; the old table top; what the house does round you, and moonlight |
 | `src/blood.js`, `shatter.js`, `relics.js`, `skin.js` | Blood; enemies breaking apart; lifelike relics and their pictures; the look of buttons and cards |
@@ -815,15 +821,17 @@ on where it was left. It is cut off dead when the blade falls and when the first
 **What a fight should feel like,** after what the makers of Slay the Spire say about theirs: nobody falls out of the blue, and nobody stands about. Your pieces have about 1.7 times the HP
 they had, enemies about 1.4 times. Every enemy does something on every turn, mostly a blow and one thing besides; the heavy blows are few, and are shown a turn before.
 
-A careful bot (no feeding or selling, saw rarely), campaigns with the house searched between games: The last column is the last measurement (60 campaigns, after every boss got its own trick; rows with "before": 60 campaigns, earlier).
+A careful bot (no feeding or selling, saw rarely), campaigns with the house searched between games: The last column is the last measurement (60 campaigns, after the girl was made harder; rows with "before": 60 campaigns, earlier).
 
 | Measure | Target | Measured |
 |---|---|---|
 | Boss 1 beaten on run 1 | 25–40% | 35% |
 | Won on run 1 | about 2% at most | 0% |
 | Median run of the first win | 6–9 | 7 |
-| Won with everything found | 45–65% | 55% |
-| Same with a bot that feeds and takes from itself | first win 1–3 runs sooner | 4 |
+| Won with everything found | 20–25% (45–65% before the girl became the hardest fight) | 24% (1,500 runs) |
+| The girl beaten, by a team that gets as far as her offer | about 30% | 31% |
+| Lost to her: got her below half HP | most | 83% of all fights with her, lost or won |
+| Same with a bot that feeds and takes from itself | first win 1–3 runs sooner | 6 |
 | Bot that never uses skills | clearly worse | 37% of campaigns ever win |
 | HP lost in a plain fight, by board | rises with every board, 12–24% | 11, 18, 17, 17% |
 | HP lost to a boss, by board | | 28, 56, 70, 60% |
