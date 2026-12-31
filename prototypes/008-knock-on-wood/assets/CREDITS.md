@@ -32,11 +32,9 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `boat` | Victorian Row Boat | Ashley Aslett | <https://sketchfab.com/3d-models/none-3e9093b6f0ce474da4d8cfea7e01f420> | CC BY 4.0 |
 | `brute` | Dwarven Axe Fighter | kawassass00 | <https://sketchfab.com/3d-models/none-d2031cc749ad43dfa8c12ad653181df1> | CC BY 4.0 |
 | `carver` | Old lime worker, Grinlow Woods, Buxton | RichardKM | <https://sketchfab.com/3d-models/none-7a696d5489cd4edb87af7bc37b2799c8> | CC BY 4.0 |
-| `carving` | Wooden Sculpture | Världskulturmuseerna | <https://sketchfab.com/3d-models/none-dc5789ab2c6f4b2b9f8534fc10477b71> | CC BY 4.0 |
 | `cat` | The Gayer-Anderson Cat (Polycam) | Thomas Flynn | <https://sketchfab.com/3d-models/none-2c315a3fdd3140a8a4d1f53f3d7e3d12> | CC BY 4.0 |
 | `chapel` | Karelian Orthodox Chapel | andrea.notarstefano | <https://sketchfab.com/3d-models/none-0dbc0ad6c0e5447cb817711f2167f76f> | CC BY 4.0 |
 | `chieftain` | Celtic Chieftain - 3d printable | Andy Woodhead | <https://sketchfab.com/3d-models/none-c9ef34bde20645da891d5f216926b9eb> | CC BY 4.0 |
-| `clayhorse` | Terracotta Horse - High Resolution | John Fino (tauricity) | <https://sketchfab.com/3d-models/none-47c68f2a06204ee39c89afc222949d57> | CC BY 4.0 |
 | `daughter` | Porcelain Polly | archmage40 | <https://sketchfab.com/3d-models/none-9ef34eb03f0a42978b3a9d20f0f8f389> | CC BY 4.0 |
 | `deer` | Deer - Carved Wood Statue | cjmitchell | <https://sketchfab.com/3d-models/none-99be78357eee48069420ee38af0eb5a7> | CC BY 4.0 |
 | `deerskull` | White-Tailed Deer Skull With Antlers | RISD Nature Lab | <https://sketchfab.com/3d-models/none-29bccce82a184e93bea39933d33b4760> | CC BY 4.0 |
@@ -48,7 +46,6 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `effigy` | Cast of Aztec stone effigy | Bonn Center for Digital Humanities | <https://sketchfab.com/3d-models/none-81034f59f5134d78a62d64f4dcbfe3b4> | CC BY 4.0 |
 | `flagman` | Scary guy | Domindik | <https://sketchfab.com/3d-models/none-5f1a9c1b5bf94490b81b685636c515a3> | CC BY 4.0 |
 | `gambler` | Noble with cane miniature | Vindr Damsgard | <https://sketchfab.com/3d-models/none-54ecc50545434587aa0a7b2c489f20e4> | CC BY 4.0 |
-| `gargoyle` | Gargoyle #3DST27 | alban | <https://sketchfab.com/3d-models/none-2581387ab6454f1787e50d5909b325aa> | CC BY 4.0 |
 | `goatskull` | Goat Skull | Bohnen | <https://sketchfab.com/3d-models/none-99b738abd7d34b27a38b363900856043> | CC BY 4.0 |
 | `guard` | Paladin | DJMaesen | <https://sketchfab.com/3d-models/none-4f1c320f2cec49dc9bf38c6aad2d8ea9> | CC BY 4.0 |
 | `hand` | The Creation of Adam | Loïc Norgeot | <https://sketchfab.com/3d-models/none-4d1727c7b83e4e6284bbadb63dbb537e> | CC BY 4.0 |
@@ -59,7 +56,6 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `hound` | Grimhound Rig | DM-913 | <https://sketchfab.com/3d-models/none-417f6ff2d90043a7ab061d560801be93> | CC BY 4.0 |
 | `howl` | Lycaon Werewolf Miniature Bust for 3d printing | nyxprints | <https://sketchfab.com/3d-models/none-5b5a79454d924c0aa4db94272125f225> | CC BY 4.0 |
 | `hunter` | Elven Archer | Jakatoa | <https://sketchfab.com/3d-models/none-8cf2507731a04e1cb74c01a1b5e094d1> | CC BY 4.0 |
-| `jackal` | Statuette of a Jackal | Art Institute of Chicago | <https://sketchfab.com/3d-models/none-9aba58c860c7453c8bcea37dd614c288> | CC BY 4.0 |
 | `knight` | Knight Hospitaller - 3d printable | Andy Woodhead | <https://sketchfab.com/3d-models/none-7975ee5c47a94d35abf98070bfdd1ea8> | CC BY 4.0 |
 | `lady` | Fallen Angel | Giordani_Mathieu | <https://sketchfab.com/3d-models/none-80d17df5ba9a4cc69b4f0ed8b38eb6d6> | CC BY 4.0 |
 | `lighthouse` | Lighthouse | Troublesome. | <https://sketchfab.com/3d-models/none-3a479e4262384bbb95ff4058565fa6ea> | CC BY 4.0 |
@@ -71,10 +67,8 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `neighbour` | Lesser Cyclops Variant Rig | DM-913 | <https://sketchfab.com/3d-models/none-40d31731af1b46b59addd81ed5750db0> | CC BY 4.0 |
 | `nutcracker` | Nutcracker | Julia Lemke | <https://sketchfab.com/3d-models/none-bb182cd70cd244b291ba0e3020f132ce> | CC BY 4.0 |
 | `owl` | D&D Owl Familiar | Lanz | <https://sketchfab.com/3d-models/none-5736b49bac9d4ec0a4719a4be1c10450> | CC BY 4.0 |
-| `owlpot` | Owl 'Zun' wine vessel, 13th-12th century BCE | Minneapolis Institute of Art | <https://sketchfab.com/3d-models/none-ca77ae1351ca4b1c9a7d403e09e1c4af> | CC0 |
 | `pedlar` | Character Design - Doctor Plague | ParacetamolSmile | <https://sketchfab.com/3d-models/none-781d981c109c4cd298221a8744fe8aa1> | CC BY 4.0 |
 | `priest` | Human Cleric Miniature | Vindr Damsgard | <https://sketchfab.com/3d-models/none-7dac02742f014b59a29403ffb8bfa8af> | CC BY 4.0 |
-| `pugs` | Pug (one of a pair) | The Hunt Museum | <https://sketchfab.com/3d-models/none-3ec81e1cf5f2430492562249da2e9a75> | CC0 |
 | `reaper` | Reaper | 3DRT STUDIOS | <https://sketchfab.com/3d-models/none-1ea16626fced4a04ad33e6d5d564bef0> | CC BY 4.0 |
 | `saint` | SOL | SpatialNeglect | <https://sketchfab.com/3d-models/none-4836429704944933a29ccb6226605985> | CC BY 4.0 |
 | `sheep` | Sheep by Ted Roocroft (part) | Thomas Flynn | <https://sketchfab.com/3d-models/none-02e771bde63d445b930af5e88f1426b2> | CC BY 4.0 |
@@ -82,9 +76,7 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `skull` | Skull downloadable | martinjario | <https://sketchfab.com/3d-models/none-1a9db900738d44298b0bc59f68123393> | CC BY 4.0 |
 | `soldier` | Battle of Waterloo - 3d printable - free | Andy Woodhead | <https://sketchfab.com/3d-models/none-64c0459243d74244a1a972c9e141db85> | CC BY 4.0 |
 | `spear` | Elf Spearmaiden | onmioji | <https://sketchfab.com/3d-models/none-686124a7c246480c82802ab2a5722c43> | CC BY 4.0 |
-| `tang` | Painted female figurines of Tang pottery | DailyArt | <https://sketchfab.com/3d-models/none-9ee139946ce141fe991d794fa88521fa> | CC BY 4.0 |
 | `thinker` | Grell Token | zardoc10 | <https://sketchfab.com/3d-models/none-d0d8837ab2b142cbaa367644f7dda625> | CC BY 4.0 |
-| `tiki` | Wooden Tiki Figurine | Jeff_Simonetta | <https://sketchfab.com/3d-models/none-2832fe2e30a942dbaf3c7b9f6556f62c> | CC BY 4.0 |
 | `urchin` | Sentience | dagonrevenge | <https://sketchfab.com/3d-models/none-ab69ee49cea14101bc6b3550cc341466> | CC BY 4.0 |
 | `weaver` | Arachne Animated - MythCreature Round 3 | Giru | <https://sketchfab.com/3d-models/none-8963cd6dedec41e7817a5cc22f7793c5> | CC BY 4.0 |
 | `well` | Old Well with Hanging Bucket | Glowbox 3D | <https://sketchfab.com/3d-models/none-7fa29793eff14a7587ee0af15446a675> | CC BY 4.0 |
@@ -119,6 +111,50 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `tongs` | Tang | Tidvis | <https://sketchfab.com/3d-models/none-d81589a39b36451f87138c03c39161d4> | CC BY 4.0 |
 | `wolf` | Thunderwolf statue | Roush 3D | <https://sketchfab.com/3d-models/none-049c9fe526dd43d9a19d2a2c9b935e73> | CC BY 4.0 |
 | `woodpecker` | Red-bellied woodpecker | RISD Nature Lab | <https://sketchfab.com/3d-models/none-ae6d926ddace4139974027a2156c3eeb> | CC BY 4.0 |
+| `anubis` | Anubis | Átila Becker | <https://sketchfab.com/3d-models/none-f7879a5a7d9e47dd9c79a5eb94a7325d> | CC BY 4.0 |
+| `beast` | Modified big cat - animated | gbarzu | <https://sketchfab.com/3d-models/none-e2fe596cf22c4bb9b78fb979a2697c7c> | CC BY 4.0 |
+| `bull` | Minotaur | C-List | <https://sketchfab.com/3d-models/none-1048d2d25f8e4dd2a0a6e04aa4eab618> | CC BY 4.0 |
+| `demon` | Black Demon | simonemaccari | <https://sketchfab.com/3d-models/none-46e2b97deeb7471696c66274eea7e824> | CC BY 4.0 |
+| `deserter` | Skeleton soldier | Andrey Tchernecov | <https://sketchfab.com/3d-models/none-d71aff219a8941e5a957625255478807> | CC BY 4.0 |
+| `gargoyle` | Gargoyle | Bill Nguyen | <https://sketchfab.com/3d-models/none-8aa88899a5cd4e6f967136f0dee33b4c> | CC BY 4.0 |
+| `goatman` | Bronze statue of a Goat | pixol3d | <https://sketchfab.com/3d-models/none-c26f34822dd74207803f4954ba58ab2b> | CC BY 4.0 |
+| `golem` | Day 5 - Golem | Tbug | <https://sketchfab.com/3d-models/none-28572c66edc440e3a013a966a05c6c56> | CC BY 4.0 |
+| `gorgon` | Envy (Invidia) | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-2902093a48614957ab8a07915b8d567f> | CC BY 4.0 |
+| `grub` | Phenebub [free horror creature] | Jorma Rysky | <https://sketchfab.com/3d-models/none-e18dbcb6300b4421aac2bb51cc060aed> | CC BY 4.0 |
+| `longdoll` | doll | lucq22 | <https://sketchfab.com/3d-models/none-51b4dafa7fa745c0af8e3772d0ac8a33> | CC BY 4.0 |
+| `mantis` | Fantasy Creature Sculpt | brumash | <https://sketchfab.com/3d-models/none-91799fa5c69e4478ab9cc1074ee75bad> | CC BY 4.0 |
+| `rootling` | Roper Token | zardoc10 | <https://sketchfab.com/3d-models/none-bf997fc79afd48be8a46fac876663ffd> | CC BY 4.0 |
+| `shroud` | Spectral - Wraith | Skubanek | <https://sketchfab.com/3d-models/none-86d2144d31904979a134e76fe138e106> | CC BY 4.0 |
+| `skipper` | Vurdalak | sanyaork | <https://sketchfab.com/3d-models/none-fed083e2a9ef4e8db3f0af8aa1a2948e> | CC BY 4.0 |
+| `tallow` | Roper / Living Stalagmite | np-dev | <https://sketchfab.com/3d-models/none-0b4ae99a420042159d26b13f669d5219> | CC BY 4.0 |
+| `throat` | Scary, Lovcraftian, Toothy, Oil-monster | lealeelu | <https://sketchfab.com/3d-models/none-7b89564025b94fceb3153668f538f8f5> | CC BY 4.0 |
+| `troll` | Troll that smells Christian blood | Rigsters | <https://sketchfab.com/3d-models/none-beadbdd81d454c02b8876230f6665f06> | CC BY 4.0 |
+| `warden` | Stelae knight | Muru | <https://sketchfab.com/3d-models/none-0a795ae613f2496e955974ca37bf1e94> | CC BY 4.0 |
+| `watchcap` | Multi eyed mushroom | anyaachan | <https://sketchfab.com/3d-models/none-0ec8d77a55494208950eac56b48d2998> | CC BY 4.0 |
+| `watcher` | Eye monster | Fred.Quenzer | <https://sketchfab.com/3d-models/none-db3554589c454efda47c7806f0a23986> | CC BY 4.0 |
+| `zombie` | zombie | Gowo.Stoyanov | <https://sketchfab.com/3d-models/none-5255e8c1c264450c94ff28676200bcbb> | CC BY 4.0 |
+| `boards` | Creepy Doll Head | MacDesigns | <https://sketchfab.com/3d-models/none-05466f98b03e4a6bb35ee0d89d02ed18> | CC BY 4.0 |
+| `boards` | Skull downloadable | martinjario | <https://sketchfab.com/3d-models/none-1a9db900738d44298b0bc59f68123393> | CC BY 4.0 |
+| `boards` | Grave Stone Collection | Kigha | <https://sketchfab.com/3d-models/none-216711532d5a4078b9c0d5020af01eb1> | CC BY 4.0 |
+| `boards` | Wendigo | DannyAg | <https://sketchfab.com/3d-models/none-28dea1b1f0eb4e348ab8a8afeae1b5ab> | CC BY 4.0 |
+| `boards` | Envy (Invidia) | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-2902093a48614957ab8a07915b8d567f> | CC BY 4.0 |
+| `boards` | White-Tailed Deer Skull With Antlers | RISD Nature Lab | <https://sketchfab.com/3d-models/none-29bccce82a184e93bea39933d33b4760> | CC BY 4.0 |
+| `boards` | The Gayer-Anderson Cat (Polycam) | Thomas Flynn | <https://sketchfab.com/3d-models/none-2c315a3fdd3140a8a4d1f53f3d7e3d12> | CC BY 4.0 |
+| `boards` | Chinese Camphor Chest - Photogrammetry Scan | Fantom Matter | <https://sketchfab.com/3d-models/none-30327c7a58544ff2806601c54be5f499> | CC BY 4.0 |
+| `boards` | Old tree | evolveduk | <https://sketchfab.com/3d-models/none-3cb4d59eb4844dc4802480e9ee53785e> | CC BY 4.0 |
+| `boards` | SOL | SpatialNeglect | <https://sketchfab.com/3d-models/none-4836429704944933a29ccb6226605985> | CC BY 4.0 |
+| `boards` | D&D Owl Familiar | Lanz | <https://sketchfab.com/3d-models/none-5736b49bac9d4ec0a4719a4be1c10450> | CC BY 4.0 |
+| `boards` | Lycaon Werewolf Miniature Bust for 3d printing | nyxprints | <https://sketchfab.com/3d-models/none-5b5a79454d924c0aa4db94272125f225> | CC BY 4.0 |
+| `boards` | LOVECRAFTIAN HORROR | alexalbinyana | <https://sketchfab.com/3d-models/none-6093cbb205444e9aa7b36d7be4ed9b58> | CC BY 4.0 |
+| `boards` | ZOMBIE HAND | Colin.Greenall | <https://sketchfab.com/3d-models/none-66ca5bfb6aeb421a8cbccd6db0ae1458> | CC BY 4.0 |
+| `boards` | Old lime worker, Grinlow Woods, Buxton | RichardKM | <https://sketchfab.com/3d-models/none-7a696d5489cd4edb87af7bc37b2799c8> | CC BY 4.0 |
+| `boards` | Fallen Angel | Giordani_Mathieu | <https://sketchfab.com/3d-models/none-80d17df5ba9a4cc69b4f0ed8b38eb6d6> | CC BY 4.0 |
+| `boards` | Goat Skull | Bohnen | <https://sketchfab.com/3d-models/none-99b738abd7d34b27a38b363900856043> | CC BY 4.0 |
+| `boards` | Angel | SebastianSosnowski | <https://sketchfab.com/3d-models/none-c290e37480d74a82a4e4dfb66235b25d> | CC BY 4.0 |
+| `boards` | Chest | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-c580f18e25b740e49ce8dd0f8cfd3247> | CC0 |
+| `boards` | Grell Token | zardoc10 | <https://sketchfab.com/3d-models/none-d0d8837ab2b142cbaa367644f7dda625> | CC BY 4.0 |
+| `boards` | Phenebub [free horror creature] | Jorma Rysky | <https://sketchfab.com/3d-models/none-e18dbcb6300b4421aac2bb51cc060aed> | CC BY 4.0 |
+| `boards` | 16th C Italian Cassone panel, with hippocampi! | Minneapolis Institute of Art | <https://sketchfab.com/3d-models/none-f6df43269c894c0d8b901a200b868f48> | CC0 |
 | `house/bell` | Prayer Bell | Frank McMains | <https://sketchfab.com/3d-models/none-0e38f4e9fecb4dd49f7e4aa00fcc121d> | CC BY 4.0 |
 | `house/birdcage` | The Bird Cage | Pointveteran | <https://sketchfab.com/3d-models/none-1e1bec71da534e7bb72fdbfc08b354d1> | CC BY 4.0 |
 | `house/candelabra` | Candelabra | AndreiVNK | <https://sketchfab.com/3d-models/none-f00558f1fba44a9698a2df0d9feb0d59> | CC BY 4.0 |
@@ -144,28 +180,6 @@ skeleton and moved with the two motion recordings listed. The reliefs on the boa
 | `house/workbench` | Workbench | Blaž Mraz | <https://sketchfab.com/3d-models/none-1903eab9fd4a4933bc46b1c98f12d138> | CC BY 4.0 |
 | `textures/door_*` | Wooden interior door from the house of Kluger | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-baa6fe66656340ae9b64693a34b8bef5> | CC BY 4.0 |
 | `textures/house_night, outside (pictures drawn from it)` | Abandoned Gothic House | Thomas Andris | <https://sketchfab.com/3d-models/none-9cf92b2776064207b41055d9fecc9c36> | CC BY 4.0 |
-| `boards` | Creepy Doll Head | MacDesigns | <https://sketchfab.com/3d-models/none-05466f98b03e4a6bb35ee0d89d02ed18> | CC BY 4.0 |
-| `boards` | Skull downloadable | martinjario | <https://sketchfab.com/3d-models/none-1a9db900738d44298b0bc59f68123393> | CC BY 4.0 |
-| `boards` | Grave Stone Collection | Kigha | <https://sketchfab.com/3d-models/none-216711532d5a4078b9c0d5020af01eb1> | CC BY 4.0 |
-| `boards` | Wendigo | DannyAg | <https://sketchfab.com/3d-models/none-28dea1b1f0eb4e348ab8a8afeae1b5ab> | CC BY 4.0 |
-| `boards` | Envy (Invidia) | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-2902093a48614957ab8a07915b8d567f> | CC BY 4.0 |
-| `boards` | White-Tailed Deer Skull With Antlers | RISD Nature Lab | <https://sketchfab.com/3d-models/none-29bccce82a184e93bea39933d33b4760> | CC BY 4.0 |
-| `boards` | The Gayer-Anderson Cat (Polycam) | Thomas Flynn | <https://sketchfab.com/3d-models/none-2c315a3fdd3140a8a4d1f53f3d7e3d12> | CC BY 4.0 |
-| `boards` | Chinese Camphor Chest - Photogrammetry Scan | Fantom Matter | <https://sketchfab.com/3d-models/none-30327c7a58544ff2806601c54be5f499> | CC BY 4.0 |
-| `boards` | Old tree | evolveduk | <https://sketchfab.com/3d-models/none-3cb4d59eb4844dc4802480e9ee53785e> | CC BY 4.0 |
-| `boards` | SOL | SpatialNeglect | <https://sketchfab.com/3d-models/none-4836429704944933a29ccb6226605985> | CC BY 4.0 |
-| `boards` | D&D Owl Familiar | Lanz | <https://sketchfab.com/3d-models/none-5736b49bac9d4ec0a4719a4be1c10450> | CC BY 4.0 |
-| `boards` | Lycaon Werewolf Miniature Bust for 3d printing | nyxprints | <https://sketchfab.com/3d-models/none-5b5a79454d924c0aa4db94272125f225> | CC BY 4.0 |
-| `boards` | LOVECRAFTIAN HORROR | alexalbinyana | <https://sketchfab.com/3d-models/none-6093cbb205444e9aa7b36d7be4ed9b58> | CC BY 4.0 |
-| `boards` | ZOMBIE HAND | Colin.Greenall | <https://sketchfab.com/3d-models/none-66ca5bfb6aeb421a8cbccd6db0ae1458> | CC BY 4.0 |
-| `boards` | Old lime worker, Grinlow Woods, Buxton | RichardKM | <https://sketchfab.com/3d-models/none-7a696d5489cd4edb87af7bc37b2799c8> | CC BY 4.0 |
-| `boards` | Fallen Angel | Giordani_Mathieu | <https://sketchfab.com/3d-models/none-80d17df5ba9a4cc69b4f0ed8b38eb6d6> | CC BY 4.0 |
-| `boards` | Goat Skull | Bohnen | <https://sketchfab.com/3d-models/none-99b738abd7d34b27a38b363900856043> | CC BY 4.0 |
-| `boards` | Angel | SebastianSosnowski | <https://sketchfab.com/3d-models/none-c290e37480d74a82a4e4dfb66235b25d> | CC BY 4.0 |
-| `boards` | Chest | Virtual Museums of Małopolska | <https://sketchfab.com/3d-models/none-c580f18e25b740e49ce8dd0f8cfd3247> | CC0 |
-| `boards` | Grell Token | zardoc10 | <https://sketchfab.com/3d-models/none-d0d8837ab2b142cbaa367644f7dda625> | CC BY 4.0 |
-| `boards` | Phenebub [free horror creature] | Jorma Rysky | <https://sketchfab.com/3d-models/none-e18dbcb6300b4421aac2bb51cc060aed> | CC BY 4.0 |
-| `boards` | 16th C Italian Cassone panel, with hippocampi! | Minneapolis Institute of Art | <https://sketchfab.com/3d-models/none-f6df43269c894c0d8b901a200b868f48> | CC0 |
 
 ## Made for this game
 
@@ -244,7 +258,7 @@ All by Kevin MacLeod (<https://incompetech.com>), licensed under Creative Common
 | `m_fight3.ogg` | "Bent and Broken" | Fights, act 3 |
 | `m_fight4.ogg` | "SCP-x4x (Mind Leech)" | Fights, act 4 |
 | `m_elite.ogg` | "Western Streets" | Elites |
-| `m_gamekeeper.ogg` | "Constancy Part Two" | Boss 1 |
+| `m_idol.ogg` | "Grim Idol" | Boss 1 |
 | `m_saint.ogg` | "Darkest Child" | Boss 2; the last fight, third phase |
 | `m_choir.ogg` | "Rites" | Boss 3; the last fight, second phase |
 | `m_carver.ogg` | "Eternal Terminal" | Boss 4 |
