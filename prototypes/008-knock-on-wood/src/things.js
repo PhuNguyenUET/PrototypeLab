@@ -1,7 +1,7 @@
 // Every small thing you can carry, as a thing: at its real size or a little over, lying or standing on y = 0.
 // relics.js holds the ones that were taken from somebody; photographs of all of them are made there too.
 import * as W from "./world.js";
-import { V, TAU, rbox, turn, sweep, cut, wrap, bend, put, metal, wood, pine, plain, gloss, drawn } from "./make.js";
+import { V, TAU, rbox, turn, sweep, cut, wrap, bend, put, metal, wood, pine, plain, gloss, glass, drawn } from "./make.js";
 import { nail } from "./box.js";
 import * as Goods from "./goods.js";
 
@@ -19,6 +19,23 @@ const FELL = "'IM Fell', Georgia, serif";
 const sheet = (w, h, curl, mat, twist = 0) => { const g = new THREE.Group(); put(g, bend(new THREE.PlaneGeometry(w, h, 40, 28).rotateX(UP), (v) => { const a = v.x / (w / 2), b = v.z / (h / 2); v.y = 0.0006 + curl * (0.75 * Math.abs(a) ** 2.6 + 0.25 * a * b * twist + 0.2 * b * b) + 0.0004 * Math.sin(a * 5 + b * 3); if (v.y < 0.0004) v.y = 0.0004; }), mat); return g; };
 /** Somebody at a photograph's distance. */
 const sitter = (x, px, py, s, tone) => { x.fillStyle = tone; x.beginPath(); x.ellipse(px, py, 11 * s, 14 * s, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(px - 26 * s, py + 58 * s); x.quadraticCurveTo(px - 24 * s, py + 18 * s, px, py + 16 * s); x.quadraticCurveTo(px + 24 * s, py + 18 * s, px + 26 * s, py + 58 * s); x.fill(); };
+
+// ---------- on the board: where nobody goes past without a fight ----------
+/** A sword that somebody left standing in the ground, 7 cm of it showing. i: which one, so that no two lean alike. */
+export function grave(i = 0) {
+  const g = new THREE.Group(), sword = new THREE.Group(), brass = metal("gold"), steel = metal("silver"), dirt = plain(0x2a1c11, { roughness: 1 }), a = i * 2.4 + 0.5;
+  const blade = (w0, w1, L) => { const b = new THREE.CylinderGeometry(w0, w1, L, 4, 1).toNonIndexed(); b.scale(1, 1, 0.26); b.computeVertexNormals(); return b; };
+  put(sword, blade(0.0044, 0.0036, 0.05), steel, 0, 0.021, 0);
+  put(sword, bend(rbox(0.0285, 0.0032, 0.0042, 0.0012, 5), (v) => { v.y -= 14 * v.x * v.x; v.z *= 1 + 18 * Math.abs(v.x); }), brass, 0, 0.0475, 0);
+  put(sword, sweep([[0, 0.048, 0], [0, 0.056, 0], [0, 0.0645, 0]], (t, q) => 0.0019 + 0.0004 * Math.sin(t * Math.PI) + 0.00022 * Math.sin(t * 62 + q), { seg: 90, sides: 18 }), plain(0x2c140c, { roughness: 0.85 }));
+  put(sword, new THREE.SphereGeometry(0.0035, 28, 20), brass, 0, 0.0672, 0).scale.set(1, 1, 0.72);
+  if (i % 2) put(sword, sweep([[0.002, 0.05, 0.0022], [0.0045, 0.044, 0.0034], [0.0032, 0.036, 0.0042], [0.0056, 0.028, 0.0034]], (t, q) => 0.0009 + 0.0011 * t * Math.abs(Math.cos(q)), { seg: 50, sides: 12 }), cloth(0x5e1a14)); // a strip of somebody's sleeve
+  sword.rotation.set(0.1 * Math.cos(a), 0.5 + 0.7 * Math.sin(a), 0.15 * (i % 2 ? -1 : 1), "ZXY");
+  g.add(sword);
+  put(g, bend(new THREE.SphereGeometry(0.0185, 60, 30, 0, TAU, 0, Math.PI / 2), (v) => { const r = Math.hypot(v.x, v.z) / 0.0185, t = Math.atan2(v.z, v.x); v.y = 0.0085 * (1 - r * r) * (1 + 0.16 * Math.sin(t * 5 + i) + 0.12 * Math.sin(t * 11)) - (r < 0.2 ? 0.0012 : 0); const k = 1 + 0.09 * Math.sin(t * 3 + i * 2) + 0.04 * Math.sin(t * 8); v.x *= k; v.z *= k; }), dirt);
+  for (let j = 0; j < 16; j++) { const t = j * 2.4 + i, r = 0.006 + ((j * 7 + i * 3) % 13) * 0.0011, s = 0.0009 + ((j * 5) % 7) * 0.00025; put(g, new THREE.IcosahedronGeometry(s, 0), dirt, Math.cos(t) * r, Math.max(0.0006, 0.0082 * (1 - (r / 0.0185) ** 2)), Math.sin(t) * r, j, t, 0); }
+  return g;
+}
 
 // ---------- a button: the money, and an eye ----------
 let buttonGeo = null;
@@ -290,6 +307,216 @@ const MAKE = {
       put(g, rbox(0.0042, 0.0009, 0.013, 0.0004), metal("dull"), s * 0.022, 0.0009, 0);
     }
     return lay(g, 0, 0.45);
+  },
+  // a safety pin, open, with rust on it
+  pin() {
+    const g = new THREE.Group(), m = metal("iron"), rust = plain(0x6e3517, { roughness: 1 }), y = 0.0022;
+    put(g, sweep([[0.022, y, -0.0045], [0.008, y, -0.0052], [-0.012, y, -0.0048], [-0.0205, y, -0.0036], [-0.0245, y + 0.0006, 0], [-0.0215, y + 0.0012, 0.0032], [-0.0185, y + 0.0014, 0.0008], [-0.0215, y + 0.0016, -0.0018], [-0.0235, y + 0.0016, 0.0016], [-0.017, y + 0.001, 0.0056], [0, y + 0.0004, 0.0108], [0.019, y, 0.0152]], (t) => 0.00095 * (t > 0.93 ? Math.max(0.08, (1 - t) / 0.07) : 1), { seg: 220, sides: 16 }), m);
+    put(g, bend(rbox(0.0105, 0.0042, 0.0085, 0.002, 6), (v) => { v.z *= 1 - 8 * (v.x + 0.005); }), m, 0.024, y, -0.003);
+    for (let i = 0; i < 14; i++) put(g, new THREE.SphereGeometry(0.0007 + 0.0005 * ((i * 7) % 5) / 5, 10, 8), rust, -0.022 + ((i * 11) % 14) * 0.003, y + 0.0007, -0.0047 + 0.0004 * Math.sin(i * 3)).scale.y = 0.5;
+    return lay(g, 0, 0.35);
+  },
+  // a jar with holes in its lid
+  flies() {
+    const g = new THREE.Group(), black = gloss(0x14161a, { roughness: 0.25 }), wing = plain(0xb9c4c8, { transparent: true, opacity: 0.35, side: THREE.DoubleSide, roughness: 0.3 });
+    put(g, turn([[0, 0.0006], [0.0135, 0.0006], [0.0148, 0.0022], [0.015, 0.026], [0.0135, 0.0305], [0.0112, 0.0322], [0.0112, 0.0365]], { round: true, seg: 64 }), glass(0xb9cfc8, 0.2));
+    const lid = put(g, turn([[0, 0.0418], [0.0118, 0.0416], [0.0126, 0.0406], [0.0126, 0.0352], [0.012, 0.0346]], { round: true, seg: 64 }), metal("dull")); lid.rotation.y = 0.2;
+    for (let i = 0; i < 7; i++) { const a = i * 0.9; put(g, new THREE.CircleGeometry(0.0009, 14), plain(0x050403), i ? Math.cos(a) * 0.0065 : 0, 0.0419, i ? Math.sin(a) * 0.0065 : 0, UP); }
+    const fly = (x, y, z, ry, rz) => { const f = new THREE.Group(); put(f, new THREE.SphereGeometry(0.0013, 18, 12), black).scale.set(1.6, 0.9, 1); put(f, new THREE.SphereGeometry(0.0008, 14, 10), plain(0x4a1410), 0.0025, 0.0001, 0); for (const s of [-1, 1]) { const w = put(f, new THREE.CircleGeometry(0.0021, 16), wing, -0.0012, 0.0011, s * 0.0011, UP); w.scale.set(1.3, 0.55, 1); w.rotation.z = s * 0.5; } f.position.set(x, y, z); f.rotation.set(0, ry, rz); g.add(f); };
+    [[0.002, 0.0022, 0.004, 0.3, 0], [-0.006, 0.0022, -0.003, 2, 0], [0.007, 0.0021, -0.005, 4, Math.PI], [-0.004, 0.0021, 0.008, 5, Math.PI], [0.0128, 0.013, 0.003, 1.3, 1.45], [-0.0125, 0.019, 0.004, 0.4, -1.4], [0.003, 0.018, 0.001, 2.6, 0.4], [-0.002, 0.026, -0.004, 1, -0.3], [0.005, 0.0105, 0.006, 3.4, 0.2]].forEach((a) => fly(...a));
+    return g;
+  },
+  // two halves and a spring
+  peg() {
+    const g = new THREE.Group(), m = pine(0xc4a27a);
+    for (const s of [-1, 1]) { const p = put(g, wrap(cut((c) => { c.moveTo(-0.024, 0.0006); c.lineTo(-0.02, 0.0006); c.quadraticCurveTo(-0.0175, 0.0026, -0.015, 0.0006); c.lineTo(0.002, 0.0006); c.lineTo(0.024, 0.0042); c.lineTo(0.024, 0.0066); c.lineTo(-0.018, 0.0066); c.lineTo(-0.024, 0.0036); c.closePath(); }, 0.0088, 0.0005)), m, 0, 0.0076, 0); p.scale.y = s; }
+    for (let i = 0; i < 4; i++) put(g, new THREE.TorusGeometry(0.0021, 0.0005, 12, 40), metal("iron"), 0.001, 0.0076, -0.0062 + i * 0.0041);
+    for (const s of [-1, 1]) put(g, sweep([[0.001, 0.0097 * (s > 0 ? 1 : 0.55), -0.0062], [-0.0045, 0.0076 + s * 0.0072, -0.0062], [-0.005, 0.0076 + s * 0.0074, 0.0061], [0.001, 0.0076 + s * 0.0018, 0.0061]], 0.0005, { seg: 40, sides: 10 }), metal("iron"));
+    return lay(g, 0, 0.6, 0);
+  },
+  // --- small things that are used up
+  gauze() {
+    const g = new THREE.Group(), weave = drawn("gauze", 256, 256, (x) => { old(x, 256, 256, "#d8cfb8", "120,60,30"); x.strokeStyle = "rgba(90,78,56,.35)"; x.lineWidth = 1; for (let i = 0; i < 256; i += 5) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.moveTo(0, i); x.lineTo(256, i); x.stroke(); } }, { side: THREE.DoubleSide });
+    const end = drawn("gauzeend", 256, 256, (x) => { x.fillStyle = "#cfc5ad"; x.fillRect(0, 0, 256, 256); x.strokeStyle = "rgba(70,56,38,.7)"; x.lineWidth = 2.4; x.beginPath(); for (let a = 0; a < 88; a += 0.1) x.lineTo(128 + Math.cos(a) * a * 1.42, 128 + Math.sin(a) * a * 1.42); x.stroke(); });
+    put(g, bend(new THREE.CylinderGeometry(0.0125, 0.0125, 0.028, 80, 10), (v) => { const a = Math.atan2(v.z, v.x), k = 1 + 0.02 * Math.sin(a * 2 + 1) + 0.008 * Math.sin(a * 9); v.x *= k; v.z *= k; }), [weave, end, end], 0, 0.0125, 0, 0, 0, Math.PI / 2);
+    put(g, bend(new THREE.PlaneGeometry(0.027, 0.04, 20, 60).rotateX(UP), (v) => { const t = (v.z + 0.02) / 0.04; v.y = 0.0005 + 0.0022 * Math.sin(t * 7) * t * (1 - 0.4 * t) + 0.0006 * Math.sin(v.x * 500) * t; v.x += 0.006 * t * t; }), weave, 0, 0.0004, 0.02);
+    return lay(g, 0, 0.55);
+  },
+  salts() {
+    const g = new THREE.Group(), c = pine(0xb98f62);
+    put(g, turn([[0, 0.0006], [0.0092, 0.0006], [0.0104, 0.0018], [0.0106, 0.022], [0.0094, 0.0262], [0.0052, 0.0285], [0.0046, 0.031], [0.0046, 0.0345], [0.006, 0.0352], [0.006, 0.0372]], { round: true, seg: 64 }), glass(0x3f7a86, 0.42));
+    put(g, turn([[0, 0], [0.0036, 0], [0.0042, 0.009], [0, 0.0095]], { round: true, seg: 40 }), c, 0, 0.0325, 0);
+    let q = 5; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 46; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 0.0082; put(g, new THREE.OctahedronGeometry(0.0011 + 0.0011 * r()), plain(0xe6e2d4, { roughness: 0.4 }), Math.cos(a) * d, 0.0018 + r() * 0.0085, Math.sin(a) * d, r() * 3, r() * 3, r() * 3); }
+    const label = put(g, new THREE.CylinderGeometry(0.01085, 0.01085, 0.0105, 48, 1, true, -0.95, 1.9), drawn("salts", 300, 170, (x) => { old(x, 300, 170, "#cdbd94"); x.strokeStyle = "#3a2010"; x.lineWidth = 5; x.strokeRect(10, 10, 280, 150); say(x, "SMELLING", 150, 58, `bold 40px ${FELL}`); say(x, "SALTS", 150, 106, `bold 48px ${FELL}`); }, { side: THREE.DoubleSide }), 0, 0.0145, 0); label.rotation.y = 0.1;
+    return g;
+  },
+  sweet() {
+    const g = new THREE.Group(), wrapOf = drawn("sweet", 256, 128, (x) => { x.fillStyle = "#b9a988"; x.fillRect(0, 0, 256, 128); x.fillStyle = "#7a1a16"; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32 + 14, 0); x.lineTo(i * 32 + 30, 128); x.lineTo(i * 32 + 16, 128); x.fill(); } fibres(x, 256, 128, 0.12); }, { side: THREE.DoubleSide, roughness: 0.42 });
+    put(g, bend(new THREE.SphereGeometry(0.0098, 72, 48).rotateZ(Math.PI / 2), (v) => { const a = Math.atan2(v.z, v.y), k = 1 + 0.05 * Math.sin(a * 6 + v.x * 260); v.x *= 1.22; v.y *= 0.92 * k; v.z *= k; }), wrapOf, 0, 0.0092, 0);
+    for (const s of [-1, 1]) put(g, bend(new THREE.CylinderGeometry(0.0098, 0.0018, 0.0135, 72, 14, true).rotateZ(-s * Math.PI / 2), (v) => { const a = Math.atan2(v.z, v.y), t = (v.x * s + 0.00675) / 0.0135, k = 1 + 0.34 * t * Math.sin(a * 7 + t * 2) + 0.12 * t * Math.sin(a * 13); v.y *= 0.72 * k; v.z *= k; v.x += s * 0.0016 * t * Math.sin(a * 5); }), wrapOf, s * 0.0178, 0.0092, 0);
+    return lay(g, 0.1, 0.5, 0.03);
+  },
+  grubs() {
+    const g = new THREE.Group(), tin = metal("dull"), pale = gloss(0xd3c6a2, { roughness: 0.45 }), head = plain(0x5a2f14), side = drawn("grubs", 640, 130, (x) => { old(x, 640, 130, "#5c6a4a"); x.strokeStyle = "#d9c890"; x.lineWidth = 4; x.strokeRect(6, 12, 628, 106); for (const px of [160, 480]) say(x, "BEST GRUBS", px, 68, `bold 52px ${FELL}`, "#e5d6a4"); });
+    put(g, turn([[0, 0.0006], [0.0178, 0.0006], [0.0186, 0.0014], [0.0186, 0.0128], [0.0192, 0.0136], [0.0184, 0.0142], [0.0177, 0.0134], [0.0177, 0.002], [0, 0.002]], { seg: 80 }), tin);
+    put(g, new THREE.CylinderGeometry(0.01875, 0.01875, 0.0098, 80, 1, true), side, 0, 0.0071, 0);
+    put(g, new THREE.CylinderGeometry(0.0174, 0.0174, 0.006, 48), plain(0x2a1c10, { roughness: 1 }), 0, 0.0052, 0);
+    for (let i = 0; i < 13; i++) { const a = i * 2.4, d = 0.0128 * Math.sqrt((i + 0.4) / 13), t = i * 1.9, c = Math.cos(t), s = Math.sin(t), x = Math.cos(a) * d, z = Math.sin(a) * d, L = 0.0042 + (i % 3) * 0.0007;
+      const at = (k, up) => [x + c * k + s * up * 0.4, 0.0092 + up + (i % 4) * 0.0007, z + s * k - c * up * 0.4], p = [at(-L, 0), at(-L * 0.45, 0.0016), at(L * 0.35, 0.0018), at(L, 0.0003)];
+      put(g, sweep(p, (q) => 0.0015 * Math.sqrt(Math.max(0.05, 1 - (2 * q - 1) ** 6)) * (1 + 0.1 * Math.sin(q * 48)), { seg: 60, sides: 18 }), pale); put(g, new THREE.SphereGeometry(0.0011, 16, 12), head, ...p[3]); }
+    const lid = new THREE.Group(); put(lid, turn([[0, 0.0014], [0.0186, 0.0014], [0.0194, 0.0008], [0.0194, -0.0018]], { round: true, seg: 80 }), tin); lid.position.set(-0.012, 0.0122, -0.0165); lid.rotation.set(-1.05, 0, 0.2); g.add(lid);
+    return lay(g, 0, -0.35);
+  },
+  bulb() {
+    const g = new THREE.Group(), m = metal("silver"), wire = plain(0xb9b2a0, { metalness: 0.8, roughness: 0.4 });
+    put(g, turn([[0.0052, 0.011], [0.0062, 0.0145], [0.0105, 0.0205], [0.013, 0.028], [0.0118, 0.0355], [0.0068, 0.0405], [0, 0.042]], { round: true, seg: 72 }), glass(0xbcd4e0, 0.26));
+    put(g, turn([[0, 0], [0.0022, 0], [0.0026, 0.0012], [0.0052, 0.002], [0.0055, 0.0035], [0.0055, 0.011], [0.0062, 0.0118], [0.0056, 0.0126], [0, 0.0126]], { round: true, seg: 56 }), m);
+    for (const s of [-1, 1]) put(g, new THREE.SphereGeometry(0.0011, 14, 10), m, s * 0.0058, 0.0056, 0);
+    let q = 9; const r = () => (q = (q * 16807) % 2147483647) / 2147483647, p = [];
+    for (let i = 0; i < 70; i++) { const a = r() * TAU, y = r(), d = 0.0095 * Math.sqrt(r()) * Math.sin(Math.PI * (0.18 + 0.72 * y)); p.push([Math.cos(a) * d, 0.0175 + y * 0.02, Math.sin(a) * d]); }
+    put(g, sweep(p, 0.00017, { seg: 900, sides: 5 }), wire);
+    return lay(g, 0, 0.5, 1.28);
+  },
+  blanket() {
+    const g = new THREE.Group(), plaid = drawn("plaid", 256, 256, (x) => { x.fillStyle = "#4a3a33"; x.fillRect(0, 0, 256, 256); for (const [p, w, c] of [[30, 40, "rgba(118,34,26,.7)"], [150, 46, "rgba(36,58,52,.75)"], [96, 6, "rgba(206,180,120,.6)"], [226, 6, "rgba(206,180,120,.6)"]]) { x.fillStyle = c; x.fillRect(p, 0, w, 256); x.fillRect(0, p, 256, w); } fibres(x, 256, 256, 0.22, 2600); }, { roughness: 1, side: THREE.DoubleSide });
+    for (let i = 0; i < 4; i++) put(g, bend(rbox(0.042 - i * 0.0012, 0.0052, 0.03 - i * 0.0008, 0.0025, 10), (v) => { v.y += 0.0007 * Math.sin(v.x * 160 + i * 2) * Math.cos(v.z * 190 + i) - 5 * v.x * v.x * (i > 1 ? 1 : 0.2); }), plaid, 0.0004 * ((i * 7) % 3 - 1), 0.0028 + i * 0.0049, 0.0003 * (i % 2), 0, 0.03 * ((i * 5) % 3 - 1), 0);
+    // where it was torn in two
+    for (let i = 0; i < 22; i++) { const z = -0.0135 + i * 0.0013, n = 0.003 + 0.0024 * ((i * 7) % 5) / 5; put(g, sweep([[0.0205, 0.0172, z], [0.0205 + n * 0.6, 0.0166, z + 0.0004 * ((i % 3) - 1)], [0.0205 + n, 0.0145 - n * 0.5, z + 0.0006 * ((i % 3) - 1)]], 0.00034, { seg: 12, sides: 6 }), plaid); }
+    return lay(g, 0, 0.4);
+  },
+  // --- what the bosses leave
+  snare() {
+    const g = new THREE.Group(), m = metal("iron"), rust = plain(0x5e2f18, { roughness: 1 });
+    for (const s of [-1, 1]) { // two jaws, half open, and their teeth
+      const j = new THREE.Group(); put(j, new THREE.TorusGeometry(0.022, 0.0017, 16, 90, Math.PI), m);
+      for (let i = 0; i < 9; i++) { const a = 0.3 + i * (Math.PI - 0.6) / 8; put(j, new THREE.ConeGeometry(0.0019, 0.0072, 12), i % 4 === 1 ? rust : m, Math.cos(a) * 0.0195, Math.sin(a) * 0.0195, s * 0.0012, s * 0.35, 0, a + Math.PI / 2); }
+      j.rotation.x = s * 0.72; j.position.y = 0.004; g.add(j);
+    }
+    put(g, rbox(0.058, 0.0022, 0.007, 0.001), m, 0, 0.0014, 0); put(g, turn([[0, 0], [0.0072, 0], [0.0078, 0.0008], [0.006, 0.0016], [0, 0.0014]], { round: true, seg: 48 }), rust, 0, 0.0042, 0);
+    for (const s of [-1, 1]) { put(g, new THREE.CylinderGeometry(0.0024, 0.0024, 0.013, 24), m, s * 0.0225, 0.0045, 0, Math.PI / 2); put(g, sweep([[s * 0.024, 0.002, 0], [s * 0.032, 0.0055, 0.004], [s * 0.034, 0.0065, 0], [s * 0.032, 0.0055, -0.004], [s * 0.025, 0.003, 0]], 0.0014, { seg: 40, sides: 12 }), m); }
+    for (let i = 0; i < 6; i++) put(g, new THREE.TorusGeometry(0.0028, 0.0008, 10, 24), m, 0.034 + i * 0.0034, 0.003, 0.004 + i * 0.0026, i % 2 ? UP : 0.35, 0.6, 0);
+    return lay(g, 0, 0.35);
+  },
+  countbook() {
+    const g = new THREE.Group(), hide = plain(0x3a2114, { roughness: 0.75 }), page = plain(0xc6b68e, { roughness: 1 });
+    put(g, bend(rbox(0.036, 0.0026, 0.05, 0.001, 8), (v) => { v.y += 0.0008 * Math.sin(v.z * 90); }), hide, 0, 0.0014, 0); put(g, rbox(0.0335, 0.0076, 0.047, 0.0008, 4), page, 0.0006, 0.0062, 0);
+    for (let i = 0; i < 7; i++) put(g, rbox(0.0336, 0.00025, 0.0471, 0.0001, 2), plain(0x7c6a48), 0.0006, 0.0034 + i * 0.0009, 0);
+    put(g, bend(rbox(0.036, 0.0024, 0.05, 0.001, 8), (v) => { v.y += 0.0012 * Math.max(0, v.x * 55) ** 2; }), hide, 0, 0.0112, 0); put(g, rbox(0.0034, 0.0122, 0.05, 0.0014, 5), hide, -0.0178, 0.0062, 0);
+    put(g, rbox(0.024, 0.0004, 0.026, 0.0004, 2), drawn("count", 260, 280, (x) => { old(x, 260, 280, "#b9a67c"); x.strokeStyle = "#3a0d08"; x.lineWidth = 7; x.lineCap = "round"; for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) { if (r === 2 && c) continue; const px = 32 + c * 112, py = 38 + r * 78; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(px + i * 19, py); x.lineTo(px + i * 19 + 4, py + 50); x.stroke(); } x.beginPath(); x.moveTo(px - 12, py + 42); x.lineTo(px + 72, py + 8); x.stroke(); } }), 0.0008, 0.0127, -0.001);
+    put(g, sweep([[0.019, 0.0012, 0.008], [0.0215, 0.007, 0.0085], [0.019, 0.0132, 0.008], [0, 0.0138, 0.0084], [-0.02, 0.0125, 0.008], [-0.0212, 0.006, 0.008]], 0.0009, { seg: 60, sides: 10 }), plain(0x1c0f08));
+    return lay(g, 0, 0.45);
+  },
+  horn() {
+    const g = new THREE.Group(), horn = gloss(0x5b4732, { roughness: 0.42 }), m = metal("silver"), P = []; for (let i = 0; i <= 14; i++) { const t = i / 14, a = 2.75 - 2.35 * t; P.push([Math.cos(a) * 0.028, Math.sin(a) * 0.025, 0.004 * t]); }
+    const R = (t) => 0.0019 + 0.0078 * t ** 1.5;
+    put(g, bend(sweep(P, (t) => R(t) * (1 + 0.025 * Math.sin(t * 60)), { seg: 200, sides: 40, ends: false }), () => {}), horn).material.side = THREE.DoubleSide;
+    const at = (t) => { const i = Math.min(13, Math.floor(t * 14)), k = t * 14 - i, a = P[i], b = P[i + 1]; return { p: V(...a).lerp(V(...b), k), d: V(...b).sub(V(...a)).normalize() }; };
+    for (const [t, w] of [[0.02, 0.0016], [0.34, 0.0016], [0.7, 0.0018], [0.985, 0.0016]]) { const { p, d } = at(t), r = put(g, new THREE.TorusGeometry(R(t) + 0.0004, w * 0.62, 14, 60), m, p.x, p.y, p.z); r.quaternion.setFromUnitVectors(V(0, 0, 1), d); }
+    put(g, sweep([[...P[5]], [-0.004, 0.03, 0.008], [0.004, 0.012, 0.012], [0.012, 0.022, 0.012], [...P[10]]], 0.0009, { seg: 90, sides: 10 }), plain(0x4a1712));
+    return lay(g, UP + 0.1, 0.2);
+  },
+  knife: () => found("ornate_medieval_dagger", 0.07, 0, 0.5),
+  gamelight: () => found("Lantern_01", 0.06, 0, 0.5),
+  saltlick() {
+    const g = new THREE.Group(), salt = gloss(0xc9a79a, { roughness: 0.55, clearcoat: 0.25, transparent: true, opacity: 0.94 });
+    put(g, bend(new THREE.SphereGeometry(0.017, 120, 90), (v) => {
+      const s = Math.sign(v.y) * Math.abs(v.y / 0.017) ** 0.55 * 0.0165, k = 1 / Math.max(0.72, Math.max(Math.abs(v.x), Math.abs(v.z)) / Math.hypot(v.x, v.z) || 1); v.x *= k * 0.92; v.z *= k * 0.8; v.y = s;
+      const hollow = Math.exp(-((v.x - 0.004) ** 2 + (v.z - 0.004) ** 2) / 0.00009); if (v.y > 0) v.y -= 0.0105 * hollow; const side = Math.exp(-((v.x + 0.012) ** 2 + (v.y - 0.002) ** 2) / 0.00005); if (v.z > 0) v.z -= 0.005 * side;
+      const n = 0.0005 * Math.sin(v.x * 700 + v.y * 400) * Math.cos(v.z * 640); v.x += n; v.z += n;
+    }), salt, 0, 0.0155, 0);
+    put(g, sweep([[0, 0.016, -0.004], [0.001, 0.032, -0.006], [-0.003, 0.041, -0.003], [-0.012, 0.043, 0.003], [-0.02, 0.034, 0.01], [-0.022, 0.014, 0.014], [-0.026, 0.0012, 0.019], [-0.016, 0.0012, 0.026]], (t, q) => 0.0012 * (1 + 0.2 * Math.sin(t * 220 + q)), { seg: 260, sides: 12 }), cloth(0x7a6844));
+    return g;
+  },
+  splinter2() {
+    const g = new THREE.Group(), lit = new THREE.MeshStandardMaterial({ color: 0xffe6b0, emissive: 0xffc870, emissiveIntensity: 1.5, roughness: 0.3 }), m = metal("gold"), arc = new THREE.Group();
+    put(arc, new THREE.TorusGeometry(0.021, 0.0015, 18, 90, 2.3), m); // a piece of the ring, with what is left of the rays
+    for (let i = 0; i < 7; i++) { const a = 0.12 + i * 0.345, L = i % 2 ? 0.0125 : 0.019; const r = put(arc, new THREE.ConeGeometry(0.0021, L, 5), i === 3 || i === 4 ? lit : m, Math.cos(a) * (0.0215 + L / 2), Math.sin(a) * (0.0215 + L / 2), 0, 0, 0, a - Math.PI / 2); r.scale.z = 0.45; }
+    put(arc, new THREE.OctahedronGeometry(0.0062), lit, Math.cos(1.3) * 0.0155, Math.sin(1.3) * 0.0155, 0.001, 0.3, 0.4, 0.2).scale.set(0.5, 1.7, 0.5);
+    arc.rotation.z = 0.4; g.add(arc);
+    return lay(g, -0.35, 0.3);
+  },
+  face() {
+    const g = new THREE.Group(), glaze = drawn("herface", 512, 640, (x) => {
+      x.fillStyle = "#cdbfa8"; x.fillRect(0, 0, 512, 640); fibres(x, 512, 640, 0.05);
+      for (const s of [-1, 1]) { const cx = 256 + s * 92, b = x.createRadialGradient(cx + s * 26, 400, 6, cx + s * 26, 400, 80); b.addColorStop(0, "rgba(150,60,46,.42)"); b.addColorStop(1, "rgba(150,60,46,0)"); x.fillStyle = b; x.fillRect(0, 300, 512, 220); x.fillStyle = "#0a0605"; x.beginPath(); x.ellipse(cx, 276, 46, 22, s * 0.06, 0, 7); x.fill(); x.strokeStyle = "#3a2018"; x.lineWidth = 5; x.beginPath(); x.ellipse(cx, 268, 56, 30, 0, Math.PI * 1.08, Math.PI * 1.92); x.stroke(); x.beginPath(); x.ellipse(cx, 232, 62, 30, s * 0.1, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); }
+      x.fillStyle = "#7c2a22"; x.beginPath(); x.moveTo(204, 462); x.quadraticCurveTo(236, 440, 256, 454); x.quadraticCurveTo(276, 440, 308, 462); x.quadraticCurveTo(256, 496, 204, 462); x.fill(); x.strokeStyle = "#33110d"; x.lineWidth = 3; x.beginPath(); x.moveTo(204, 462); x.quadraticCurveTo(256, 472, 308, 462); x.stroke();
+      x.strokeStyle = "rgba(50,30,22,.8)"; x.lineWidth = 2.4; x.beginPath(); let px = 330, py = 60; x.moveTo(px, py); for (let i = 0; i < 9; i++) { px += [-22, 16, -26, 10, -18, 24, -30, 12, -16][i]; py += 32; x.lineTo(px, py); } x.stroke();
+    }, { roughness: 0.32 });
+    const geo = new THREE.PlaneGeometry(0.036, 0.05, 70, 90), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.018, v = p.getY(i) / 0.025, r = Math.min(1, Math.hypot(u, v)), sq = Math.max(Math.abs(u), Math.abs(v)) || 1, h = Math.hypot(u, v) || 1, f = sq / h, w = 1 - 0.16 * Math.max(0, -v); const x = u * f * w, y = v * f, R = Math.min(1, sq);
+      const nose = 0.0048 * Math.exp(-((x / 0.15) ** 2)) * Math.exp(-(((y + 0.08) / 0.24) ** 2)), eye = 0.0026 * (Math.exp(-(((x - 0.37) / 0.2) ** 2 + ((y - 0.13) / 0.12) ** 2)) + Math.exp(-(((x + 0.37) / 0.2) ** 2 + ((y - 0.13) / 0.12) ** 2))), lips = 0.0012 * Math.exp(-((x / 0.24) ** 2 + ((y + 0.45) / 0.09) ** 2));
+      p.setXYZ(i, x * 0.018, y * 0.025, 0.012 * Math.sqrt(Math.max(0, 1 - R * R * 0.98)) + nose - eye + lips); void r; }
+    geo.computeVertexNormals();
+    put(g, geo, glaze);
+    for (const s of [-1, 1]) put(g, sweep([[s * 0.0172, 0.003, 0.001], [s * 0.022, -0.004, -0.004], [s * 0.019, -0.018, -0.003], [s * 0.026, -0.026, 0.001]], 0.0006, { seg: 50, sides: 8 }), cloth(0x5a1c18));
+    return lay(g, -0.5, 0.25);
+  },
+  altar() {
+    const g = new THREE.Group(), wax = gloss(0xd8cba8, { roughness: 0.5, clearcoat: 0.2 }), m = metal("gold");
+    put(g, turn([[0, 0], [0.0165, 0], [0.0175, 0.001], [0.014, 0.0028], [0.0055, 0.004], [0.0048, 0.0075], [0.0098, 0.0105], [0.0125, 0.0112], [0.0118, 0.0124], [0, 0.0122]], { round: true, seg: 64 }), m);
+    put(g, bend(turn([[0, 0], [0.0076, 0], [0.0077, 0.004], [0.0074, 0.028], [0.007, 0.0305], [0.0052, 0.0296], [0, 0.0282]], { round: true, seg: 72 }), (v) => { if (v.y > 0.022) v.y -= 0.004 * Math.max(0, v.x / 0.007) ** 2; }), wax, 0, 0.0122, 0);
+    for (const [a, L, r] of [[0.2, 0.017, 0.0014], [0.75, 0.0095, 0.0011], [2.2, 0.013, 0.0012], [3.4, 0.02, 0.0015], [4.6, 0.008, 0.001], [5.5, 0.015, 0.0012]]) { const c = Math.cos(a) * 0.0074, s = Math.sin(a) * 0.0074, top = 0.041 - 0.003 * Math.max(0, Math.cos(a)); put(g, sweep([[c * 0.8, top, s * 0.8], [c * 1.03, top - 0.001, s * 1.03], [c * 1.05, top - L * 0.6, s * 1.05], [c * 1.07, top - L, s * 1.07]], (t) => r * (0.75 + 0.6 * t * t), { seg: 40, sides: 14 }), wax); }
+    put(g, sweep([[0, 0.0395, 0], [0.0003, 0.0425, 0.0002], [0.0014, 0.0445, 0.0003]], 0.0005, { seg: 14, sides: 8 }), cloth(0x120c08));
+    put(g, bend(new THREE.SphereGeometry(0.0023, 24, 24), (v) => { v.y = v.y * 2.1 + 0.003; const k = v.y > 0.003 ? Math.max(0.05, 1 - (v.y - 0.003) / 0.0052) : 1; v.x *= k; v.z *= k; }), new THREE.MeshBasicMaterial({ color: 0xffc064 }), 0.001, 0.0435, 0.0003).castShadow = false;
+    return g;
+  },
+  reliquary() {
+    const g = new THREE.Group(), m = metal("gold"), bone = gloss(0xcab890, { roughness: 0.5 });
+    put(g, rbox(0.042, 0.0045, 0.022, 0.001), m, 0, 0.0052, 0); put(g, rbox(0.042, 0.003, 0.022, 0.001), m, 0, 0.0268, 0);
+    for (const x of [-0.0185, 0.0185]) for (const z of [-0.0088, 0.0088]) { put(g, new THREE.CylinderGeometry(0.0015, 0.0015, 0.02, 20), m, x, 0.0168, z); put(g, new THREE.SphereGeometry(0.0028, 24, 16), m, x, 0.0022, z); put(g, new THREE.SphereGeometry(0.0017, 20, 14), m, x, 0.0302, z); }
+    put(g, wrap(cut((s) => { s.moveTo(-0.0105, 0); s.lineTo(0.0105, 0); s.lineTo(0, 0.0105); s.closePath(); }, 0.038, 0.0006)), m, 0, 0.0284, 0, 0, Math.PI / 2);
+    put(g, new THREE.SphereGeometry(0.0021, 20, 14), m, 0, 0.041, 0);
+    for (const z of [-0.0092, 0.0092]) put(g, rbox(0.0355, 0.0185, 0.0006, 0.0002, 2), glass(0xb8c8c0, 0.16), 0, 0.0165, z);
+    put(g, rbox(0.034, 0.0036, 0.0155, 0.0016), cloth(0x5a1418), 0, 0.0092, 0);
+    let x = -0.0145; for (const [L, r] of [[0.0125, 0.0024], [0.0088, 0.002], [0.0065, 0.0016]]) { put(g, sweep([[x, 0.0135, 0], [x + L / 2, 0.0138, 0.0003], [x + L, 0.0135, 0]], (t) => r * (0.68 + 0.5 * (2 * t - 1) ** 4), { seg: 40, sides: 18 }), bone); x += L + 0.0004; }
+    return lay(g, 0, 0.4);
+  },
+  chalice() {
+    const g = new THREE.Group(), m = metal("silver"), old2 = metal("gold");
+    put(g, turn([[0, 0], [0.0135, 0], [0.0142, 0.0008], [0.0128, 0.002], [0.0052, 0.0042], [0.0024, 0.0085], [0.0022, 0.0125]], { round: true, seg: 80 }), m);
+    put(g, turn([[0.0018, 0], [0.0046, 0.0014], [0.0052, 0.0028], [0.0046, 0.0042], [0.0018, 0.0056]], { round: true, seg: 60 }), old2, 0, 0.0118, 0);
+    put(g, turn([[0.002, 0.0168], [0.0035, 0.0195], [0.0098, 0.0235], [0.0132, 0.0305], [0.0138, 0.041], [0.0132, 0.0412], [0.0126, 0.031], [0.0092, 0.0248], [0, 0.0226]], { round: true, seg: 96 }), m);
+    for (let i = 0; i < 6; i++) { const a = i * TAU / 6; put(g, new THREE.SphereGeometry(0.0017, 20, 14), gloss(0x5c0a10, { roughness: 0.1 }), Math.cos(a) * 0.0134, 0.0325, Math.sin(a) * 0.0134); }
+    put(g, new THREE.CylinderGeometry(0.0129, 0.0118, 0.0006, 64), gloss(0x2a0405, { roughness: 0.08, clearcoat: 1 }), 0, 0.0345, 0);
+    put(g, sweep([[0.0137, 0.0408, 0.002], [0.0142, 0.037, 0.0022], [0.0139, 0.0305, 0.0022]], (t) => 0.0007 + 0.0006 * t * t, { seg: 30, sides: 12 }), gloss(0x3a0507, { roughness: 0.1 }));
+    return g;
+  },
+  fourth() {
+    const g = new THREE.Group(), tin = metal("silver"), dark = plain(0x050403);
+    put(g, turn([[0, 0], [0.0016, 0], [0.0024, 0.0012], [0.0072, 0.0175], [0.0074, 0.019]], { round: true, seg: 56 }), tin);
+    put(g, bend(turn([[0.0074, 0.019], [0.0074, 0.062], [0.0068, 0.0622], [0.0068, 0.024]], { round: true, seg: 72 }), (v) => { if (v.z > 0 && v.y > 0.0185 && v.y < 0.031) v.z *= 1 - 0.32 * Math.sin(((v.y - 0.0185) / 0.0125) * Math.PI); }), tin);
+    put(g, new THREE.CircleGeometry(0.0067, 40), dark, 0, 0.0614, 0, UP);
+    put(g, bend(rbox(0.0088, 0.0036, 0.0012, 0.0005, 5), (v) => { v.y += 0.0009 * Math.cos(v.x * 330); }), dark, 0, 0.0212, 0.0062); // its mouth
+    put(g, bend(rbox(0.0098, 0.001, 0.0016, 0.0004, 5), (v) => { v.y -= 6 * v.x * v.x; }), tin, 0, 0.0237, 0.0066); put(g, bend(rbox(0.0098, 0.0011, 0.0016, 0.0004, 5), (v) => { v.y += 6 * v.x * v.x; }), tin, 0, 0.0189, 0.0066);
+    for (const s of [-1, 1]) put(g, new THREE.CircleGeometry(0.00125, 20), dark, s * 0.003, 0.0345, 0.0069, 0, s * 0.4, 0);
+    return lay(g, 0, 0.3, 0.12);
+  },
+  jaw() {
+    const g = new THREE.Group(), bone = gloss(0xc2ae84, { roughness: 0.55, clearcoat: 0.2 }), pale = gloss(0xd8cba8, { roughness: 0.3 }), at = (a) => [Math.cos(a) * 0.017, Math.sin(a) * 0.024];
+    const P = [[-0.021, 0.026, -0.013], [-0.0205, 0.015, -0.0105]]; for (let i = 0; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI, [x, z] = at(a); P.push([x * (1 + 0.12 * (1 - Math.sin(a))), 0.0055 - 0.0008 * Math.sin(a), z]); } P.push([0.0205, 0.015, -0.0105], [0.021, 0.026, -0.013]);
+    put(g, sweep(P, (t, q) => (0.0033 + 0.0013 * Math.abs(Math.cos(q))) * (t < 0.07 || t > 0.93 ? 0.8 : 1), { seg: 220, sides: 28 }), bone);
+    for (let i = 0; i < 14; i++) { if (i === 4) continue; const a = 0.14 + i * (Math.PI - 0.28) / 13, [x, z] = at(a), back = 1 - Math.sin(a), w = 0.0019 + 0.0012 * back; put(g, bend(new THREE.SphereGeometry(1, 24, 18), (v) => { v.x = Math.sign(v.x) * Math.abs(v.x) ** 0.7; v.z = Math.sign(v.z) * Math.abs(v.z) ** 0.7; }), pale, x * (1 + 0.1 * back), 0.0112 + 0.0004 * ((i * 5) % 3), z, 0, -a + Math.PI / 2, 0).scale.set(w, 0.0039, w * 0.72); }
+    return lay(g, 0, 0.35);
+  },
+  swallowed() {
+    const g = new THREE.Group();
+    put(g, bend(new THREE.SphereGeometry(0.02, 120, 80), (v) => { v.y *= 0.68; v.x *= 1.22; v.multiplyScalar(1 + 0.025 * Math.sin(v.x * 160 + 1) * Math.cos(v.z * 130)); }), gloss(0x23282a, { roughness: 0.16, clearcoat: 1 }), 0, 0.0136, 0);
+    put(g, bend(new THREE.TorusGeometry(0.0196, 0.00075, 12, 160).rotateX(UP + 0.24), (v) => { v.x *= 1.225; v.y = v.y * 0.7; }), gloss(0xb8b09a, { roughness: 0.3 }), 0, 0.0138, 0); // a white vein, once round
+    put(g, new THREE.CircleGeometry(0.026, 48), new THREE.MeshPhysicalMaterial({ color: 0x140a08, transparent: true, opacity: 0.5, roughness: 0.04, clearcoat: 1, depthWrite: false }), 0.004, 0.0004, 0.005, UP).scale.set(1.15, 0.85, 1);
+    return g;
+  },
+  fork() {
+    const g = new THREE.Group(), m = metal("silver"), P = [[-0.0056, 0.062, 0], [-0.0056, 0.045, 0], [-0.0056, 0.028, 0]]; for (let i = 0; i <= 8; i++) { const a = Math.PI + (i / 8) * Math.PI; P.push([Math.cos(a) * 0.0056, 0.0255 + Math.sin(a) * 0.0056, 0]); } P.push([0.0056, 0.028, 0], [0.0056, 0.045, 0], [0.0056, 0.062, 0]);
+    put(g, sweep(P, (t, q) => 0.0021 * (1 + 0.16 * Math.cos(4 * q)), { seg: 220, sides: 32 }), m);
+    put(g, turn([[0, 0], [0.0032, 0.0006], [0.0036, 0.0026], [0.0024, 0.0048], [0.0019, 0.007], [0.0021, 0.0205], [0, 0.021]], { round: true, seg: 40 }), m);
+    return lay(g, UP, 0, 0.6);
+  },
+  hymnal() {
+    const g = new THREE.Group(), m = pine(0x5a3a22), n = (t, y) => { put(g, rbox(0.0305, 0.0128, 0.0008, 0.0003, 2), drawn("hymn" + t, 300, 126, (x) => { old(x, 300, 126, "#cbbb93"); [...t].forEach((c, i) => { say(x, c, 54 + i * 96, 68, `bold 104px ${FELL}`); x.strokeStyle = "rgba(60,40,20,.5)"; if (i) { x.beginPath(); x.moveTo(6 + i * 96, 0); x.lineTo(6 + i * 96, 126); x.stroke(); } }); }), 0, y, 0.0026); put(g, rbox(0.035, 0.0014, 0.0032, 0.0005, 3), m, 0, y - 0.0072, 0.0026); };
+    put(g, wrap(rbox(0.038, 0.054, 0.0036, 0.0008, 4)), m, 0, 0.027, 0); put(g, wrap(cut((s) => { s.moveTo(-0.021, 0); s.lineTo(0.021, 0); s.lineTo(0.0195, 0.003); s.quadraticCurveTo(0.009, 0.0045, 0, 0.0135); s.quadraticCurveTo(-0.009, 0.0045, -0.0195, 0.003); s.closePath(); }, 0.005, 0.0006)), m, 0, 0.0535, -0.0025);
+    n("217", 0.0435); n("044", 0.027); n("003", 0.0105);
+    return lay(g, -0.28, 0.3);
   },
   // cast iron, and what is still on it
   scraper() {

@@ -206,7 +206,7 @@ const PIECES = {
   title: ["m_title", 0.68], opening: ["m_opening", 0.41],
   board0: ["m_wood", 0.34], board1: ["m_parish", 0.41], board2: ["m_deep", 0.41], board3: ["m_house", 0.37],
   fight0: ["m_fight1", 0.46], fight1: ["m_fight2", 0.46], fight2: ["m_fight3", 0.46], fight3: ["m_fight4", 0.46],
-  elite: ["m_elite", 0.54], boss0: ["m_gamekeeper", 0.61], boss1: ["m_saint", 0.61], boss2: ["m_choir", 0.68], boss3: ["m_carver", 0.61],
+  elite: ["m_elite", 0.54], boss0: ["m_idol", 0.61], boss1: ["m_saint", 0.61], boss2: ["m_choir", 0.68], boss3: ["m_carver", 0.61],
   // the last fight: what was played when it all began, then what they sing, then what is under it
   last1: ["m_opening", 0.72], last2: ["m_choir", 0.74], last3: ["m_saint", 0.74],
   camp: ["m_camp", 0.44], pedlar: ["m_pedlar", 0.34], event: ["m_event", 0.8], blade: ["m_blade", 1.5],

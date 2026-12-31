@@ -7,7 +7,7 @@ const { THREE } = W;
 export const tube = (rt) => new THREE.ShaderMaterial({ uniforms: { map: { value: rt.texture }, t: { value: 0 }, bad: { value: 1 }, on: { value: 0 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
   fragmentShader: `varying vec2 vUv; uniform sampler2D map; uniform float t, bad, on; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
-    void main(){ vec2 u = vUv; float ln = floor(u.y * 120.); u.x += (h(vec2(ln, floor(t * 24.))) - .5) * (.008 + .10 * bad * step(.72, h(vec2(floor(u.y * 9.), floor(t * 7.))))); u.y = fract(u.y + bad * .12 * sin(t * 1.7));
+    void main(){ vec2 r = pow(abs(vUv * 2. - 1.), vec2(7.)); if (r.x + r.y > 1.) discard; vec2 u = vUv; float ln = floor(u.y * 120.); u.x += (h(vec2(ln, floor(t * 24.))) - .5) * (.008 + .10 * bad * step(.72, h(vec2(floor(u.y * 9.), floor(t * 7.))))); u.y = fract(u.y + bad * .12 * sin(t * 1.7));
       vec3 c = texture2D(map, u).rgb * 3.4; c = c / (1. + c); float l = dot(c, vec3(.35, .5, .15)); l = pow(l, .72); float n = h(floor(vUv * vec2(160., 120.)) + floor(t * 25.) * 3.1);
       l = mix(l, n, .13 + .45 * bad); l *= .82 + .18 * sin(vUv.y * 754.); l += .05 * smoothstep(.06, .0, abs(fract(vUv.y + t * .11) - .5));
       vec2 q = vUv * 2. - 1.; float v = smoothstep(1.25, .35, length(q * vec2(.8, .85))); float gate = smoothstep(on * 1.02, on * 1.02 - .04, abs(q.y));

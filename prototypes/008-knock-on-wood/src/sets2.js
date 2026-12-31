@@ -196,7 +196,7 @@ export const MORE = {
       it.removeFromParent();
     },
     async bury({ pid }, ev) {
-      const s = S(), m = man(pid), lost = ev.some((e) => e.t === "lose" && e.who === pid);
+      const s = S(), m = man(pid), worse = ev.some((e) => e.t === "carve" && e.who === pid && e.n < 0);
       if (s.digs < 1) { await this.stroke(); }
       await carry(m.g, V(0, 0.03, 0.03), { turn: 0 });
       St.view(5, { pos: [0.02, 1.2, 0.62], look: [0, 0.83, 0.01], fov: 38 });
@@ -210,20 +210,17 @@ export const MORE = {
         for (let i = 0; i < 6; i++) A.play("noise_0" + (1 + (i % 2)), { gain: 0.14, rate: 1.7, dur: 0.16, delay: 1 + i * 0.27, pos: [0, 0.75, 0.03] });
         A.knocks(3, { pos: [0, 0.74, 0.03], muffled: true, gain: 0.3, gap: 0.4, delay: 2 });
       }, { out: 1.2, back: 1.2 });
-      if (lost) {
-        A.play("shovel", { gain: 0.4, dur: 0.9 });
-        await tween(1.4, (k) => s.mound.userData.shape(0.9 * k, 1 - 0.3 * k));
-        s.men.delete(pid); m.g.removeFromParent();
-        await wait(0.7);
-        return;
-      }
-      A.play("shovel", { gain: 0.3, rate: 1.2, dur: 0.5 });
+      if (worse) { // nothing knocks any more, and it has to be dug out
+        for (let i = 0; i < 2; i++) { A.play("shovel", { gain: 0.4, rate: 0.8, dur: 0.9 }); await tween(0.7, (k) => s.mound.userData.shape(0.1 * (i + k), 1 - 0.1 * (i + k))); }
+        A.play("breath", { gain: 0.16, rate: 0.5, dur: 2.4 });
+      } else A.play("shovel", { gain: 0.3, rate: 1.2, dur: 0.5 });
       m.g.visible = true; m.g.rotation.x = 0; m.g.userData.tint.setScalar(0.55);
       burst(V(0, 0.05, 0.03), { n: 26, color: 0x2b1d12, size: 0.007, spread: 0.13, up: 0.09, stay: 60 });
       await tween(1.7, (k) => { m.g.position.set(0, -0.13 + 0.17 * k, 0.03); m.g.rotation.z = Math.sin(k * 21) * 0.09 * (1 - k); m.g.rotation.y = 0.6 * (1 - k); s.mound.userData.shape(0.12 * k, 1); });
       burst(V(0, 0.12, 0.04), { n: 12, color: 0x2b1d12, size: 0.004, spread: 0.05, up: 0.01 });
+      if (worse) { const z = m.g.rotation.z; await tween(1.1, (k) => { m.g.rotation.z = z + 0.16 * Math.sin(k * Math.PI) - 0.05 * k; }); m.g.rotation.z = 0; }
       await wait(0.6);
-      m.g.userData.tint.setScalar(1);
+      m.g.userData.tint.setScalar(worse ? 0.7 : 1);
       await goHome(pid);
     },
     /** The earth is patted flat. Afterwards something below it pats back, once. */
@@ -332,8 +329,9 @@ export const MORE = {
       s.lid.userData.glow = (hex, k) => s.lid.material.emissive.set(hex).multiplyScalar(k * 0.14);
       for (const x of [-0.09, 0.09]) { const c = candle(x < 0 ? "tall" : "mid", 0.085, x, -0.07); c.position.y = 0.0595; s.g.add(c); }
       s.stool = add(M.figure("stump", { h: 0.035, finish: "oak", base: null }), 0, 0.15);
+      s.small = ["gauze", "sweet"].map((id, i) => add(Kit.gift("item", 0, id), -0.235 + i * 0.05, 0.075 - i * 0.012, 0.4, 0.0595));
     },
-    place: { sit: { at: [0, 0.055, 0.15], r: 0.05, h: 0.05, below: true }, all: { at: [-0.2, 0.09, -0.02], r: 0.07, h: 0.04 }, swap: { at: [0.24, 0.05, 0.19], r: 0.06, h: 0.04, below: true }, lid: { at: [0, 0.145, -0.045], r: 0.06, h: 0.09, get glow() { return S().lid.userData.glow; } } },
+    place: { pocket: { at: [-0.21, 0.075, 0.07], r: 0.045, h: 0.04, below: true }, sit: { at: [0, 0.055, 0.15], r: 0.05, h: 0.05, below: true }, all: { at: [-0.2, 0.09, -0.02], r: 0.07, h: 0.04 }, swap: { at: [0.24, 0.05, 0.19], r: 0.06, h: 0.04, below: true }, lid: { at: [0, 0.145, -0.045], r: 0.06, h: 0.09, get glow() { return S().lid.userData.glow; } } },
     async look(x, z) { const l = S().dolls.map((d) => [d.f, d.f.rotation.y, Math.atan2(x - d.f.position.x, z - d.f.position.z)]); A.play("creak", { gain: 0.14, rate: 1.4 }); await tween(1.1, (k) => { for (const [f, a, b] of l) f.rotation.y = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k; }); },
     async eat(n) { for (let i = 0; i < n; i++) { const d = S().dolls[i % 5].f, x = d.rotation.x, y = (d.userData.stands ??= d.position.y); A.play(i % 3 ? "dishes" : "wooden_01", { gain: 0.2, low: 1600, rate: 0.9 + 0.1 * (i % 3), dur: 0.5 }); tween(0.4, (k) => { d.rotation.x = x + 0.2 * Math.sin(k * Math.PI); d.position.y = y; keepUp(d, y); }); await wait(0.26); } },
     async sit({ pid }) {
@@ -356,6 +354,16 @@ export const MORE = {
       await this.look(0, 0.4);
       await Promise.all(l.map((m, i) => carry(m.g, l[(i + 1) % l.length].home.clone(), { dur: 0.7, high: 0.05 + 0.02 * i })));
       await wait(0.5);
+    },
+    /** Nobody looks while you do it. Then everybody does. */
+    async pocket() {
+      const s = S();
+      await this.look(0, -0.045);
+      for (const g of s.small) { const p = g.position.clone(); A.play("paper1", { gain: 0.12, rate: 0.9 }); await tween(0.55, (k) => { g.position.set(p.x + 0.03 * k, p.y + 0.05 * Math.sin(k * Math.PI) - 0.09 * k * k, p.z + 0.26 * k); g.scale.setScalar(1 - 0.3 * k); }); g.visible = false; await wait(0.12); }
+      await this.eat(3);
+      await wait(0.7);
+      await this.look(0, 1.2);
+      await wait(1.1);
     },
     async all() {
       const s = S();
@@ -513,7 +521,8 @@ export const MORE = {
   // ------------------------------------------------ the coat
   pedlar: {
     goods: ["knocker"],
-    cam: { pos: [0, 1.46, 1.16], look: [0, 0.93, -0.08], fov: 42 }, lamp: 0.4, glow: 1.35, color: 0xffa858, at: [-0.36, 0.36, 0.14], flick: 0.7,
+    cam: { pos: [0, 1.52, 1.2], look: [0, 0.9, -0.02], fov: 42 }, lamp: 0.4,
+    home: (i, n, shelf) => new THREE.Vector3((i - (n - 1) / 2) * 0.118 + (shelf ? 0.03 : 0), 0, shelf ? 0.425 : 0.4), // clear of the price tags glow: 1.35, color: 0xffa858, at: [-0.36, 0.36, 0.14], flick: 0.7,
     build(d) {
       const s = S();
       s.coat = fig("pedlar", 1.4, 0, -0.86, 0, { finish: "paint", base: null }); s.coat.position.y = -T.TOP; // it stands on the floor, on the other side
@@ -531,11 +540,12 @@ export const MORE = {
       const list = [];
       p.skills.forEach((id, i) => id && list.push(["skill" + i, () => Kit.gift("skill", 0, id)]));
       p.keepsakes.forEach((id, i) => id && list.push(["keepsake" + i, () => Kit.gift("keepsake", 0, id)]));
+      (p.items || []).forEach((id, i) => id && list.push(["item" + i, () => Kit.gift("item", 0, id)]));
       if (p.head) list.push(["head", () => M.looseHead(p.head, { h: 0.055, finish: "paint" })]);
       if (p.oil) list.push(["oil", () => W.model("small_oil_can_01", { h: 0.07 })]);
       if (p.knock) list.push(["knock", () => { const f = new THREE.Group(), k = Goods.good("knocker", { max: 0.085 }), s = k.userData.size; k.rotation.x = -Math.PI / 2; k.position.set(0, s.z / 2, s.y / 2); f.add(k); return f; }]);
       const n = list.length, up = Math.ceil(n / 2);
-      list.forEach(([id, make], i) => { const row = i < up ? 0 : 1, m = row ? n - up : up, j = row ? i - up : i, x = (j - (m - 1) / 2) * 0.17 + (row ? 0.03 : 0), z = row ? 0.115 : -0.085; s.goods[id] = { g: add(make(), x, z, 0.35 - j * 0.12, 0.005), x, z }; });
+      list.forEach(([id, make], i) => { const row = i < up ? 0 : 1, m = row ? n - up : up, j = row ? i - up : i, x = (j - (m - 1) / 2) * Math.min(0.17, 0.72 / m) + (row ? 0.03 : 0), z = row ? 0.085 : -0.105; s.goods[id] = { g: add(make(), x, z, 0.35 - j * 0.12, 0.005), x, z }; });
     },
     async sold(id) { const s = S(), o = s.goods[id]; if (!o) return; const y = s.coat.rotation.x; A.play("paper1", { gain: 0.3, rate: 0.7 }); tween(0.8, (k) => { s.coat.rotation.x = y + 0.12 * Math.sin(k * Math.PI); }); await tween(0.6, (k) => { o.g.position.y = 0.005 + 0.12 * k; o.g.scale.setScalar(1 - 0.7 * k); }); o.g.removeFromParent(); delete s.goods[id]; },
     async sell(pid) { const s = S(), m = man(pid); await put(pid, 0, -0.17, { turn: 0 }); await tween(0.9, (k) => { s.coat.rotation.x = 0.26 * k; }); await dark(1, () => { m.g.visible = false; s.men.delete(pid); m.g.removeFromParent(); s.coat.rotation.x = 0; A.play("paper3", { gain: 0.3, rate: 0.6 }); A.play("paper1", { gain: 0.3, rate: 0.7, delay: 0.5 }); }); },
@@ -548,7 +558,7 @@ export const MORE = {
       const s = S(), n = d.options.length;
       add(Kit.cloth(0.2 + n * 0.17, 0.32, 0x8f836c, 2), 0, -0.02);
       s.g.add(candle("low", 0.1, -0.36, -0.12), candle("mid", 0.1, 0.38, -0.1));
-      s.lying = d.options.map((id, i) => { const g = M.figure(id, { h: 0.135, finish: "oak" }), x = (i - (n - 1) / 2) * 0.18; g.position.set(x, 0, 0.05); g.rotation.set(Math.PI / 2, 0, (i - (n - 1) / 2) * 0.16); s.g.add(g); keepUp(g, 0.0045); return g; });
+      s.lying = d.options.map((id, i) => { const g = M.figure(id, { h: 0.135, finish: "oak" }), x = (i - (n - 1) / 2) * 0.18; g.position.set(x, 0, 0.05); g.rotation.set(Math.PI / 2, 0, (i - (n - 1) / 2) * 0.16); s.g.add(g); keepUp(g, 0.0045); g.userData.lies = { p: g.position.clone(), q: g.quaternion.clone() }; return g; });
       add(M.figure("skull", { h: 0.05, finish: "paint", base: null }), 0.4, 0.05, -0.8);
     },
     async turn(i) {
@@ -558,7 +568,14 @@ export const MORE = {
       await tween(1.3, (k) => { g.position.lerpVectors(a, V(-0.13, 0.004, 0.04), k); g.position.y += 0.11 * Math.sin(k * Math.PI); g.quaternion.copy(q0).slerp(q1, k); keepUp(g, 0.004); });
       A.clack(undefined, 0.5);
     },
-    async lay(i) { const g = S().lying[i], q0 = g.quaternion.clone(), a = g.position.clone(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)); await tween(0.8, (k) => { g.position.lerpVectors(a, V(0, 0, 0.05), k); g.position.y += 0.06 * Math.sin(k * Math.PI); g.quaternion.copy(q0).slerp(q1, k); keepUp(g, 0.0045); }); },
+    /** Face down again, where it lay, and the others go back to their places. */
+    async lay(i) {
+      St.view(1);
+      const g = S().lying[i], q0 = g.quaternion.clone(), a = g.position.clone(), { p, q } = g.userData.lies;
+      for (const [j, o] of S().lying.entries()) if (j !== i) { const x = o.position.x, to = o.userData.lies.p.x; tween(0.8, (k) => { o.position.x = x + (to - x) * k; }); }
+      await tween(0.8, (k) => { g.position.lerpVectors(a, p, k); g.position.y += 0.06 * Math.sin(k * Math.PI); g.quaternion.copy(q0).slerp(q, k); if (k < 1) keepUp(g, 0.0045); else g.position.copy(p); });
+      A.clack(undefined, 0.3);
+    },
   },
 
   // ------------------------------------------------ the lectern: a book left open

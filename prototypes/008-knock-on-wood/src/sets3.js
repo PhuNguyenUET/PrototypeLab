@@ -6,11 +6,13 @@ import * as T from "./table.js";
 import * as St from "./stage.js";
 import * as Kit from "./sets.js";
 import * as Goods from "./goods.js";
+import * as Relics from "./relics.js";
+import * as D from "./data.js";
 import { nail } from "./box.js";
 import { plain as matt, rbox, put as lay, wood, wrap } from "./make.js";
 
 const { THREE, G, mesh, tween, wait } = W;
-const { V, rnd, keepUp, light, stutter, candle, man, carry, goHome, tremble } = St;
+const { V, rnd, keepUp, light, stutter, shake, candle, man, carry, goHome, tremble } = St;
 const S = () => St.S;
 const add = (...a) => Kit.add(...a);
 const each = (fn) => Promise.all([...S().men.values()].map((m, i) => wait(i * 0.09).then(() => fn(m, i))));
@@ -102,7 +104,7 @@ export const LATER = {
       if (fine) s.offs.push(W.onFrame(() => { const now = Math.floor(G.time * 1.25 / (Math.PI * 2)); if (!s.open && s.breath !== now) { if (s.breath !== undefined) A.play("breath", { gain: 0.14, rate: 0.5, dur: 2.4 }); s.breath = now; } }));
     },
     spot: () => { const c = S().c; return { at: [0, c.h * 0.75, 0.02], r: c.w * 0.62, h: c.h * 1.5 }; },
-    async open(kind, { relics, cards, buttons }) {
+    async open(kind, { relics, cards, buttons, items = [] }) {
       const s = S(), c = s.c;
       s.open = true;
       St.view(1.6, { pos: [0, 1.24 + c.h * 0.5, 0.68], look: [0, 0.83 + c.h, -0.02], fov: 34 });
@@ -118,7 +120,7 @@ export const LATER = {
       // what is in it comes up by itself, and waits in the air
       const up = [];
       if (buttons) { const g = new THREE.Group(), q = Kit.gift("buttons"); q.scale.setScalar(0.62); g.add(q); up.push(g); }
-      for (const id of relics) up.push(Kit.gift("keepsake", 0, id));
+      for (const id of [...items, ...relics]) up.push(Kit.gift("keepsake", 0, id));
       for (let i = 0; i < cards; i++) { const g = new THREE.Group(); lay(g, rbox(0.044, 0.064, 0.0012, 0.0018, 4), matt(0xb9a67c, { roughness: 0.95 }), 0, 0.032, 0); lay(g, rbox(0.036, 0.056, 0.0014, 0.001, 2), matt(0x5a1c14, { roughness: 0.9 }), 0, 0.032, 0); lay(g, rbox(0.031, 0.051, 0.0016, 0.001, 2), matt(0xa8946a, { roughness: 0.95 }), 0, 0.032, 0); lay(g, new THREE.TorusGeometry(0.009, 0.0011, 8, 36), matt(0x5a1c14), 0, 0.032, 0.0008); lay(g, new THREE.SphereGeometry(0.0035, 16, 10), matt(0x5a1c14), 0, 0.032, 0.0008).scale.z = 0.3; up.push(g); }
       const first = up.length - cards; // what is not a card hangs in front, lower down
       await Promise.all(up.map(async (o, i) => {
@@ -132,6 +134,51 @@ export const LATER = {
       await Promise.all(up.map((o) => tween(0.35, (k) => o.scale.setScalar(Math.max(0.001, 1 - k)))));
       for (const o of up) o.visible = false;
       tween(1, (k) => { s.in.intensity = 0.55 - 0.35 * k; });
+    },
+  },
+
+  // ------------------------------------------------ what a boss leaves
+  trophy: {
+    minis: ["deerskull", "dollhead", "skull"],
+    cam: { pos: [0, 1.32, 0.98], look: [0, 0.9, 0], fov: 38 }, lamp: 0.05, glow: 1.1, color: 0xffa860, at: [0, 0.62, 0.34], flick: 0.4,
+    build({ boss, options }) {
+      const s = S(), n = options.length;
+      add(Kit.cloth(0.84, 0.36, 0x16100d), 0, -0.02);
+      s.head = add(M.looseHead(D.ENEMIES[boss].head, { h: boss === "antler" ? 0.19 : 0.12, finish: "paint" }), 0, -0.17, 0, 0.001);
+      s.g.add(candle("tall", 0.12, -0.4, -0.12), candle("mid", 0.09, 0.41, -0.1), candle("low", 0.06, -0.33, -0.16));
+      for (let i = 0; i < 30; i++) { const a = rnd(0, 6.28), r = rnd(0.12, 0.3); lay(s.g, new THREE.TetrahedronGeometry(rnd(0.003, 0.009)), matt(0x2a2320, { roughness: 1 }), Math.cos(a) * r * 1.4, 0.003, Math.sin(a) * r * 0.6 - 0.06, rnd(0, 3), rnd(0, 3), rnd(0, 3)).castShadow = true; }
+      const map = W.canvasTex(128, 128, (x) => { x.fillStyle = "#000"; x.fillRect(0, 0, 128, 128); const g = x.createRadialGradient(64, 64, 0, 64, 64, 63); for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(255,255,255,${((1 - i / 10) ** 2.2).toFixed(3)})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+      s.up = options.map((id, i) => {
+        const g = new THREE.Group(), turn = new THREE.Group(), o = Relics.model(id), box = new THREE.Box3().setFromObject(o), size = box.getSize(V(0, 0, 0)), c = box.getCenter(V(0, 0, 0)), k = 0.105 / Math.max(size.x, size.y, size.z);
+        o.scale.multiplyScalar(k); o.position.set(-c.x * k, -c.y * k, -c.z * k); turn.add(o); turn.rotation.x = size.y < Math.max(size.x, size.z) * 0.4 ? 0.9 : 0.2; // what lies flat is tipped towards you
+        const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map, color: 0xd07a34, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.position.z = -0.07; halo.renderOrder = -1;
+        g.add(halo, turn); g.visible = false; g.userData = { x: (i - (n - 1) / 2) * 0.25, k: 0, hot: 0, want: 0, turn, halo };
+        s.g.add(g);
+        s.offs.push(W.onFrame((dt) => { const u = g.userData; u.hot += (u.want - u.hot) * Math.min(1, dt * 6); turn.rotation.y = 0.35 * Math.sin(G.time * 0.6 + i * 2) + 3 * (1 - u.k); g.position.set(u.x * u.k, -0.05 + 0.225 * u.k + 0.004 * Math.sin(G.time * 1.3 + i), -0.12 + 0.17 * u.k); g.scale.setScalar((0.35 + 0.65 * u.k) * (1 + 0.16 * u.hot)); halo.material.opacity = u.k * (0.42 + 0.45 * u.hot); o.userData.update?.(G.time); }));
+        return g;
+      });
+    },
+    spot(i) { const g = S().up[i], x = g.userData.x; return { at: [x, 0.09, 0.07], r: 0.075, h: 0.2, y: 0.08, below: true, glow: (hex, k) => { g.userData.want = hex ? k : 0; } }; },
+    /** One after the other, out of what is left of it. */
+    async rise() {
+      const s = S();
+      await wait(0.7);
+      tremble(s.head, 1.4, 0.9); A.play("breath", { gain: 0.24, rate: 0.45, dur: 2.6 });
+      await wait(0.9);
+      for (const [i, g] of s.up.entries()) {
+        g.visible = true;
+        A.play("gong", { gain: 0.13 + 0.03 * i, rate: 0.5 + 0.07 * i }); shake(0.5 + 0.25 * i, 0.4);
+        St.burst(V(0, 0.03, -0.1), { n: 16, color: 0x6a5a44, size: 0.0025, spread: 0.14, up: 0.12 });
+        tween(1.5, (k) => { g.userData.k = k; });
+        await wait(0.62);
+      }
+      await wait(1);
+    },
+    async taken(i) {
+      const s = S();
+      A.play("toll", { gain: 0.14, rate: 0.6 });
+      await Promise.all(s.up.map((g, j) => { g.userData.want = 0; const own = j === i; return tween(own ? 0.5 : 0.8, (k) => { g.userData.k = own ? 1 : 1 - k; g.userData.halo.material.opacity *= 1 - k; }).then(() => { if (!own) g.visible = false; }); }));
+      s.up[i].visible = false; // it is in your hand
     },
   },
 
@@ -201,9 +248,14 @@ export const LATER = {
       s.g.add(candle("mid", 0.1, -0.33, -0.12), candle("low", 0.07, 0.36, -0.08));
       s.prints = [];
       for (const [x, z, r] of [[0.23, 0.0, 0.4], [0.26, 0.035, -0.3]]) { const p = lay(new THREE.Group(), rbox(0.075, 0.0008, 0.06, 0.0003, 2), matt(0x5d5444, { roughness: 0.9 })); add(p, x, z, r, 0.002 + s.prints.length * 0.001); }
+      // two that were taken one on top of the other
+      const pale = matt(0x9a8c6e, { roughness: 0.9 }), dim = matt(0x3a3128, { roughness: 0.9 }); s.pair = new THREE.Group();
+      for (const [x, r, y] of [[-0.012, 0.25, 0], [0.014, -0.18, 0.0012]]) { const p = new THREE.Group(); lay(p, rbox(0.075, 0.0008, 0.06, 0.0003, 2), pale); lay(p, rbox(0.064, 0.001, 0.046, 0.0003, 2), dim, 0, 0.0001, -0.003); p.position.set(x, 0.002 + y, 0); p.rotation.y = r; s.pair.add(p); }
+      s.pair.userData.glow = (hex, k) => pale.emissive.set(hex).multiplyScalar(k * 0.2);
+      add(s.pair, -0.22, 0.03);
       s.flash = new THREE.PointLight(0xfff2dc, 0, 4, 1.2); s.flash.position.set(0, 0.17, -0.04); s.g.add(s.flash);
     },
-    place: { pose: { at: [0, 0.12, -0.1], r: 0.08, h: 0.13 }, all: { at: [0, 0.03, 0.05], r: 0.09, h: 0.05 }, develop: { at: [0.24, 0.02, 0.02], r: 0.06, h: 0.05 } },
+    place: { both: { at: [-0.22, 0.02, 0.03], r: 0.055, h: 0.05, get glow() { return S().pair.userData.glow; } }, pose: { at: [0, 0.12, -0.1], r: 0.08, h: 0.13 }, all: { at: [0, 0.03, 0.05], r: 0.09, h: 0.05 }, develop: { at: [0.24, 0.02, 0.02], r: 0.06, h: 0.05 } },
     async shoot(shot) {
       const s = S();
       for (let i = 0; i < 6; i++) A.play("tick3", { gain: 0.2, rate: 0.75, delay: i * 0.09 });
@@ -224,6 +276,19 @@ export const LATER = {
       await wait(hold);
       A.play("paper1", { gain: 0.2 });
       await tween(0.7, (k) => { m.position.lerpVectors(to, V(-0.22 + i * 0.03, 0.004 + i * 0.001, 0.02 + i * 0.02), k); m.rotation.set(-0.5 - (Math.PI / 2 - 0.5) * k, 0, (0.3 - i * 0.25) * k); m.scale.setScalar(1 - 0.5 * k); });
+    },
+    /** Two of them on one plate: whoever is on it twice is both of them for a moment. */
+    async both({ a, b }) {
+      const s = S(), two = [man(a), man(b)], x = [-0.034, 0.034];
+      await Promise.all(two.map((m, i) => carry(m.g, V(x[i], 0, 0.12), { turn: Math.PI, dur: 0.7 + 0.1 * i })));
+      await wait(0.4);
+      const map = await this.shoot([s.g.localToWorld(V(0, 0.115, -0.09)), s.g.localToWorld(V(0, 0.062, 0.13)), 46, { hide: [s.box], glow: 0.55 }]);
+      const b0 = W.uniforms().black; b0.value = 0.9; A.play("wooden_02", { gain: 0.2, rate: 0.6 });
+      two.forEach((m, i) => { m.g.position.x = x[1 - i]; });
+      await tween(0.9, (k) => { b0.value = 0.9 * (1 - k); });
+      for (const m of two) tremble(m.g, 1.1, 0.8);
+      await this.print(map, { hold: 1.8 });
+      await Promise.all(two.map((m) => goHome(m.id)));
     },
     async all(act, ev) {
       const s = S(), men = [...s.men.values()], n = men.length;

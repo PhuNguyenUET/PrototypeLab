@@ -138,18 +138,22 @@ export function knocked() {
 // ---------- what the run has done to the room ----------
 const fresh = [];
 export const noticed = (id) => { if (!G.auto && id !== "blood") fresh.push(id); };
-/** After an event: your head turns to whatever is different now. Nothing is said about it. */
+/** After an event: your head turns to whatever is different now, if it can be seen from here. Nothing is said about it. */
 export async function look() {
-  const LOOK = { red: [[0.75, 1.5, 0.15], [2.53, 1.5, -0.35], 44], doll: [[0, 1.42, 0.62], [0, 1.1, -1.4], 36], soil: [[-0.05, 1.3, 0.3], [-0.08, 0.8, -0.5], 40] };
+  const LOOK = { red: [[0.75, 1.5, 0.15], [2.53, 1.5, -0.35], 44], doll: [[0, 1.42, 0.5], [0, 0.98, -1.4], 32] };
   for (const id of fresh.splice(0)) {
     const v = LOOK[id];
     if (!v) continue;
     T.T.view = "look";
     if (id === "red") A.play("thunder", { gain: 0.35, rate: 0.6, dur: 3 });
     if (id === "doll") A.play("creak", { gain: 0.35, rate: 0.7, pos: [0, 0.6, -1.4] });
+    // what sits over there is in the dark: some of the lamp goes with your eyes
+    const lamp = id === "doll" ? new THREE.PointLight(0xffb070, 0, 2.2, 1.2) : null;
+    if (lamp) { lamp.position.set(0.35, 1.5, -0.75); W.scene.add(lamp); tween(1.5, (k) => (lamp.intensity = 2.6 * k)); }
     await W.camTo(v[0], v[1], 1.5, v[2]);
-    if (id !== "soil") await stutter(2);
+    await stutter(2);
     await W.wait(1.5);
+    if (lamp) tween(0.8, (k) => (lamp.intensity = 2.6 * (1 - k))).then(() => lamp.removeFromParent());
   }
   if (T.T.view === "look") T.T.view = "board";
 }
@@ -170,7 +174,7 @@ function room(r, dt) {
     if (o) {
       for (let i = 0; i < Math.min(2, o.blood); i++) { const [x, z, q] = DROPS[i]; blood(x, z, q * 0.7, { parent: left, dur: 0, dark: true }); } // old, and dry
       if (o.soil) for (let i = 0; i < 9; i++) { // small bare prints, from the dark side of the table to the board
-        const m = mesh(new THREE.CircleGeometry(0.009, 12), new THREE.MeshStandardMaterial({ color: 0x1c1109, roughness: 1, transparent: true, opacity: 0.85, depthWrite: false }), -0.2 + i * 0.03 + (i % 2 ? 0.022 : 0), 0.0016, -0.66 + i * 0.022, false);
+        const m = mesh(new THREE.CircleGeometry(0.009, 12), new THREE.MeshStandardMaterial({ color: 0x0d0704, roughness: 1, transparent: true, opacity: 0.9, depthWrite: false }), -0.2 + i * 0.03 + (i % 2 ? 0.022 : 0), 0.0016, -0.66 + i * 0.022, false);
         m.rotation.set(-Math.PI / 2, 0, -0.6); m.scale.set(0.75, 1.5, 1);
         left.add(m);
       }

@@ -11,6 +11,7 @@ import * as Opening from "./opening.js";
 import * as T from "./table.js";
 import * as C from "./choices.js";
 import * as Night from "./night.js";
+import { onShelf, fill as fillShelf } from "./oldroom.js";
 import * as Feet from "./feet.js";
 import { FROM } from "./girl.js";
 import { haunt } from "./haunt.js";
@@ -590,25 +591,16 @@ const PUZZLES = [
   },
 ];
 
-/** A decision that needs the table (a cut, a sharpening, something to keep): back to it, then to where you stood. */
-async function atTheTable(run, commit) {
-  const from = { pos: walk.pos.clone(), yaw: walk.yaw, pitch: walk.pitch };
-  stand();
-  held.visible = false;
-  lampOn(true);
-  W.lights.lanternLevel = 0;
-  W.lights.hemi.intensity = 0.35;
-  moon(false);
-  T.syncBoard();
-  T.syncSide();
-  T.frameBoard(0);
-  await fade(0, 0.3);
-  while (run.pending.length) await C.resolve(run.pending[0], commit);
-  T.T.props.clear();
-  walk.pos.copy(from.pos);
-  Object.assign(walk, { yaw: from.yaw, pitch: from.pitch, on: true });
-  onFoot(true);
-  W.rig.fov = 62;
+/** What was found asks for a decision (a cut, a sharpening, something to keep): it is made on the spot, with what you see still before you. */
+async function onTheSpot(run, commit) {
+  const gen = G.gen;
+  walk.on = false;
+  walk.keys.clear();
+  dom.hidden = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  while (run.pending.length && gen === G.gen) await C.resolve(run.pending[0], commit);
+  if (gen !== G.gen) return;
+  walk.on = true;
   dom.hidden = false;
 }
 
@@ -655,12 +647,17 @@ export async function visit(run, commit) {
       A.play("paper3", { gain: 0.3 });
       commit();
       U.line(D.FINDS[id].name + ".", { hold: 2.5 });
-      if (run.pending.length) await atTheTable(run, commit);
+      if (run.pending.length) await onTheSpot(run, commit);
       await C.announce(events);
       lamp();
       if (h.uses <= 0) { A.play("air1", { gain: 0.3 }); await U.line(D.TEXT.sitDown); }
     } });
   });
+
+  // what stands on the shelf can be taken down and looked at
+  await fillShelf(P, meta).catch(() => {});
+  if (gen !== G.gen) return;
+  for (const { g, about, ...t } of onShelf()) thing({ ...t, fn: () => Night.lookAt(g, about, { walk, held, dom }) });
 
   const puzzle = R.PUZZLE_IDS[n];
   if (!h.solved && !run.puzzles[puzzle]) {
@@ -688,9 +685,7 @@ export async function visit(run, commit) {
   await sitDown();
   discard();
   const act = run.act;
-  R.leaveHouse(run);
-  commit();
-  await U.line(D.TEXT.act[Math.min(2, act)]);
+  await T.change(() => { R.leaveHouse(run); commit(); }, () => U.line(D.TEXT.act[Math.min(2, act)], { hold: 4 }));
 }
 
 /** While nobody looks, one thing comes a little further into the hall or turns. Never under reduced motion. */

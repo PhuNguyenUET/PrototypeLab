@@ -241,10 +241,16 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .print strong { font-weight: 400; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .toasts { position: absolute; z-index: 7; left: 12px; bottom: 56px; display: grid; gap: 5px; justify-items: start; pointer-events: none; }
+.layer--hud:has(.belt) ~ .toasts { left: calc(24px + 58px * var(--ui, 1)); }
 .toast { display: flex; align-items: center; gap: 6px; padding: 4px 11px; font-size: 15px; animation: rise 0.3s; }
 
 /* ---------- corners ---------- */
 .purse { position: absolute; left: 14px; bottom: 12px; display: flex; gap: 16px; font-size: 22px; text-shadow: 0 1px 3px #000; }
+.belt { position: absolute; left: 14px; bottom: 52px; display: flex; flex-direction: column-reverse; gap: 8px; }
+.beltbtn { width: 58px; height: 58px; padding: 4px; border-radius: 6px; background: #140c07cc; border: 1px solid #b59a6a88; color: var(--bone); font-size: 30px; display: grid; place-items: center; pointer-events: auto; }
+.beltbtn .relicpic { width: 48px; height: 48px; }
+.beltbtn:hover, .beltbtn--on { border-color: var(--bone); background: #2a1a0ecc; }
+.beltbtn--off { opacity: 0.45; }
 .layer--screen .purse, .spread__foot .purse { position: static; }
 .corner { position: absolute; right: 10px; top: 10px; display: flex; gap: 8px; }
 .cornerbtn { width: 40px; height: 40px; border-radius: 50%; background: #140c07cc; border: 1px solid #b59a6a88; color: var(--bone); font-size: 20px; display: grid; place-items: center; padding: 0; }
@@ -259,6 +265,11 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .spread .cards { margin-top: auto; }
 .spread__foot { display: flex; gap: 14px; align-items: center; }
 .spread__foot:empty { display: none; }
+.spot--card { background: none; border: 0; padding: 0; box-shadow: none; }
+.trophy { display: grid; gap: 5px; width: 232px; padding: 10px 14px 12px; text-align: center; font-size: 17px; line-height: 1.22; }
+.trophy b { font-weight: 400; font-size: 21px; }
+.trophy i { font-size: 15px; opacity: 0.75; }
+.spot--card:hover .trophy, .spot--card:focus-visible .trophy { filter: brightness(1.14); }
 .spread--low { gap: 18px; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
 .spread--low .tagbtn { text-shadow: none; }
 .spread--low .spread__text { align-self: flex-end; padding-bottom: 6px; }
@@ -395,10 +406,10 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 .orb__sum small { font-size: 11px; white-space: nowrap; }
 .pin .arc .orb { width: 70px; height: 70px; }
 .pin .arc .orb .ic { width: 22px; height: 22px; }
-.pin .arc .orb .orb__slow { position: absolute; top: -3px; right: -5px; width: 19px; height: 19px; padding: 2px; box-sizing: border-box; background: #ecdcb4; border-radius: 50%; color: #4a2a6a; }
+.pin .arc .orb .orb__slow { position: absolute; top: -7px; right: -9px; width: 26px; height: 26px; padding: 5px; box-sizing: border-box; background: #17102acc; border: 1px solid #8f7fc0; border-radius: 50%; color: #d9cffb; }
 .orb__left { font-size: 17px; line-height: 1; }
 .skill__cd { align-items: center; }
-.skill__slow { width: 16px; height: 16px; color: #4a2a6a; }
+.skill__slow { width: 18px; height: 18px; color: #4a2a6a; }
 .orb--on .orb__sum, .orb--on .orb__value { color: #ffeccc; }
 .floater.sum { color: #f3e2bb; font-size: 24px; }
 .chip--trait { color: #d9c9a0; padding: 3px 5px; font-size: 18px; }
@@ -478,3 +489,5 @@ kbd { font: 13px/1 "Kow Figures", "IM Fell", Georgia, serif; border: 1px solid #
 
 /* melee or ranged, on a skill's card */
 .card__kind { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 17px; }
+/* what the next fight begins with, beside the knocks */
+.purse .due { font-size: 0.86em; opacity: 0.9; }

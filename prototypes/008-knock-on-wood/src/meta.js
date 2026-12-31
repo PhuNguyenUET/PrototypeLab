@@ -11,6 +11,15 @@ export function freshMeta() {
 const OLD = { hp: ["wax1", "wax2", "wax3", "wax4"], atk: ["whetstone", "gouge"], guard: ["baize", "offcut"], knock: ["knocker", "beak"], rest: ["bellows", "tongs"], skill: ["page"], keep: ["toykey"],
   pocket: ["tin"], lamp: ["oilcan"], choose: ["lens"], soldier: ["soldier"], gambler: ["gambler"], doctor: ["doctor"], shield: ["shield"] };
 /** Brings what an older version kept up to date. Nothing that was earned is lost. */
+/** A game that was saved with fewer HP all round: everybody gets their share, once. */
+export function refit(run) {
+  if (!run || run.refit) return run;
+  const more = (q, n) => { q.max = Math.round(q.max * n); if (q.hp > 0) q.hp = Math.min(q.max, Math.max(1, Math.round(q.hp * n))); };
+  for (const p of Object.values(run.pieces)) more(p, D.REFIT.ours);
+  for (const e of run.fight?.foes || []) { more(e, D.REFIT.theirs); e.plan = e.plan.filter((m) => m.k !== "wind"); }
+  run.refit = 1;
+  return run;
+}
 export function migrate(old) {
   const meta = { ...freshMeta(), ...old };
   if (!old || old.v >= 6) return meta;

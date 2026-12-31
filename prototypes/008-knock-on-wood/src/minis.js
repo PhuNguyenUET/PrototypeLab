@@ -8,15 +8,16 @@ import { drawIcon } from "./icons.js";
 const ROOT = new URL("../assets/", import.meta.url).href;
 export const ROLE_MINIS = ["guard", "wizard", "hunter", "priest", "brute", "knight", "gambler", "soldier", "doctor", "shield", "mourner", "minstrel", "spear", "chieftain", "abbess", "headsman", "monk", "you"];
 export const HEAD_MINIS = ["skull", "goatskull", "deerskull", "dollhead"];
-export const FOE_MINIS = ["hare", "boar", "owl", "sheep", "wolf", "effigy", "deer", "hound", "thinker", "antler", "cat", "gargoyle", "nutcracker", "doll", "carving", "daughter", "jackal", "pugs", "flagman", "lady", "saint",
-  "horned", "tiki", "clayhorse", "tang", "highlander", "owlpot", "eagle", "lioness", "howl", "urchin", "weaver", "reaper", "mouths", "midwife", "carver", "host", "risen"];
+export const FOE_MINIS = ["hare", "boar", "owl", "sheep", "wolf", "effigy", "deer", "hound", "thinker", "antler", "cat", "gargoyle", "nutcracker", "doll", "daughter", "flagman", "lady", "saint",
+  "horned", "highlander", "eagle", "lioness", "howl", "urchin", "weaver", "reaper", "mouths", "midwife", "carver", "host", "risen",
+  "goatman", "rootling", "troll", "watchcap", "deserter", "shroud", "warden", "anubis", "beast", "tallow", "golem", "longdoll", "demon", "bull", "gorgon", "skipper", "grub", "mantis", "watcher", "throat", "zombie"];
 export const SCENERY = ["oldtree", "deadtree", "stump", "mushroom", "well", "chapel", "angel", "grave1", "grave2", "grave3", "grave4", "coffin", "teddy", "boat", "lighthouse", "drowned"];
 export const PEOPLE = ["hand", "neighbour", "pedlar"];
 export const PROPS = ["instruments", "candles", "campfire", "ironpliers", "olddoll"]; // for the events' sets
 const PARTS = ["blade", "logs", "low", "mid", "tall", "clamp", "clamp2", "scalpel", "shears", "snips", "tweezers", "tweezers2"];
 export const ALL = [...ROLE_MINIS, ...HEAD_MINIS, ...FOE_MINIS, ...SCENERY, ...PEOPLE, ...PROPS];
 // Models that look sideways, turned to face +z.
-const YAW = { boar: -0.9, sheep: -0.5, clayhorse: 1.1, deer: -0.9, pugs: -0.7, hare: 0.7, horned: 0.9, flagman: 0.4 };
+const YAW = { boar: -0.9, sheep: -0.5, deer: -0.9, hare: 0.7, horned: 0.9, flagman: 0.4 };
 
 const lib = {}; // name -> { body: geometry, head?: geometry, neck?, r?, h? }
 export async function load(names = ALL, onProgress) {
@@ -48,38 +49,6 @@ export async function load(names = ALL, onProgress) {
     onProgress?.(++done / total);
   };
   await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()); }));
-  lib.coffinbox ??= { body: coffinGeo(), foot: 0.26 };
-}
-/** The Coffin that fights: made here, stood on its foot, the lid not quite shut. The scanned one reads as loose slabs. */
-function coffinGeo() {
-  const pos = [], paint = [];
-  const add = (geo, rgb, ao, m) => {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    if (m) g.applyMatrix4(m);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); paint.push(...rgb, ao); }
-  };
-  // six sides: narrow at the foot, widest at the shoulders
-  const outline = (k) => new THREE.Shape([[-0.13, 0], [0.13, 0], [0.25, 0.72], [0.15, 1], [-0.15, 1], [-0.25, 0.72]].map(([x, y]) => new THREE.Vector2(x * k, 0.5 + (y - 0.5) * (1 - (1 - k) * 0.6))));
-  const slab = (k, depth, bevel) => new THREE.ExtrudeGeometry(outline(k), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 });
-  const at = (x, y, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z);
-  add(slab(1, 0.17, 0.014), [0.42, 0.3, 0.2], 0.78, at(0, 0.012, -0.11));
-  add(slab(0.88, 0.006, 0.002), [0.02, 0.01, 0.01], 0.12, at(0, 0.012, 0.072));
-  // the lid, swung a little open on one side
-  const lid = at(-0.25, 0, 0.09, -0.2).multiply(at(0.25, 0.012, 0));
-  add(slab(1.02, 0.028, 0.012), [0.55, 0.4, 0.27], 0.92, lid);
-  const on = (x, y, z) => lid.clone().multiply(at(x, y, z));
-  add(slab(0.74, 0.012, 0.008), [0.48, 0.34, 0.22], 0.82, on(0, 0, 0.036));
-  add(new THREE.BoxGeometry(0.05, 0.34, 0.022), [0.85, 0.75, 0.55], 1, on(0, 0.62, 0.064));
-  add(new THREE.BoxGeometry(0.19, 0.05, 0.022), [0.85, 0.75, 0.55], 1, on(0, 0.7, 0.064));
-  for (const [x, y] of [[-0.1, 0.05], [0.1, 0.05], [-0.2, 0.72], [0.2, 0.72], [-0.12, 0.96], [0.12, 0.96], [-0.15, 0.38], [0.15, 0.38]]) add(new THREE.IcosahedronGeometry(0.016, 1), [0.9, 0.82, 0.62], 1, on(x, y, 0.042));
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("_paint", new THREE.Float32BufferAttribute(paint, 4));
-  g.computeVertexNormals();
-  g.computeBoundingBox();
-  g.computeBoundingSphere();
-  return g;
 }
 export const ready = (n) => !!lib[n];
 

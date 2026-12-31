@@ -17,15 +17,20 @@ export function skillLines({ ops, close, far }) {
       const whom = op.to === "row" ? "all enemies in one row" : op.to === "back" ? "all enemies in their back row" : op.to === "all" ? "all enemies" : it();
       put("sword", `Deal {v} damage to ${whom}${close ? ", up close" : far ? ", in either row" : ""}${op.hits === 2 ? ", twice" : ""}.`);
       if (op.times === 2) put("sword", "The damage is doubled.");
-      if (op.missing) put("heart", "Deal more damage: half of the HP it has lost.");
+      if (op.rotted) put("rot", `Deal ${op.rotted} more damage for each ${D.STATUS.rot.name} on it.`);
+      if (op.carry) put("axe", "If this kills it, the damage left over hits the enemy with the least HP.");
+      if (op.missing) put("heart", `Deal more damage: a quarter of the HP it has lost, up to ${op.most}.`);
       if (op.ownGuard) put("shield", "Deal more damage: as much as this piece has Guard.");
       if (op.reap) put("skull", "Deal double damage to enemies under half HP.");
       if (op.drain) put("heal", "This piece heals half of the damage it deals.");
       if (op.killSharp) put("skull", `If this kills the enemy, this piece gains ${st("sharp", op.killSharp)}.`);
     } else if (op.strip) {
       const gone = [op.bare && "Guard", ...op.strip.map((k) => D.STATUS[k].name)].filter(Boolean);
-      put(op.strip[0] === "sharp" ? "sharp" : "cracked", `Remove all ${gone.length > 1 ? gone.slice(0, -1).join(", ") + " and " + gone.at(-1) : gone[0]} from ${it()}.`);
-    } else if (op.give) put("drop", `This piece loses ${op.give} HP.`);
+      put(["sharp", "rot"].includes(op.strip[0]) ? op.strip[0] : "cracked", `Remove all ${gone.length > 1 ? gone.slice(0, -1).join(", ") + " and " + gone.at(-1) : gone[0]} from ${it()}.`);
+    } else if (op.spread) put("rot", `All other enemies get half as much ${D.STATUS.rot.name} as it has.`);
+    else if (op.share) put("shields", "Then your other pieces gain half as much Guard as it has.");
+    else if (op.topple) put("swap", `Then all other enemies in its row take ${op.topple} damage.`);
+    else if (op.give) put("drop", `This piece loses ${op.give} HP.`);
     else if (op.guard) put("shield", `${does(op.to, "gain")} ${num(op.guard)} Guard.`);
     else if (op.heal) put("heal", `${does(op.to, "heal")} ${num(op.heal)} HP.`);
     else if (op.st === "held") { const e = it(); put("held", `${e === "it" ? "It" : "One enemy"} is Held this turn.`); }

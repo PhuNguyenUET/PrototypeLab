@@ -699,6 +699,20 @@ let sash = null; // window.js needs this module, so it hands itself in
 export const useWindow = (make) => { sash = make; };
 export const makeWindow = (o) => sash(o);
 
+/** A picture that lies on the bulging glass of a screen, inside its frame. at: x0, x1, y0, y1 of the glass, in the measures of the model itself. */
+function onGlass(tv, [x0, x1, y0, y1], mat) {
+  let body = null;
+  tv.traverse((o) => { if (o.isMesh && !body) body = o; });
+  const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0, 20, 16).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), p = g.attributes.position, look = new THREE.Raycaster(), probe = new THREE.Mesh(body.geometry, new THREE.MeshBasicMaterial());
+  for (let i = 0; i < p.count; i++) {
+    look.set(new THREE.Vector3(p.getX(i), p.getY(i), 1), new THREE.Vector3(0, 0, -1));
+    p.setZ(i, (look.intersectObject(probe)[0]?.point.z ?? 0.172) + 0.0012);
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat);
+  body.add(m);
+  return m;
+}
 /** The room with the table. Built once. */
 export function buildParlour() {
   const group = new THREE.Group(), colliders = [];
@@ -756,10 +770,8 @@ export function buildParlour() {
   P.window = b.put(makeWindow(), 2.548, 1.55, -0.35, -Math.PI / 2, false);
   P.stand = b.put(model("ClassicNightstand_01", { h: 0.66 }), 2.28, 0, -1.65, -Math.PI / 2);
   P.tv = b.put(model("Television_01", { h: 0.42 }), 2.24, 0.66, -1.65, -1.2, false);
-  P.tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.362, 0.285), new THREE.MeshBasicMaterial({ color: 0x050706 }) /* its picture: telly.js */);
-  P.tvScreen.position.set(-0.03, 0.24, 0.247);
+  P.tvScreen = onGlass(P.tv, [-0.243, 0.128, 0.118, 0.403], new THREE.MeshBasicMaterial({ color: 0x050706 }) /* its picture: telly.js */);
   P.tvScreen.visible = false;
-  P.tv.add(P.tvScreen);
   P.rocking = b.put(model("Rockingchair_01", { h: 0.99 }), 1.95, 0, 1.65, -2.3);
   P.extraChair = b.put(model("dining_chair_02", { h: 0.97 }), -2.05, 0, -1.4, 1.2);
   P.extraChair.visible = false;

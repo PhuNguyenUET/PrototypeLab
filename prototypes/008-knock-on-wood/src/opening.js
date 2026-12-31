@@ -163,7 +163,7 @@ export async function play(ctx) {
         lantern(tip.clone().add(V(0.03, 0.035, 0.05)), 0.3 * flick);
         W.lights.level = wick * 0.75 * flick;
       } },
-    { id: "window", dur: 5, line: l2,
+    { id: "window", dur: 6.5, line: l2,
       enter() { nobody(); W.lights.level = 0.12; W.lights.hemi.intensity = 0.14; W.lights.cold.intensity = 3; },
       cam: () => ({ pos: V(1.2, 1.52, -0.12), to: V(1.26, 1.52, -0.2), look: V(2.53, 1.55, -0.35), fov: 46 }),
       cues: [[1.7, thunder(0.35)]] },

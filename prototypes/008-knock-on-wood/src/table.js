@@ -1,13 +1,12 @@
 // The table: lamp, die, bell, the path board and what stands beside it. Also picking with the pointer.
 import * as W from "./world.js";
 import * as M from "./minis.js";
-import * as Goods from "./goods.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
 import * as R from "./rules.js";
 import * as D from "./data.js";
 import { makeDie } from "./figures.js";
-import { bell as makeBell, curlShape } from "./things.js";
+import { bell as makeBell, curlShape, grave } from "./things.js";
 import { pine, rbox } from "./make.js";
 import * as Dice from "./dice.js";
 
@@ -133,7 +132,7 @@ export function look(pos, at, fov, dur = 0.8) { return W.camTo(pos, at, dur, fov
 // ---------- the path board ----------
 const xz = (n) => [n.x * SIDE, n.z * SIDE];
 export function nodeWorld(id, y = 0.004) { const n = run().nodes[id]; return new THREE.Vector3(n.x * SIDE, BOARD_Y + y, n.z * SIDE); }
-const PROP_GATE = ["campfire"], GATE = { camp: ["campfire", 0.021], saw: ["guillotine", 0.1], mouth: ["mouths", 0.06, "paint"], pedlar: ["pedlar", 0.09, "paint"], chair: ["girl", 0.055, "ebony"], event: ["angel", 0.08, "stone"] };
+
 /** A flame no larger than a fingernail: this is where one can sit down. */
 let flames = null;
 function ember() {
@@ -166,12 +165,16 @@ export function syncBoard() {
         t.tile.position.set(x, -0.0005, z);
         T.board.add(t.tile);
         t.hit = pickable(t.tile, { r: 1.1, h: 0.5, kind: "node", id: n.id });
-        if (n.stop) {
-          // nobody goes past these: the thing itself stands on its square
-          const [what, h, finish] = GATE[n.kind] || GATE.camp;
-          t.gate = what === "guillotine" ? Goods.good(what, { h }) : PROP_GATE.includes(what) ? M.prop(what, { h }) : M.figure(what, { h, finish, base: null });
+        // nobody goes past these: a sword stands in the ground where there is a fight, and at the last fire somebody sits by it
+        if (n.stop || R.lastCamp(r, n.id)) {
+          const i = r.nodes.filter((q) => q.stop && q.id < n.id).length;
+          t.gate = new THREE.Group();
+          if (n.kind === "camp") {
+            const fire = M.prop("campfire", { h: 0.021 }), by = M.figure("mourner", { h: 0.078, finish: "stone", base: null });
+            fire.add(ember()); fire.position.set(-0.012, 0, 0.012); by.position.set(0.016, 0, -0.012); by.rotation.y = -0.8;
+            t.gate.add(fire, by);
+          } else t.gate.add(grave(i));
           t.gate.position.set(x, 0.0035, z);
-          if (what === "campfire") t.gate.add(ember());
           T.board.add(t.gate);
         }
         if (n.kind === "elite") {
@@ -466,6 +469,54 @@ export function knockSound() {
 }
 
 /** What stood on it goes down into the wood, and the whole board is turned over, away from you. between(): the rules turn it too. */
+/** The next board: whoever sits over there takes this one off the table, with everything on it, and pushes another one across. */
+export async function change(between, say) {
+  const gen = G.gen, gone = () => gen !== G.gen, L = W.lights, level = L.level, b = T.board, Y = BOARD_Y, ease = (k) => k * k * (3 - 2 * k), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  syncBoard(); syncSide(); restDie();
+  W.camTo([0.03, 1.6, 1.12], [0.02, 0.88, -0.12], 1.4, 50);
+  await wait(0.5); if (gone()) return;
+  // two knocks from below, and it comes loose
+  A.knocks(2, { pos: [0, 0.74, -0.4], muffled: true, gain: 0.35, gap: 0.42 });
+  await wait(0.9); if (gone()) return;
+  A.play("wooden_02", { gain: 0.35, rate: 0.55 });
+  if (!still) await tween(0.35, (k) => { b.rotation.z = 0.012 * Math.sin(k * Math.PI * 3) * (1 - k); b.position.y = Y + 0.006 * Math.sin(k * Math.PI); });
+  tween(1.6, (k) => { L.level = level * (1 - 0.62 * k); });
+  A.play("creak", { gain: 0.35, rate: 0.55 }); A.play("noise_01", { gain: 0.22, rate: 0.5, dur: 1.2 });
+  const say2 = say?.();
+  // it is dragged a little way first, and then it is lifted and carried off
+  await tween(0.9, (k) => { b.position.z = -0.17 * ease(k); }, (k) => k); if (gone()) return;
+  await tween(1.7, (k) => { const e = ease(k); b.position.set(0.05 * e, Y + 0.36 * Math.sin(Math.min(1, k * 1.25) * Math.PI / 2), -0.17 - 1.75 * e); b.rotation.set(-0.3 * Math.sin(e * Math.PI * 0.7), 0.12 * e, 0.05 * Math.sin(e * 5)); }, (k) => k);
+  if (gone()) return;
+  b.visible = false;
+  A.play("wood_falling_02", { gain: 0.2, rate: 0.6, low: 900 });
+  between();
+  T.boardKey = null;
+  syncBoard();
+  b.rotation.set(0, 0, 0);
+  const up = b.children.filter((c) => c !== T.slab && !c.isPoints).map((c) => [c, c.scale.clone(), c.position.y, Math.max(0, Math.min(1, 0.5 + c.position.z))]);
+  for (const [c] of up) c.visible = false;
+  await wait(0.9); if (gone()) return;
+  // the next one is pushed across the table
+  b.visible = true;
+  A.play("noise_02", { gain: 0.26, rate: 0.45, dur: 1.6 }); A.play("creak", { gain: 0.3, rate: 0.7, delay: 0.5 });
+  await tween(1.7, (k) => { const e = ease(k); b.position.set(-0.05 * (1 - e), Y + 0.34 * (1 - Math.min(1, k * 1.7)) ** 2, -1.75 * (1 - e)); b.rotation.set(-0.22 * (1 - Math.min(1, k * 1.7)), -0.1 * (1 - e), 0); L.level = level * (0.38 + 0.5 * k); }, (k) => k);
+  if (gone()) return;
+  b.position.set(0, Y, 0); b.rotation.set(0, 0, 0);
+  A.clack([0, 0.8, 0], 0.8); A.play("wood_falling_01", { gain: 0.3, rate: 0.7 });
+  const v = new Map(T.tiles ? Object.values(T.tiles).filter((t) => t.gate).map((t) => [t.gate, t]) : []);
+  // and what stands on it gets up, from the far side to yours
+  frameBoard(1.8);
+  await Promise.all(up.map(async ([c, s, y, far]) => {
+    await wait(still ? 0 : far * 0.9); if (gone()) return;
+    const t = v.get(c); c.visible = !t || (t.node.id !== run().pos && !run().visited.includes(t.node.id));
+    await tween(still ? 0.01 : 0.5, (k) => { const e = 1 - (1 - k) ** 3; c.scale.set(s.x, s.y * Math.max(0.001, e), s.z); c.position.y = y - 0.004 * (1 - e); });
+    c.scale.copy(s); c.position.y = y;
+  }));
+  L.level = level;
+  if (gone()) return;
+  A.clack([0, 0.8, 0], 0.3);
+  await say2;
+}
 export async function flip(between) {
   const back = M.board("last", SIDE), things = T.board.children.filter((c) => c !== T.slab), was = things.map((c) => [c, c.position.y, c.scale.clone()]);
   W.camTo([0.05, 1.62, 1.02], [0.02, 0.92, 0], 1.6, 50);

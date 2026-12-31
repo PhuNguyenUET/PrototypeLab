@@ -217,9 +217,14 @@ function kindTag(s) {
   v.append(U.ico(icon), name);
   return U.tipped(v, () => [U.el("strong", "", name), text]);
 }
-export function skillCard(id, extra = {}, up = false) {
-  const s = R.skillDef(id, up);
+export function skillCard(id, extra = {}, up = false, mod) {
+  const s = R.skillDef(id, up, mod);
   return { icon: s.icon, name: s.name + (up ? " +" : ""), lines: defLines(s), value: kindTag(s), cls: s.rare ? "card--rare" : "", ...extra };
+}
+/** One that goes in the place of another. */
+export function swapCard(o) {
+  const c = skillCard(o.id, {}, o.up, o.mod);
+  return { ...c, lines: [{ icon: "swap", text: o.out ? D.UI.swapOne(D.SKILLS[o.out].name) : D.UI.swapAny }, ...c.lines], cls: c.cls + " card--swap" };
 }
 export function headCard(id, extra = {}) {
   const h = D.HEADS[id] || D.ROLES[id], s = D.SKILLS[h.skill], b = D.BASIC[id];
@@ -264,8 +269,10 @@ export function openBox() {
     things.append(t);
   };
   for (const { id, level } of R.heirlooms(r)) { const x = D.HEIRLOOMS[id]; thing(x.icon, x.name, x.effect[level - 1], x.text, "thing--heirloom", heirloomName(id)); }
+  for (const id of r.trophies || []) { const x = D.TROPHIES[id]; thing(x.icon, x.name, x.effect, x.text, "thing--heirloom", id); }
   for (const id of r.relics) { const x = D.RELICS[id]; thing(x.icon, x.name, x.cost ? `${x.effect}. ${x.cost}.` : x.effect, x.text, "", id); }
   for (const id of r.keepsakes) { const x = D.KEEPSAKES[id]; thing(x.icon, x.name, x.effect, x.text, "", id); }
+  for (const id of R.items(r)) { const x = D.ITEMS[id]; thing(x.icon, x.name, x.effect, `${D.ITEM_TEXT.kind}. ${x.text}`, "", id); }
   for (const id of r.heads) { const h = D.HEADS[id] || D.ROLES[id]; thing("skull", D.HEADS[id] ? h.name : `${h.name}'s head`, `Attack +${h.atk}`, D.HEADS[id]?.text || "In the case."); }
   if (!things.childElementCount) things.append(U.el("p", "dim", "Nothing yet."));
   sheet.append(things);

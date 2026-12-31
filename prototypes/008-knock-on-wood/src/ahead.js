@@ -52,7 +52,7 @@ export function show(run, value, names = () => "") {
     tag.append(U.ico(kind === "boss" ? "skull" : M.TILE_ICON[kind] || "arrow"));
     if (name) tag.append(U.el("span", "", name));
     if (e.stops && e.left) tag.append(U.el("b", "", D.UI.stops));
-    const high = kind === "boss" ? (run.act === D.LAST.act ? 0.4 : 0.21) : kind === "elite" ? 0.115 : run.nodes[e.id].stop ? 0.1 : 0.035;
+    const high = kind === "boss" ? (run.act === D.LAST.act ? 0.4 : 0.21) : kind === "elite" ? 0.115 : run.nodes[e.id].stop || R.lastCamp(run, e.id) ? 0.1 : 0.035;
     const at = T.nodeWorld(e.id).setY(T.BOARD_Y + high);
     U.pin("ahead" + i, () => at, tag);
     return { ring, id: e.id };

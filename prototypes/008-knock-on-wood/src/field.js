@@ -4,6 +4,7 @@ import * as W from "./world.js";
 import * as Blood from "./blood.js";
 import { shatter } from "./shatter.js";
 import * as M from "./minis.js";
+import * as Relics from "./relics.js";
 import * as A from "./audio.js";
 import * as U from "./ui.js";
 import * as T from "./table.js";
@@ -255,7 +256,7 @@ function layout(dur = 0.3) {
 }
 
 // ---------- tags ----------
-const CHIP = { crowd: "dmg", clock: "dmg", sword: "dmg", far: "dmg", "sword-all": "dmg", "sword-row": "dmg", shield: "guard", shields: "guard", "shield-wall": "guard", ward: "guard", rot: "curse", cracked: "curse", dull: "curse", nail: "curse", hold: "curse", swallow: "curse", skull: "curse", heal: "heal", sharp: "heal" };
+const CHIP = { crowd: "dmg", clock: "dmg", sword: "dmg", far: "dmg", "sword-all": "dmg", "sword-row": "dmg", shield: "guard", shields: "guard", "shield-wall": "guard", ward: "guard", rot: "curse", cracked: "curse", dull: "curse", nail: "curse", hold: "curse", strip: "curse", swallow: "curse", skull: "curse", heal: "heal", sharp: "heal" };
 const { fact } = U;
 const NO_NUMBER = ["held", "hidden", "focus", "wall"];
 const statusFact = (k, n) => fact(D.STATUS[k].icon, D.STATUS[k].name, D.STATUS[k].text, NO_NUMBER.includes(k) ? undefined : n);
@@ -351,13 +352,13 @@ function tag(u) {
   }
 }
 /** While you aim: why this one can't be reached. */
-const outOfReach = (u) => !!F.aim && u.side === "foe" && F.aim.target.startsWith("enemy") && !F.targets?.includes(u.key);
+const outOfReach = (u) => (F.using ? F.using.x.target === "enemy" && u.side === "foe" && !F.using.targets.includes(u.key) : !!F.aim && u.side === "foe" && F.aim.target.startsWith("enemy") && !F.targets?.includes(u.key));
 const barred = (u) => (!outOfReach(u) ? undefined : R.untouchable(run(), u.key) ? "Shielded" : "Out of reach");
 function tags() { for (const u of F.units.values()) tag(u); }
 function mark(u) {
   if (u.dead) return;
-  const lifted = F.lifted === u, target = F.targets?.includes(u.key);
-  u.fig.userData.glow(target ? GLOW[toneOf(F.aim?.id, u.key)] : lifted ? 0xffa850 : 0x000000, target ? (F.over === u.key ? 0.9 : 0.42) : 0.42);
+  const lifted = F.lifted === u, target = (F.using?.targets || F.targets)?.includes(u.key);
+  u.fig.userData.glow(target ? GLOW[F.using?.tone || toneOf(F.aim?.id, u.key)] : lifted ? 0xffa850 : 0x000000, target ? (F.over === u.key ? 0.9 : 0.42) : 0.42);
   u.fig.userData.tint.setScalar((u.side === "you" && u.acted) || outOfReach(u) ? 0.5 : u.def?.raised ? 0.8 : u.side === "foe" && u.def?.kind !== "paint" ? 0.82 : 1);
 }
 function refresh() {
@@ -472,7 +473,7 @@ function actionArc(u) {
 }
 function lift(u) {
   if (F.lifted === u) return;
-  putDown(false);
+  putDown(false); drop(false);
   F.lifted = u;
   U.tip(null);
   A.clack(u.g.position.toArray(), 0.25);
@@ -542,6 +543,60 @@ function takeBack(u) {
   layout(0.18);
   refresh();
 }
+/** What is carried: picked up from the edge of the screen, then whoever it is for. It costs no turn, and it can't be taken back. */
+const itemTone = (x) => (x.ops[0].heal ? "heal" : x.target === "enemy" ? "curse" : "help");
+export function use(i) {
+  if (!F || !canOrder()) return;
+  if (F.using?.i === i) return drop();
+  const targets = R.itemTargets(run(), i), x = D.ITEMS[R.items(run())[i]];
+  if (!targets.length) return;
+  putDown(false); drop(false);
+  A.clack(undefined, 0.22);
+  F.using = { i, x, targets, tone: itemTone(x) };
+  if (x.target === "none") return void spend(null);
+  for (const key of targets) F.markers.push(marker(key, F.using.tone));
+  document.querySelector(`.beltbtn[data-item="${i}"]`)?.classList.add("beltbtn--on");
+  refresh();
+}
+function drop(redraw = true) {
+  if (!F.using) return;
+  F.using = F.over = null;
+  clearMarkers();
+  U.thread(null);
+  document.querySelector(".beltbtn--on")?.classList.remove("beltbtn--on");
+  if (redraw) refresh();
+}
+async function spend(target) {
+  const f = F, go = f.ready, { i } = f.using, id = R.items(run())[i];
+  f.ready = null; // nothing else until it has done its work
+  drop(false);
+  const events = R.useItem(run(), i, target);
+  T.T.ctx.commit();
+  f.hud?.();
+  refresh();
+  if (events.length) { await shown(id, target); await play(events); }
+  if (F !== f || !run()?.fight) return;
+  f.fast = false;
+  sync();
+  await layout(0.15);
+  f.ready = go;
+  refresh();
+}
+/** It is held over whoever it is for, turned over, and is no more. */
+async function shown(id, target) {
+  const who = target ? [unit(target)] : living("you").filter((u) => !u.swallowed), g = new THREE.Group(), it = Relics.model(id), at = new THREE.Vector3();
+  for (const u of who) at.add(chest(u));
+  at.divideScalar(who.length).add(new THREE.Vector3(0, 0.1, 0.05));
+  it.scale.multiplyScalar(id === "blanket" ? 2.6 : 1.5);
+  g.add(it); g.position.copy(at); F.group.add(g);
+  A.play({ gauze: "paper2", salts: "glass2", sweet: "paper1", grubs: "metal2", bulb: "switch", blanket: "paper3" }[id], { gain: 0.32, rate: id === "blanket" ? 0.6 : 0.9, pos: at.toArray() });
+  await tween(0.5, (k) => { g.position.y = at.y + 0.09 * (1 - k); g.scale.setScalar(0.4 + 0.6 * k); g.rotation.y = 0.8 * (1 - k); });
+  await beat(0.25);
+  if (id === "bulb") { const l = new THREE.PointLight(0xfff2dc, 0, 2.4, 1.3), top = G.reducedFlicker ? 0.8 : 3; l.position.copy(at); F.group.add(l); A.play("noise_01", { gain: 0.14, rate: 2, dur: 0.3 }); await tween(0.06, (k) => (l.intensity = top * k)); await tween(0.5, (k) => (l.intensity = top * (1 - k) ** 2)); l.removeFromParent(); }
+  const wide = id === "blanket";
+  await tween(0.34, (k) => { g.position.y = at.y - 0.085 * k; g.rotation.x = 0.9 * k; g.scale.set(wide ? 1 + 1.4 * k : 1 - 0.75 * k, 1 - 0.8 * k, wide ? 1 + 0.6 * k : 1 - 0.75 * k); });
+  g.removeFromParent();
+}
 function putDown(redraw = true) {
   if (!F.lifted && !F.aim) return;
   F.lifted = F.aim = F.targets = F.over = F.preview = F.pull = null;
@@ -562,12 +617,7 @@ function choose(a) {
   F.targets = a.target === "enemyRow" ? living("foe").filter((v) => targets.includes(v.row)).map((v) => v.key) : targets;
   actionArc(F.lifted);
   clearMarkers();
-  for (const key of F.targets) {
-    const m = mesh(new THREE.OctahedronGeometry(0.009), new THREE.MeshBasicMaterial({ color: GLOW[toneOf(a.id, key)] }), 0, 0, 0, false);
-    m.position.copy(unit(key).g.position).setY(Y + 0.004).setZ(unit(key).g.position.z + 0.062);
-    F.group.add(m);
-    F.markers.push(m);
-  }
+  for (const key of F.targets) F.markers.push(marker(key, toneOf(a.id, key)));
   lightRows(false);
   refresh();
 }
@@ -578,6 +628,12 @@ function unaim() {
   actionArc(F.lifted);
   lightRows(R.canMove(run(), F.lifted.key));
   refresh();
+}
+function marker(key, tone) {
+  const m = mesh(new THREE.OctahedronGeometry(0.009), new THREE.MeshBasicMaterial({ color: GLOW[tone] }), 0, 0, 0, false);
+  m.position.copy(unit(key).g.position).setY(Y + 0.004).setZ(unit(key).g.position.z + 0.062);
+  F.group.add(m);
+  return m;
 }
 function clearMarkers() { for (const m of F.markers) F.group.remove(m); F.markers = []; }
 const targetValue = (key) => (F.aim.target === "enemyRow" ? unit(key).row : key);
@@ -595,7 +651,7 @@ function previewFor(key) {
   for (const e of hit) {
     const op = ops[0];
     const after = (v) => {
-      let n = Math.ceil((v - a.sharp) / (shots || 1)) * (op.times || 1) + (skill ? 0 : R.foeBonus(run(), me.key, e.key).n) + (op.missing ? Math.ceil((e.max - e.hp) * op.missing) : 0) + (op.ownGuard ? me.guard : 0) + a.sharp;
+      let n = Math.ceil((v - a.sharp) / (shots || 1)) * (op.times || 1) + (skill ? 0 : R.foeBonus(run(), me.key, e.key).n) + (skill ? R.opMore(run(), me.key, op, e, me.guard) : 0) + a.sharp + (e.st.loose || 0);
       if (me.st.dull) n *= D.DULL;
       if (e.st.cracked) n *= D.CRACK;
       if (D.ENEMIES[e.type]?.trait === "shy" && !run().fight.foes.find((x) => x.key === e.key)?.flags.shy) n *= 0.5;
@@ -617,7 +673,7 @@ function aimAt(key) {
 function give(order) {
   const go = F?.ready;
   if (!go) return false;
-  putDown(false);
+  putDown(false); drop(false);
   if (order.type !== "bell") {
     if (!R.setOrder(run(), order.pid, order.id, order.target)) { layout(0.18); refresh(); return false; }
     A.clack(unit(order.pid).g.position.toArray(), 0.35);
@@ -636,9 +692,9 @@ const canOrder = () => !!F?.ready;
 
 // ---------- pointer and keys ----------
 const handlers = {
-  cursor: (hit) => (hit.kind === "piece" || hit.kind === "bell" ? canOrder() : !!F?.targets?.includes(hit.key)),
+  cursor: (hit) => (F?.using ? canOrder() && F.using.targets.includes(hit.key) : hit.kind === "piece" || hit.kind === "bell" ? canOrder() : !!F?.targets?.includes(hit.key)),
   down(hit, ev) {
-    if (!canOrder() || F.aim || hit?.kind !== "piece" || unit(hit.key)?.captive) return;
+    if (!canOrder() || F.aim || F.using || hit?.kind !== "piece" || unit(hit.key)?.captive) return;
     F.press = { u: unit(hit.key), x: ev.clientX, y: ev.clientY };
   },
   move(hit, ev) {
@@ -657,12 +713,15 @@ const handlers = {
       if (at) F.ghost.position.set(p.x, Y + 0.003, rowZ("you", at));
       return;
     }
-    if (F.aim) {
+    if (F.using) {
+      const key = hit && F.using.targets.includes(hit.key) ? hit.key : null;
+      if (F.over !== key) { F.over = key; refresh(); }
+    } else if (F.aim) {
       const key = hit && F.targets.includes(hit.key) ? hit.key : null;
       aimAt(key);
     } else if (F.lifted) lightRows(R.canMove(run(), F.lifted.key), rowAt(T.onPlane(ev, Y)));
     const u = (hit?.kind === "piece" || hit?.kind === "foe") && unit(hit.key);
-    if (u && !F.aim && F.lifted !== u) U.tip(u, describeUnit(u));
+    if (u && !F.aim && !F.using && F.lifted !== u) U.tip(u, describeUnit(u));
     else if (hit?.kind === "candle" && F.goal) U.tip(hit, F.goal.say());
     else if (hit?.kind === "bell") U.tip("bell", [U.el("strong", "", D.UI.bell), "Space"]);
     else U.tip(null);
@@ -694,6 +753,7 @@ const handlers = {
     if (!F) return;
     if (F.swallowClick) { F.swallowClick = false; return; }
     if (!canOrder()) { F.fast = true; return; }
+    if (F.using) return hit && F.using.targets.includes(hit.key) ? void spend(hit.key) : drop();
     if (hit?.kind === "bell") return give({ type: "bell" });
     if (F.aim) {
       if (hit && F.targets.includes(hit.key)) return give({ type: "act", pid: F.lifted.key, id: F.aim.id, target: targetValue(hit.key) });
@@ -706,7 +766,7 @@ const handlers = {
       else putDown();
     }
   },
-  cancel() { if (F) putDown(); },
+  cancel() { if (F) { drop(); putDown(); } },
   wheel() {},
 };
 function moved() {
@@ -722,6 +782,12 @@ export function key(e) {
     if (canOrder()) give({ type: "bell" });
     else F.fast = true;
     return true;
+  }
+  if (F.using && canOrder()) {
+    const list = F.using.targets;
+    if (e.key === "Escape") { drop(); return true; }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { F.over = list[(list.indexOf(F.over) + (e.key === "ArrowRight" ? 1 : list.length - 1) + (F.over ? 0 : 1)) % list.length]; refresh(); return true; }
+    if (e.key === "Enter" && F.over) { spend(F.over); return true; }
   }
   if (e.key === "Escape") { if (!F.lifted) return false; putDown(); return true; }
   if ((e.key === "Backspace" || e.key === "x") && F.lifted) { takeBack(F.lifted); return true; }
@@ -744,7 +810,7 @@ export function key(e) {
 
 // ---------- playing what happened ----------
 /** What a figure is made of: stone, plaster under paint, or wood. */
-const stuff = (u) => (u.side === "you" || u.def?.raised || ["stump", "coffin", "deadtree"].includes(u.type) ? "wood" : u.def?.kind === "paint" || u.def?.finish === "paint" ? "paint" : "stone");
+const stuff = (u) => (u.side === "you" || u.def?.raised || u.type === "stump" ? "wood" : u.def?.kind === "paint" || u.def?.finish === "paint" ? "paint" : "stone");
 const CHIPS = { wood: 0xc99a62, paint: 0xd8d0bd, stone: 0x8f877a };
 let chipGeo = null;
 /** Splinters of whatever it is made of. */
@@ -909,6 +975,7 @@ async function play(events) {
         break;
       }
       case "act": await home(); if (u) { if (u.side === "foe") Clearing.stir(run().fight?.foes.some((x) => x.key === e.who && x.plan?.some((m) => m.k === "all")) ? 1.6 : 0.5); u.fig.userData.glow(0x803010, 0.5); await beat(0.22); mark(u); } break;
+      case "strip": if (u) { u.fig.userData.glow(0x7a35ad, 0.5); rock(u, 0.4); A.play("paper2", { gain: 0.24, rate: 0.6 }); U.floater(over(u), [U.ico("strip"), "Stripped"], "curse"); await beat(0.28); } break;
       case "skip": if (u) { U.floater(over(u), e.why === "watched" ? [U.ico("eye"), "Still"] : e.why === "behind" ? [U.ico("shift"), "Too far"] : [U.ico("held"), "Held"], "curse"); await beat(0.35); } break;
       // a part of you that you gave away: it stirs on the table, and one of them feels it
       case "toll": if (u) { Keep.stir(e.id); u.fig.userData.glow(0x7a2b8a, 0.5); rock(u, 0.35); U.floater(over(u), [U.ico(D.RELICS[e.id].icon), D.TOLL_SAY[e.id]], "curse"); tag(u); await beat(0.6); } break;
@@ -1082,6 +1149,7 @@ export async function fight({ policy, hud, offer }) {
   refresh();
   const unframe = W.onFrame(frame);
   if (R.hint(T.meta(), "fight")) U.hint(D.HINTS.fight);
+  else if (R.items(r).length && R.hint(T.meta(), "item")) U.hint(D.HINTS.item);
   else if (r.fight.turn === 1 && r.fight.foes.some((e) => e.row === "back") && R.hint(T.meta(), "rows")) U.hint(D.HINTS.rows);
   const f = F;
   while (F === f && r.fight && !r.fight.over) {
@@ -1094,6 +1162,7 @@ export async function fight({ policy, hud, offer }) {
       const o = Bot.decide(r, policy);
       if (o.type === "order") R.setOrder(r, o.pid, o.id, o.target);
       else if (o.type === "moved") { sync(); await layout(0.1); }
+      else if (o.type === "item") { R.useItem(r, o.i, o.target); sync(); }
       else await ring();
     } else { refresh(); await planning(); await ring(); }
     hud();
@@ -1132,7 +1201,11 @@ function frame() {
   for (const m of F.markers) m.rotation.y = G.time * 2;
   for (const m of F.threads) m.userData.run?.(G.time);
   for (const m of Object.values(F.lit)) m.material.opacity = G.reducedFlicker ? 0.2 : 0.17 + 0.07 * Math.sin(G.time * 2.4);
-  if (F.aim && F.lifted) {
+  const mine = F.using && document.querySelector(".beltbtn--on");
+  if (mine) {
+    const b = mine.getBoundingClientRect(), o = U.root.getBoundingClientRect();
+    U.thread({ x: b.right - o.left, y: b.top + b.height / 2 - o.top }, unit(F.over) ? W.project(chest(unit(F.over))) : U.mouse, F.using.tone);
+  } else if (F.aim && F.lifted) {
     const from = W.project(chest(F.lifted));
     const to = unit(F.over) ? W.project(chest(unit(F.over))) : U.mouse;
     U.thread(from, to, toneOf(F.aim.id, F.over));

@@ -98,7 +98,7 @@ export const place = (id, x, z, o) => carry(man(id).g, V(x, o?.y || 0, z), o);
 /** What a skill mostly does, as the colour of its wax. */
 const seal = (id) => { const o = D.SKILLS[id]?.ops || []; return o.some((x) => x.heal !== undefined || x.drain) ? 0x4d6b3a : o.some((x) => x.dmg !== undefined) ? 0x7c1d12 : o.some((x) => x.guard !== undefined) ? 0x2f4f66 : 0x5b3a6b; };
 export function gift(kind, y = 0.02, id = null) {
-  if (id && kind === "keepsake") { const g = new THREE.Group(), o = Relics.model(id); o.scale.multiplyScalar(1.35); g.add(o); return g; }
+  if (id && (kind === "keepsake" || kind === "item")) { const g = new THREE.Group(), o = Relics.model(id); o.scale.multiplyScalar(1.35); g.add(o); return g; }
   if (kind === "head") return M.looseHead("dollhead", { h: 0.05, finish: "paint" });
   const g = new THREE.Group();
   if (kind === "buttons") for (let i = 0; i < 12; i++) { const b = mesh(buttonShape(), gloss(BUTTONS[i % BUTTONS.length]), rnd(-0.035, 0.035), 0.0005 + i * 0.0014, rnd(-0.03, 0.03)); b.rotation.set(rnd(-0.3, 0.3), 0, rnd(-0.3, 0.3)); g.add(b); }
@@ -416,7 +416,8 @@ export const SETS = {
       for (const [w, d2, x, z] of [[0.508, 0.005, 0, 0.11], [0.508, 0.005, 0, -0.11], [0.005, 0.22, 0.252, 0], [0.005, 0.22, -0.252, 0]]) s.tray.add(mesh(new THREE.BoxGeometry(w, 0.013, d2), steel, x, 0.0105, z));
       add(s.tray, 0, 0.02);
       s.tools = d.tools.map((id, i) => { const g = this.tool(id); add(g, -0.155 + i * 0.105, 0.02, 0, 0.0085); return { id, g }; });
-      s.scalpel = add(this.lie("scalpel", 0.12), 0.175, 0.025, 0, 0.0085);
+      s.scalpel = add(this.lie("scalpel", 0.12), 0.155, 0.025, 0, 0.0085);
+      s.other = add(this.lie("snips", 0.1), 0.218, 0.025, 0.08, 0.0085);
     },
     lie(part, h) { const g = new THREE.Group(), p = M.prop("instruments", { h, only: part, finish: "iron" }); p.rotation.x = -Math.PI / 2; p.position.set(0, 0.0035, h * 0.42); g.add(p); g.userData.glow = p.userData.glow; return g; },
     /** What each part of you is taken with. */
@@ -438,7 +439,14 @@ export const SETS = {
       g.userData.glow = (hex, k) => steel.emissive.set(hex).multiplyScalar(k * 0.25);
       return g;
     },
-    place(a) { return a.do === "take" ? { at: [-0.155 + a.i * 0.105, 0.03, 0.0 - (a.i % 2 ? 0.02 : 0)], r: 0.045, h: 0.03, glow: S().tools[a.i].g.userData.glow } : { at: [0.175, 0.03, 0.06], r: 0.035, h: 0.03, below: true, glow: S().scalpel.userData.glow }; },
+    place(a) { return a.do === "take" ? { at: [-0.155 + a.i * 0.105, 0.03, 0.0 - (a.i % 2 ? 0.02 : 0)], r: 0.045, h: 0.03, glow: S().tools[a.i].g.userData.glow } : a.do === "open" ? { at: [0.222, 0.03, -0.02], r: 0.03, h: 0.03, glow: S().other.userData.glow } : { at: [0.155, 0.03, 0.06], r: 0.03, h: 0.03, below: true, glow: S().scalpel.userData.glow }; },
+    /** The same table, the other way round: something is taken out first. */
+    async open(act) {
+      const s = S(), o = s.other, p = o.position.clone();
+      const own = s.scalpel; s.scalpel = o; // the work is done with this one
+      await this.cut(act);
+      s.scalpel = own; o.position.copy(p);
+    },
     /** Quick, and mostly in the dark. What is of the body is taken; what isn't only stops being yours. */
     async take(act) {
       const { id, g } = S().tools[act.i];

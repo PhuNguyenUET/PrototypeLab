@@ -10,6 +10,7 @@ import * as D from "./data.js";
 import * as S from "./state.js";
 import * as T from "./table.js";
 import * as Ahead from "./ahead.js";
+import * as Stalk from "./stalk.js";
 import * as C from "./choices.js";
 import * as F from "./field.js";
 import * as St from "./stage.js";
@@ -28,6 +29,7 @@ import * as Blood from "./blood.js";
 import * as Shatter from "./shatter.js";
 import { dress } from "./skin.js";
 import * as Keep from "./keep.js";
+import * as Relics from "./relics.js";
 import * as Night from "./night.js";
 import * as Clearing from "./clearing.js";
 
@@ -156,6 +158,13 @@ function begin(saved) {
 const seed = () => (Date.now() ^ (Math.random() * 1e9)) >>> 0;
 
 // ---------- HUD ----------
+/** What the next fight begins with, whoever is to blame for it: [{icon, n, text}]. */
+function dueNext() {
+  if (run.fight) return [];
+  const G0 = { guard: ["Guard", "shield"], held: ["Held", "held"] }, say = (st, n, whose) => { const [name, icon] = G0[st] || [D.STATUS[st].name, D.STATUS[st].icon]; return { icon, n, text: `Next fight: ${whose} with ${n} ${name}`, cls: st }; };
+  return [...Object.entries(run.foesNext || {}).filter(([, n]) => n).map(([st, n]) => say(st, n, "all enemies start")),
+    ...(run.oursNext || []).map((x) => say(x.st, x.n, x.who ? `${D.ROLES[x.who].name} starts` : "all your pieces start"))];
+}
 function hud() {
   const layer = U.layers.hud;
   layer.textContent = "";
@@ -164,6 +173,17 @@ function hud() {
   const buttons = U.stat("button", Keep.lying(run), "Buttons"), knocks = U.stat("knock", run.knocks, "Knocks left");
   U.tipped(buttons, () => "Buttons"); U.tipped(knocks, () => "Knocks left: throw the die again");
   left.append(buttons, knocks);
+  const belt = U.el("div", "belt");
+  R.items(run).forEach((id, i) => {
+    const x = D.ITEMS[id], usable = !!run.fight && R.itemTargets(run, i).length > 0, b = U.button("", () => F.use(i), "beltbtn" + (run.fight && !usable ? " beltbtn--off" : ""));
+    b.append(Relics.ico(id, x.icon));
+    b.dataset.item = i;
+    b.setAttribute("aria-label", `${x.name}. ${x.effect}`);
+    U.tipped(b, () => [U.el("strong", "", x.name), U.el("p", "tip__flavour", D.ITEM_TEXT.kind), U.rule(x.effect), ...(run.fight ? [] : [U.el("p", "tip__flavour", D.ITEM_TEXT.use)])]);
+    belt.append(b);
+  });
+  if (belt.childElementCount) layer.append(belt);
+  for (const d of dueNext()) left.append(U.tipped(U.stat(d.icon, d.n, d.text, "due"), () => d.text));
   const right = U.el("div", "corner");
   const icon = (name, label, fn) => {
     const b = U.button("", fn, "cornerbtn");
@@ -261,7 +281,7 @@ async function play() {
   }
 }
 
-const chestNext = () => run?.pending[0]?.type === "chest" && T.T.view === "fight";
+const chestNext = () => ["chest", "trophy"].includes(run?.pending[0]?.type) && T.T.view === "fight";
 /** What a square is, once something like it has been landed on. */
 const squareName = (id) => { const kind = R.knownKind(run, id); return kind === "boss" ? D.ENEMIES[D.ACTS[run.act].boss].name : KIND[kind] || ""; };
 /** Over the path. */
@@ -298,6 +318,14 @@ async function turn() {
   if (!R.canRoll(run)) return;
   let roll = run.roll?.kind === "board" ? run.roll : null;
   if (!roll) {
+    const visit = R.stalk(run);
+    if (visit.length) {
+      S.commit(meta, run);
+      await Stalk.come(visit[0]);
+      if (gen !== G.gen) return;
+      T.syncSide();
+      hud();
+    }
     if (!G.auto) {
       if (R.hint(meta, "roll")) U.hint(D.HINTS.roll);
       U.pin("roll", () => new THREE.Vector3(T.T.dieAt[0], T.TOP + 0.075, T.T.dieAt[1]), U.button(D.UI.roll, () => rollNow?.()), { fixed: true });
@@ -471,7 +499,7 @@ function listen() {
       return toggleBox();
     }
     // what a square asks of you is answered with its buttons: Esc never leaves it, skips a reward or takes a step back. It only closes the box of pieces
-    const asked = !!run?.pending.length && !run.fight && !run.house;
+    const asked = !!run?.pending.length && !run.fight;
     if (e.key === "Escape" && over) { if (!asked || over.classList.contains("box")) over.querySelector("[data-back]")?.click(); return; }
     const onControl = e.target.closest?.("button, a, input, select, textarea, summary");
     if (onControl && (e.key === " " || e.key === "Enter")) return;
@@ -592,6 +620,7 @@ const dev = {
   chest: (kind = "plain") => change((r) => { calm(r); r.pending = [{ type: "chest", kind }]; }),
   event: (id) => change((r) => { calm(r); R.queueEvent(r, [], id); }),
   found: (options) => change((r) => { calm(r); r.pending = [{ type: "piece", options: options || Object.keys(D.ROLES).filter((x) => !r.pieces[x]).slice(0, 2), carved: 0 }]; }),
+  trophy: (boss = "antler", options) => change((r) => { calm(r); r.pending = [{ type: "trophy", boss, options: options || Object.keys(D.TROPHIES).filter((k) => D.TROPHIES[k].boss === boss).slice(0, 3) }]; }),
   relic: (id) => change((r) => R.gainRelic(r, id, [])),
   keepsake: (id) => change((r) => { if (!r.keepsakes.includes(id)) r.keepsakes.push(id); }),
   skill: (id, pid) => change((r) => { const p = r.pieces[pid || r.party[0]]; R.learn(r, p.id, id, p.learnt[0]?.id, []); }),
@@ -603,6 +632,8 @@ const dev = {
   opening: () => { stop(); meta = R.freshMeta(); run = null; A.start(); play(); },
   /** A filmed scene from its shot `shot` (from 1); `hold`: its clock stands at that second. */
   strike: (k) => Unease.strike(k),
+  /** Whoever leads this board comes by, now. i: with which of its things. */
+  stalk: (i = 0) => { const boss = D.ACTS[run.act].boss, w = D.STALK[boss]?.[i]; if (w) return Stalk.come({ t: "stalk", boss, i, ...(w.one && { who: run.party[0] }) }); },
   film(name, shot = 1, hold = null) { Film.setJump({ from: shot, hold }); if (name === "loss") dev.loss(1); else if (name === "ending") dev.end("A"); else if (/^[A-E]$/.test(name)) dev.end(name); else dev.opening(); },
   /** The house after the n-th game. rooms: which are open; found: "" or a list, or "all"; fresh: what is new; hung: how many. */
   wake(rooms = ["hall"], { found = [], runs = rooms.length, fresh = null, hung = 0, line = "", drift = [], tally = {}, saw = {} } = {}) {

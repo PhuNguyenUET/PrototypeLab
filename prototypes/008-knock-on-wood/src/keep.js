@@ -100,6 +100,7 @@ export const lying = (r) => (pile && owner === r && !G.auto ? shown : r.buttons)
 // (what was found in the house for good stands on the shelf behind the table: oldroom.js)
 const list = (r) => [
   ...r.relics.map((id) => ({ key: "r:" + id, model: id, it: D.RELICS[id], effect: D.RELICS[id].effect, cost: D.RELICS[id].cost })),
+  ...(r.trophies || []).map((id) => ({ key: "t:" + id, model: id, it: D.TROPHIES[id], effect: D.TROPHIES[id].effect })),
   ...r.keepsakes.map((id) => ({ key: "k:" + id, model: id, it: D.KEEPSAKES[id], effect: D.KEEPSAKES[id].effect }))];
 /** The i-th of n places, in rows from the front to the lantern, and how large a thing may be there: the fewer, the larger. */
 function place(i, n) {
@@ -127,10 +128,9 @@ function relics(fresh) {
     t = { g, k, update: o.userData.update };
     t.hit = T.pickable(g, { r: 0.025, h: 0.05, kind: "keep", tip: () => [U.el("b", "", x.it.name), x.effect, x.cost, U.el("p", "dim", x.it.text)] });
     things.set(x.key, t);
-    if (!fresh && !G.auto && group.visible) { // set down in front of you
-      g.position.y = T.TOP + 0.16; g.visible = true;
-      const y0 = T.TOP + 0.16, turn = g.rotation.y;
-      W.tween(0.5, (u) => { g.position.y = T.TOP + (y0 - T.TOP) * (1 - u) ** 2; g.rotation.y = turn + 1.6 * (1 - u) ** 2; }, (x2) => x2).then(() => A.clack([-0.55, 0.8, 0], 0.35));
+    if (!fresh && !G.auto && group.visible) { // a hand's way across the table, from you to its place, and put down softly
+      const turn = g.rotation.y, from = [px + 0.2, pz + 0.3];
+      W.tween(0.85, (u) => { const s = 1 - (1 - u) ** 3, a = 1 - s; g.position.set(px + (from[0] - px) * a, T.TOP + 0.05 * Math.sin(Math.PI * Math.min(1, s)) * a + 0.03 * a, pz + (from[1] - pz) * a); g.rotation.y = turn + 0.7 * a; g.scale.setScalar(big * (0.6 + 0.4 * s)); }, (x2) => x2).then(() => A.clack([-0.55, 0.8, 0], 0.35));
     }
   });
 }
@@ -198,7 +198,7 @@ export async function found(id, it) {
   if (now === G.gen) {
     // to its place: down to the left, getting there as the light comes back
     sync(true);
-    const own = things.get("r:" + id) || things.get("k:" + id), from = hold.position.clone(), to = own ? own.g.getWorldPosition(new THREE.Vector3()) : pos(-0.3, -0.3, -0.3), big = own ? (own.g.scale.x * own.k) / k : 1;
+    const own = T.run()?.house ? null : things.get("r:" + id) || things.get("t:" + id) || things.get("k:" + id), from = hold.position.clone(), to = own ? own.g.getWorldPosition(new THREE.Vector3()) : pos(-0.3, -0.3, -0.3), big = own ? (own.g.scale.x * own.k) / k : 1;
     if (own) own.g.visible = false;
     A.play("paper1", { gain: 0.16, rate: 0.6 });
     await W.tween(0.55, (u) => { hold.position.lerpVectors(from, to, u); hold.position.y += 0.05 * Math.sin(u * Math.PI); hold.scale.setScalar(1 + (big - 1) * u); L.level = level * (0.28 + 0.72 * u); L.glow = shine * (0.28 + 0.72 * u); L.lantern.position.copy(hold.position).addScaledVector(pos(0, 0, 0).sub(hold.position), 0.45); L.lantern.position.y += 0.1; L.lanternLevel = 0.3 * (1 - u); });

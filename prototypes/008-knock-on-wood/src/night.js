@@ -200,6 +200,8 @@ async function take(id, obj) {
   await lift(obj, { ...about(id), statue: x.kind === "statue", take: true });
   obj.removeFromParent();
 }
+/** The same by day, between two boards: a = { walk, held, dom } of the house. */
+export function lookAt(obj, info, a) { api ??= a; return lift(obj, info); }
 /** Holds a thing up in front of you, turning in the light, until it is put away. Mouse: turn it. */
 async function lift(obj, { name, icon, effect, note, text, statue = false, take: keep = false, act = null }) {
   const gen = G.gen, w = api.walk, cam = W.camera, was = { parent: obj.parent, pos: obj.position.clone(), rot: obj.rotation.clone(), scale: obj.scale.clone() };
@@ -247,12 +249,14 @@ async function lift(obj, { name, icon, effect, note, text, statue = false, take:
     k = Math.min(1, k + dt / 0.75);
     const e = 1 - (1 - k) ** 3;
     holder.position.lerpVectors(from, at(), e);
-    if (gone) holder.position.addScaledVector(up, -0.5 * gone);
-    holder.scale.setScalar((1 + (want - 1) * e) * (1 - gone * 0.6));
+    // kept: it is drawn in to you, past your shoulder, and is out of the light before it is out of sight
+    if (gone) holder.position.lerp(V(0.17, -0.02, -0.06).applyQuaternion(q).add(cam.position), gone);
+    holder.scale.setScalar((1 + (want - 1) * e) * (1 - gone * 0.72));
     base.setFromEuler(new THREE.Euler((flat ? 0.95 : 0.12) + tip, Math.sin(G.time * 0.35) * 0.35 + turn, 0));
     holder.quaternion.slerpQuaternions(start, level.clone().multiply(base).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -was.rot.y, 0))), e);
     L.glow = glow * (1 - 0.72 * e * (1 - gone));
-    L.stage.position.lerpVectors(L.stage.position, V(0.34, 0.36, -0.2).applyQuaternion(q).add(cam.position), e);
+    L.stage.position.lerpVectors(L.stage.position, V(0.2, 0.24, -0.16).applyQuaternion(q).add(cam.position), e);
+    if (gone) turn += dt * 1.5 * gone;
   });
   const lamp = api.held.visible;
   api.held.visible = false;
@@ -265,7 +269,7 @@ async function lift(obj, { name, icon, effect, note, text, statue = false, take:
   removeEventListener("pointermove", move);
   dim.remove();
   if (gen !== G.gen) { off(); holder.removeFromParent(); return; }
-  if (keep) { A.play("paper2", { gain: 0.25, rate: 0.8 }); await tween(0.45, (x) => (gone = x)); }
+  if (keep) { A.play("paper2", { gain: 0.25, rate: 0.8 }); await tween(0.85, (x) => (gone = x * x * (3 - 2 * x)), (x) => x); }
   off();
   L.glow = glow;
   W.rig.after = after;

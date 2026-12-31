@@ -223,7 +223,7 @@ export function ask({ spots = [], pieces, text, foot = [] }) {
       holders.push(h);
       const b = U.button("", () => take(s), "tagbtn spot" + (s.off ? " spot--off" : "") + (s.piece ? " spot--piece" : ""));
       if (s.icon) b.append(U.ico(s.icon));
-      if (!s.bare) b.append(U.el("span", "", s.label)); else b.setAttribute("aria-label", s.label);
+      if (s.card) { b.append(s.card); b.classList.add("spot--card"); } else if (!s.bare) b.append(U.el("span", "", s.label)); else b.setAttribute("aria-label", s.label);
       if (s.cost !== undefined) b.append(U.stat("button", s.cost, "Buttons", "price"));
       if (s.off) b.setAttribute("aria-disabled", "true");
       if (s.tip || s.why || s.body) U.tipped(b, () => tipOf(s));

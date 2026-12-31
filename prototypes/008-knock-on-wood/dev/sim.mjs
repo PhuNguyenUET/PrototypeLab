@@ -13,6 +13,19 @@ const ALL_HEIRLOOMS = Object.fromEntries(Object.entries(D.HEIRLOOMS).map(([id, h
 /** heir: "earn" as played | "none" never | "all" from the start */
 const heirMeta = (meta, heir) => { if (heir === "all") meta.heirlooms = { ...ALL_HEIRLOOMS }; if (heir === "none") meta.heirlooms = {}; return meta; };
 
+/** How a turn of theirs felt: how many of them did something, the hardest blow and the most that one piece lost, as a share of its HP. */
+function feel(fight, events, before) {
+  const lost = {};
+  for (const e of events) {
+    if (e.t === "act") fight.acts++;
+    if (e.t !== "hit" || !before[e.who] || !e.n) continue;
+    if (/^f\d/.test(e.by)) { fight.hits++; fight.big = Math.max(fight.big, e.n / before[e.who][1]); }
+    lost[e.who] = (lost[e.who] || 0) + e.n;
+    if (e.hp <= 0 && before[e.who][0] >= 0.6 * before[e.who][1]) fight.burst++;
+  }
+  for (const id in lost) fight.blow = Math.max(fight.blow, lost[id] / before[id][1]);
+}
+
 function playRun(seed, meta, policy, out, heir = "earn") {
   const run = R.newRun(seed, heirMeta(meta, heir));
   if (heir === "none") run.heirlooms = {};
@@ -25,20 +38,21 @@ function playRun(seed, meta, policy, out, heir = "earn") {
     if (run.fight && !fight) {
       const sumMax = R.party(run).reduce((a, p) => a + p.max, 0);
       fight = { act: run.act, kind: run.fight.kind, type: run.fight.types[0], id: run.fight.id, turns: 0, max: sumMax,
-        start: Object.fromEntries(R.party(run).map((p) => [p.id, p.hp])), lost: 0 };
+        start: Object.fromEntries(R.party(run).map((p) => [p.id, p.hp])), lost: 0, acts: 0, hits: 0, big: 0, blow: 0, burst: 0 };
     }
     if (fight && run.fight) {
       fight.turns = run.fight.turn;
       // HP missing from the start of the fight (the fallen count in full)
       fight.lost = Object.entries(fight.start).reduce((a, [id, hp]) => a + Math.max(0, hp - run.pieces[id].hp), 0);
     }
-    const at = run.act;
+    const at = run.act, before = run.fight && Object.fromEntries(R.party(run).map((p) => [p.id, [p.hp, p.max]]));
     const s = Bot.step(run, meta, policy);
+    if (fight && s?.events) feel(fight, s.events, before);
     if (s?.type === "roll" && !run.fight?.ringing) { const a = acts[at] ||= [0, 0]; a[0]++; }
     if (fight && (!run.fight || run.fight.over)) {
       fight.won = run.fight?.over !== "lost" && !(run.over && !run.over.won);
       fight.lost = Object.entries(fight.start).reduce((a, [id, hp]) => a + Math.max(0, hp - run.pieces[id].hp), 0);
-      out.fights.push([fight.act, fight.kind === "again" ? "fight" : fight.kind, fight.type, fight.turns, fight.lost / fight.max, fight.won ? 1 : 0, fight.id]);
+      out.fights.push([fight.act, fight.kind === "again" ? "fight" : fight.kind, fight.type, fight.turns, fight.lost / fight.max, fight.won ? 1 : 0, fight.id, fight.acts, fight.hits, fight.big, fight.blow, fight.burst]);
       if (run.fight) R.finishFight(run);
       fight = null;
     }
@@ -63,7 +77,7 @@ function work({ policy, from, to, full, heir }) {
       meta.runs = 8;
       for (let r = 0; r < 4; r++) {
         const { run, skills } = playRun(c * 1000 + r + 500007, { ...meta, puzzles: {} }, policy, out, heir);
-        out.runs.push([run.over.won ? 1 : 0, run.stats.bosses, skills, run.keepsakes]);
+        out.runs.push([run.over.won ? 1 : 0, run.stats.bosses, skills, [...run.keepsakes, ...run.trophies]]);
       }
       continue;
     }
@@ -139,12 +153,19 @@ function report(policies, results, N) {
   if (full.stuck || all.some((o) => o.stuck)) console.log("stuck at", JSON.stringify([full.stuckAt, ...all.map((o) => o.stuckAt)]));
 
   const c = all[0];
-  console.log(`\n${policies[0]}: per act   fights  turns plain/elite/boss (3-5 / - / -)   HP lost/plain   deaths`);
+  console.log(`\n${policies[0]}: per act   fights  turns plain/elite/boss (3-5 / - / -)   HP lost plain/elite/boss   deaths`);
   for (let a = 0; a < 4; a++) {
     const fs = c.fights.filter((f) => f[0] === a);
     const t = (k) => avg(fs.filter((f) => f[1] === k && f[5]).map((f) => f[3])).toFixed(1);
     console.log(`  act ${a + 1}${String(fs.length).padStart(10)}   ${t("fight")} / ${t("elite")} / ${t("boss")}`.padEnd(64)
-      + `${(100 * avg(fs.filter((f) => f[1] === "fight").map((f) => f[4]))).toFixed(1)}%`.padEnd(12) + c.deaths.filter((d) => d[0] === a).length);
+      + ["fight", "elite", "boss"].map((k) => (100 * avg(fs.filter((f) => f[1] === k).map((f) => f[4]))).toFixed(1) + "%").join(" / ").padEnd(27) + c.deaths.filter((d) => d[0] === a).length);
+  }
+  console.log("how it feels     untouched  over by turn 2  their moves  hardest blow (mean, worst 5%)  most in a turn (mean, worst 5%)  from 60% to dead in a turn");
+  const worst = (v) => { const s = [...v].sort((x, y) => y - x); return s[Math.floor(s.length * 0.05)] || 0; }, p0 = (x) => (100 * x).toFixed(0) + "%";
+  for (let a = 0; a < 4; a++) for (const k of ["fight", "elite", "boss"]) {
+    const fs = c.fights.filter((f) => f[0] === a && f[1] === k);
+    if (!fs.length) continue;
+    console.log(`  act ${a + 1} ${k}`.padEnd(17) + pct(fs.filter((f) => !f[8]).length, fs.length).padStart(9) + pct(fs.filter((f) => f[3] <= 2).length, fs.length).padStart(16) + avg(fs.map((f) => f[7])).toFixed(1).padStart(13) + `${p0(avg(fs.map((f) => f[9])))}, ${p0(worst(fs.map((f) => f[9])))}`.padStart(32) + `${p0(avg(fs.map((f) => f[10])))}, ${p0(worst(fs.map((f) => f[10])))}`.padStart(33) + (100 * avg(fs.map((f) => f[11]))).toFixed(0).padStart(20) + " in 100 fights");
   }
   // skills learnt by the runs that got to the third board, and every encounter on its own
   const reached = c.learnt.filter((x) => x[0] >= 2);
@@ -173,6 +194,7 @@ function report(policies, results, N) {
   console.log(`\neverything found: taken%, win-rate lift (points; bosses per run ${base.toFixed(2)}). Lift is flattered by long runs.`);
   console.log("skills:", lifts(2, Object.keys(D.SKILLS).filter((s) => !D.SKILLS[s].own)));
   console.log("keepsakes:", lifts(3, Object.keys(D.KEEPSAKES)));
+  console.log("bosses' relics:", lifts(3, Object.keys(D.TROPHIES)));
 }
 
 /** For tuning scripts: JSON_OUT=1 prints these. */
