@@ -381,7 +381,11 @@ async function fork(p) {
   const chosen = new Promise((resolve) => { pick = resolve; });
   Ahead.show(run, p.left); // where the rest of the throw leads, on either side
   const light = (i) => { mats.forEach((m, j) => { m.opacity = i === j ? 0.95 : 0.55; }); Ahead.light(run, i < 0 ? null : p.options[i]); };
+  // each side is named after the square the walk ends on, and its name stands there. If both sides end on the same one, or it isn't
+  // settled yet, the name would say nothing about the side: then it is only a way, and stands at its beginning
+  const ends = p.options.map((id) => R.landing(run, id, p.left)), told = ends.every((e, i) => ends.indexOf(e) === i);
   p.options.forEach((id, i) => {
+    const end = told ? ends[i] : null, tag = end === null ? null : T.nodeWorld(end);
     // the arrow lies along the carving, where the two ways part
     const first = run.nodes[run.pos].via?.[run.nodes[run.pos].next.indexOf(id)]?.[0];
     const to = T.nodeWorld(id), dir = (first ? new THREE.Vector3(first[0] * T.SIDE, here.y, first[1] * T.SIDE) : to.clone()).sub(here).setY(0).normalize();
@@ -394,12 +398,12 @@ async function fork(p) {
     group.add(arrow);
     mats[i] = mat;
     const b = U.button("", () => pick(id), "tagbtn way");
-    const kind = R.knownKind(run, id);
-    b.append(U.ico("arrow"), U.el("span", "", `${KIND[kind] || "This way"}`), U.el("kbd", "", i + 1));
+    b.append(U.ico("arrow"), U.el("span", "", (end !== null && squareName(end)) || "This way"), U.el("kbd", "", i + 1));
     b.addEventListener("pointerenter", () => light(i));
     b.addEventListener("focus", () => light(i));
     b.addEventListener("pointerleave", () => light(-1));
-    U.pin("way" + i, () => to.clone().setY(to.y + 0.05), b);
+    const over = tag || to;
+    U.pin("way" + i, () => over.clone().setY(over.y + 0.05), b);
   });
   forkPick = (n) => { if (p.options[n] !== undefined) pick(p.options[n]); };
   if (G.auto) wait(0.02).then(() => pick(p.options[Math.floor(Math.random() * p.options.length)]));

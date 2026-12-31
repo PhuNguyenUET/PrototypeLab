@@ -316,6 +316,12 @@ export function ahead(run, value) {
   if (value > 0) go(run.pos, value, 0);
   return { legs, ends };
 }
+/** Where the walk ends if this side of a fork is taken with so many squares left: the square, or null if the trail parts once more before that. */
+export function landing(run, side, left) {
+  let n = run.nodes[side];
+  for (left--; left > 0 && n.next.length && !halts(run, n.id); left--) { if (n.next.length > 1) return null; n = run.nodes[n.next[0]]; }
+  return n.id;
+}
 /** A square and every one that comes after it. */
 export function after(run, id, all = new Set()) {
   if (!all.has(id)) { all.add(id); run.nodes[id].next.forEach((n) => after(run, n, all)); }

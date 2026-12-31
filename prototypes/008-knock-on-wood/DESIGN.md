@@ -65,7 +65,7 @@ act 1 or early act 2.
   boards two and three are smaller, and scenery in the way is made smaller or left out (`table.clearOf`).
   The points in between stay as `via` on each edge, so that the statue walks along the carving and never across it.
 - **One die.** Roll, move that many squares one hop at a time, land. At a fork the player picks a side when the move
-  reaches it. **The board shows where a throw leads** (`ahead.js`) while it can still be knocked, and again at a fork: dots along the carving, a ring on the
+  reaches it, and each side is named after the square the throw ends on (`rules.landing`; "This way" if both end on the same one). **The board shows where a throw leads** (`ahead.js`) while it can still be knocked, and again at a fork: dots along the carving, a ring on the
   square where it ends, and nothing else. The view only leans a little after the figure (`pathView`): the board stays in the middle, with the relics and the pieces on either side of it. Red where nobody goes past. **Knock** (K) right after a roll throws it again: `KNOCKS` free ones a board, then none.
   Never in a fight. The very first throw of all has to be knocked (`HINTS.knock`): two lines, and nothing else can be done. That one is free, and it is shown once.
 - **One statue**, a hooded figure with a small real light, stands for you. Nothing else of yours is on the path.
